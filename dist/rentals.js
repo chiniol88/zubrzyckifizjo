@@ -2774,41 +2774,36 @@ function Rentals(_ref7) {
         setCloseDate(v);
       },
       type: "date"
-    })), !r.renewable && function () {
-      // domyślnie: zwrot przed planowanym końcem = dziś (skraca wypożyczenie), w pozostałych przypadkach data końca bez zmian
-      var tdy = todayLocal(),
-        defRet = r.endDate && r.endDate > tdy ? tdy : r.endDate || tdy;
-      return /*#__PURE__*/React.createElement("div", {
-        style: {
-          marginBottom: 10
-        }
-      }, /*#__PURE__*/React.createElement("div", {
-        style: {
-          fontSize: 12,
-          color: "#7A8FA6",
-          marginBottom: 6,
-          fontWeight: 600
-        }
-      }, "Data faktycznego zwrotu ", /*#__PURE__*/React.createElement("span", {
-        style: {
-          fontWeight: 400
-        }
-      }, "(u\u017Cyta dopiero po zako\u0144czeniu)")), /*#__PURE__*/React.createElement(Inp, {
-        label: "",
-        value: closeSet ? closeDate : defRet,
-        onChange: function onChange(v) {
-          setCloseSet(true);
-          setCloseDate(v);
-        },
-        type: "date"
-      }), (closeSet ? closeDate : defRet) && (closeSet ? closeDate : defRet) !== r.endDate && r.endDate && /*#__PURE__*/React.createElement("div", {
-        style: {
-          fontSize: 11,
-          color: "#F4A261",
-          marginTop: -6
-        }
-      }, "Po klikni\u0119ciu \u201ESprz\u0119t zwr\xF3cony \u2014 zako\u0144cz\u201D data ko\u0144ca zmieni si\u0119 z ", r.endDate, " na ", closeSet ? closeDate : defRet, " (tyle naprawd\u0119 trwa\u0142o wypo\u017Cyczenie)."));
-    }(), /*#__PURE__*/React.createElement(Btn, {
+    })), !r.renewable && /*#__PURE__*/React.createElement("div", {
+      style: {
+        marginBottom: 10
+      }
+    }, /*#__PURE__*/React.createElement("div", {
+      style: {
+        fontSize: 12,
+        color: "#7A8FA6",
+        marginBottom: 6,
+        fontWeight: 600
+      }
+    }, "Data faktycznego zwrotu ", /*#__PURE__*/React.createElement("span", {
+      style: {
+        fontWeight: 400
+      }
+    }, "(zostaw puste, je\u015Bli zwrot w terminie", r.endDate ? ": " + r.endDate : "", ")")), /*#__PURE__*/React.createElement(Inp, {
+      label: "",
+      value: closeSet ? closeDate : "",
+      onChange: function onChange(v) {
+        setCloseSet(true);
+        setCloseDate(v);
+      },
+      type: "date"
+    }), closeSet && closeDate && r.endDate && closeDate !== r.endDate && /*#__PURE__*/React.createElement("div", {
+      style: {
+        fontSize: 11,
+        color: "#F4A261",
+        marginTop: -6
+      }
+    }, "Po klikni\u0119ciu \u201ESprz\u0119t zwr\xF3cony \u2014 zako\u0144cz\u201D data ko\u0144ca zmieni si\u0119 z ", r.endDate, " na ", closeDate, " (tyle naprawd\u0119 trwa\u0142o wypo\u017Cyczenie).")), /*#__PURE__*/React.createElement(Btn, {
       style: {
         width: "100%",
         justifyContent: "center",
@@ -2831,13 +2826,8 @@ function Rentals(_ref7) {
           alert("Podaj datę zakończenia");
           return;
         }
-        var tdy2 = todayLocal(),
-          defRet2 = r.endDate && r.endDate > tdy2 ? tdy2 : r.endDate || tdy2;
-        var oneRet = r.renewable ? null : closeSet ? closeDate : defRet2; // faktyczna data zwrotu jednorazowego
-        if (!r.renewable && !oneRet) {
-          alert("Podaj datę zwrotu");
-          return;
-        }
+        // jednorazowe: puste pole = zwrot w terminie ("Data do"; gdy jej nie ma, dziś), wpisana data = faktyczny zwrot
+        var oneRet = r.renewable ? null : closeSet && closeDate ? closeDate : r.endDate || todayLocal();
         if (oneRet && r.startDate && oneRet < r.startDate) {
           alert("Data zwrotu jest wcześniejsza niż data rozpoczęcia — popraw datę.");
           return;
