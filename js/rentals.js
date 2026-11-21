@@ -354,6 +354,7 @@
       const [ef,setEf]=useState(null);
       const [confirmDel,setConfirmDel]=useState(false);
       const [closeDate,setCloseDate]=useState("");
+      const [closeSet,setCloseSet]=useState(false);   // true, gdy użytkownik sam ruszył datę (wtedy pole może być też puste); inaczej pole pokazuje podpowiedź
       const [toast,setToast]=useState(null);
       const [zakSubView,setZakSubView]=useState("wszystkie");
       const [showImport,setShowImport]=useState(false);
@@ -373,6 +374,7 @@
       };
 
       const effectiveDetail = detail !== null ? detail : (initialDetail ?? null);
+      useEffect(()=>{setCloseDate("");setCloseSet(false);},[effectiveDetail]);   // data zwrotu z jednego wypożyczenia nie przechodzi na następne
       const close=()=>{setDetail(null);if(onDetailClosed)onDetailClosed();};
 
       const cnt={aktywne:rentals.filter(r=>r.status==="aktywne"&&!r.renewable&&!r.reserved).length,odnawialne:rentals.filter(r=>r.status==="aktywne"&&r.renewable&&!r.reserved).length,oczekujace:rentals.filter(r=>r.status==="aktywne"&&r.reserved).length,zakończone:rentals.filter(r=>r.status==="zakończone").length};
@@ -645,15 +647,15 @@
                 </div>}
                 {r.renewable&&<div style={{marginBottom:10}}>
                   <div style={{fontSize:12,color:"#7A8FA6",marginBottom:6,fontWeight:600}}>Data zakończenia wypożyczenia</div>
-                  <Inp label="" value={closeDate||r.plannedReturn||""} onChange={v=>setCloseDate(v)} type="date"/>
+                  <Inp label="" value={closeSet?closeDate:(r.plannedReturn||"")} onChange={v=>{setCloseSet(true);setCloseDate(v);}} type="date"/>
                 </div>}
                 {!r.renewable&&(()=>{
                   // domyślnie: zwrot przed planowanym końcem = dziś (skraca wypożyczenie), w pozostałych przypadkach data końca bez zmian
                   const tdy=todayLocal(),defRet=(r.endDate&&r.endDate>tdy)?tdy:(r.endDate||tdy);
                   return <div style={{marginBottom:10}}>
-                    <div style={{fontSize:12,color:"#7A8FA6",marginBottom:6,fontWeight:600}}>Data faktycznego zwrotu</div>
-                    <Inp label="" value={closeDate||defRet} onChange={v=>setCloseDate(v)} type="date"/>
-                    {(closeDate||defRet)!==r.endDate&&r.endDate&&<div style={{fontSize:11,color:"#F4A261",marginTop:-6}}>Data końca zmieni się z {r.endDate} na {closeDate||defRet} (tyle naprawdę trwało wypożyczenie).</div>}
+                    <div style={{fontSize:12,color:"#7A8FA6",marginBottom:6,fontWeight:600}}>Data faktycznego zwrotu <span style={{fontWeight:400}}>(użyta dopiero po zakończeniu)</span></div>
+                    <Inp label="" value={closeSet?closeDate:defRet} onChange={v=>{setCloseSet(true);setCloseDate(v);}} type="date"/>
+                    {(closeSet?closeDate:defRet)&&(closeSet?closeDate:defRet)!==r.endDate&&r.endDate&&<div style={{fontSize:11,color:"#F4A261",marginTop:-6}}>Po kliknięciu „Sprzęt zwrócony — zakończ” data końca zmieni się z {r.endDate} na {closeSet?closeDate:defRet} (tyle naprawdę trwało wypożyczenie).</div>}
                   </div>;
                 })()}
                 <Btn style={{width:"100%",justifyContent:"center",marginBottom:10}} onClick={()=>{
@@ -662,10 +664,11 @@
                   const paymentsPaid=(r.payments||[]).reduce((s,p)=>s+p.amount,0);
                   const extPaid=(r.extensions||[]).reduce((s,e)=>s+(+e.amountPaid||0),0);
                   const remaining=totalAmount-calcRentalPaid(r);
-                  const effectiveCloseDate=closeDate||r.plannedReturn||"";
+                  const effectiveCloseDate=closeSet?closeDate:(r.plannedReturn||"");
                   if(r.renewable&&!effectiveCloseDate){alert("Podaj datę zakończenia");return;}
                   const tdy2=todayLocal(),defRet2=(r.endDate&&r.endDate>tdy2)?tdy2:(r.endDate||tdy2);
-                  const oneRet=r.renewable?null:(closeDate||defRet2);   // faktyczna data zwrotu jednorazowego
+                  const oneRet=r.renewable?null:(closeSet?closeDate:defRet2);   // faktyczna data zwrotu jednorazowego
+                  if(!r.renewable&&!oneRet){alert("Podaj datę zwrotu");return;}
                   if(oneRet&&r.startDate&&oneRet<r.startDate){alert("Data zwrotu jest wcześniejsza niż data rozpoczęcia — popraw datę.");return;}
                   if(remaining>0&&!window.confirm(`Pozostało ${remaining} zł do zapłaty. Zakończyć mimo to?`))return;
                   const endMonth=r.renewable&&effectiveCloseDate?effectiveCloseDate.slice(0,7):null;

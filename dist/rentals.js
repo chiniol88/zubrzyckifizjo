@@ -1507,48 +1507,52 @@ function Rentals(_ref7) {
     _useState46 = _slicedToArray(_useState45, 2),
     closeDate = _useState46[0],
     setCloseDate = _useState46[1];
-  var _useState47 = useState(null),
+  var _useState47 = useState(false),
     _useState48 = _slicedToArray(_useState47, 2),
-    toast = _useState48[0],
-    setToast = _useState48[1];
-  var _useState49 = useState("wszystkie"),
+    closeSet = _useState48[0],
+    setCloseSet = _useState48[1]; // true, gdy użytkownik sam ruszył datę (wtedy pole może być też puste); inaczej pole pokazuje podpowiedź
+  var _useState49 = useState(null),
     _useState50 = _slicedToArray(_useState49, 2),
-    zakSubView = _useState50[0],
-    setZakSubView = _useState50[1];
-  var _useState51 = useState(false),
+    toast = _useState50[0],
+    setToast = _useState50[1];
+  var _useState51 = useState("wszystkie"),
     _useState52 = _slicedToArray(_useState51, 2),
-    showImport = _useState52[0],
-    setShowImport = _useState52[1];
-  var _useState53 = useState([]),
+    zakSubView = _useState52[0],
+    setZakSubView = _useState52[1];
+  var _useState53 = useState(false),
     _useState54 = _slicedToArray(_useState53, 2),
-    csvRows = _useState54[0],
-    setCsvRows = _useState54[1];
-  var _useState55 = useState(""),
+    showImport = _useState54[0],
+    setShowImport = _useState54[1];
+  var _useState55 = useState([]),
     _useState56 = _slicedToArray(_useState55, 2),
-    csvError = _useState56[0],
-    setCsvError = _useState56[1];
-  var _useState57 = useState(null),
+    csvRows = _useState56[0],
+    setCsvRows = _useState56[1];
+  var _useState57 = useState(""),
     _useState58 = _slicedToArray(_useState57, 2),
-    contactSyncPending = _useState58[0],
-    setContactSyncPending = _useState58[1];
-  var _useState59 = useState(false),
+    csvError = _useState58[0],
+    setCsvError = _useState58[1];
+  var _useState59 = useState(null),
     _useState60 = _slicedToArray(_useState59, 2),
-    showAddCycle = _useState60[0],
-    setShowAddCycle = _useState60[1];
-  var _useState61 = useState({
+    contactSyncPending = _useState60[0],
+    setContactSyncPending = _useState60[1];
+  var _useState61 = useState(false),
+    _useState62 = _slicedToArray(_useState61, 2),
+    showAddCycle = _useState62[0],
+    setShowAddCycle = _useState62[1];
+  var _useState63 = useState({
       date: "",
       amount: "",
       paid: false,
       payDate: "",
       note: ""
     }),
-    _useState62 = _slicedToArray(_useState61, 2),
-    addCycleForm = _useState62[0],
-    setAddCycleForm = _useState62[1];
-  var _useState63 = useState(todayLocal),
     _useState64 = _slicedToArray(_useState63, 2),
-    transportPayDate = _useState64[0],
-    setTransportPayDate = _useState64[1];
+    addCycleForm = _useState64[0],
+    setAddCycleForm = _useState64[1];
+  var _useState65 = useState(todayLocal),
+    _useState66 = _slicedToArray(_useState65, 2),
+    transportPayDate = _useState66[0],
+    setTransportPayDate = _useState66[1];
   var importRef = useRef(null);
   var activeEq = getActiveEquipmentNames(stock);
   var eqSub = function eqSub(name) {
@@ -1558,6 +1562,10 @@ function Rentals(_ref7) {
     return (sw ? "siedzisko ".concat(sw, " cm") : "") + (sw && tw ? " · " : "") + (tw ? "ca\u0142k. ".concat(tw, " cm") : "");
   };
   var effectiveDetail = detail !== null ? detail : initialDetail !== null && initialDetail !== void 0 ? initialDetail : null;
+  useEffect(function () {
+    setCloseDate("");
+    setCloseSet(false);
+  }, [effectiveDetail]); // data zwrotu z jednego wypożyczenia nie przechodzi na następne
   var close = function close() {
     setDetail(null);
     if (onDetailClosed) onDetailClosed();
@@ -2760,9 +2768,10 @@ function Rentals(_ref7) {
       }
     }, "Data zako\u0144czenia wypo\u017Cyczenia"), /*#__PURE__*/React.createElement(Inp, {
       label: "",
-      value: closeDate || r.plannedReturn || "",
+      value: closeSet ? closeDate : r.plannedReturn || "",
       onChange: function onChange(v) {
-        return setCloseDate(v);
+        setCloseSet(true);
+        setCloseDate(v);
       },
       type: "date"
     })), !r.renewable && function () {
@@ -2780,20 +2789,25 @@ function Rentals(_ref7) {
           marginBottom: 6,
           fontWeight: 600
         }
-      }, "Data faktycznego zwrotu"), /*#__PURE__*/React.createElement(Inp, {
+      }, "Data faktycznego zwrotu ", /*#__PURE__*/React.createElement("span", {
+        style: {
+          fontWeight: 400
+        }
+      }, "(u\u017Cyta dopiero po zako\u0144czeniu)")), /*#__PURE__*/React.createElement(Inp, {
         label: "",
-        value: closeDate || defRet,
+        value: closeSet ? closeDate : defRet,
         onChange: function onChange(v) {
-          return setCloseDate(v);
+          setCloseSet(true);
+          setCloseDate(v);
         },
         type: "date"
-      }), (closeDate || defRet) !== r.endDate && r.endDate && /*#__PURE__*/React.createElement("div", {
+      }), (closeSet ? closeDate : defRet) && (closeSet ? closeDate : defRet) !== r.endDate && r.endDate && /*#__PURE__*/React.createElement("div", {
         style: {
           fontSize: 11,
           color: "#F4A261",
           marginTop: -6
         }
-      }, "Data ko\u0144ca zmieni si\u0119 z ", r.endDate, " na ", closeDate || defRet, " (tyle naprawd\u0119 trwa\u0142o wypo\u017Cyczenie)."));
+      }, "Po klikni\u0119ciu \u201ESprz\u0119t zwr\xF3cony \u2014 zako\u0144cz\u201D data ko\u0144ca zmieni si\u0119 z ", r.endDate, " na ", closeSet ? closeDate : defRet, " (tyle naprawd\u0119 trwa\u0142o wypo\u017Cyczenie)."));
     }(), /*#__PURE__*/React.createElement(Btn, {
       style: {
         width: "100%",
@@ -2812,14 +2826,18 @@ function Rentals(_ref7) {
           return s + (+e.amountPaid || 0);
         }, 0);
         var remaining = totalAmount - calcRentalPaid(r);
-        var effectiveCloseDate = closeDate || r.plannedReturn || "";
+        var effectiveCloseDate = closeSet ? closeDate : r.plannedReturn || "";
         if (r.renewable && !effectiveCloseDate) {
           alert("Podaj datę zakończenia");
           return;
         }
         var tdy2 = todayLocal(),
           defRet2 = r.endDate && r.endDate > tdy2 ? tdy2 : r.endDate || tdy2;
-        var oneRet = r.renewable ? null : closeDate || defRet2; // faktyczna data zwrotu jednorazowego
+        var oneRet = r.renewable ? null : closeSet ? closeDate : defRet2; // faktyczna data zwrotu jednorazowego
+        if (!r.renewable && !oneRet) {
+          alert("Podaj datę zwrotu");
+          return;
+        }
         if (oneRet && r.startDate && oneRet < r.startDate) {
           alert("Data zwrotu jest wcześniejsza niż data rozpoczęcia — popraw datę.");
           return;
