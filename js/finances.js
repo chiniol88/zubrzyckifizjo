@@ -89,11 +89,12 @@
     // ── KOSZTY FIRMY (Finanse → 🏠): koszty prowadzenia firmy w wybranym miesiącu/roku — widać je, dodaje, poprawia i usuwa tutaj ──
     // To okienko do kategorii "Firma" z Budżetu (te same dane i podkategorie, bez własnych ustawień), więc Budżet i Statystyki widzą to samo,
     // ale nie trzeba do niego wchodzić.
-    function BusinessCosts({budget,setBudget,stock,machines,viewMode,month,year,inc,bg2,dk,sub,border}) {
+    function BusinessCosts({budget,setBudget,stock,machines,setStock,setMachines,viewMode,month,year,inc,bg2,dk,sub,border}) {
       const demo=useDemo();
       const txt=dk?"#C8E8E8":"#1C2B3A";
       const [openKey,setOpenKey]=useState(null);
       const [form,setForm]=useState(null);          // okno dodawania / poprawiania kosztu
+      const [srvEdit,setSrvEdit]=useState(null);    // okno poprawiania wpisu serwisu (z Magazynu)
       const cats=useMemo(()=>normCats((budget&&budget.expenseCategories)||[]),[budget]);
       // kategoria kosztów firmy = "Firma" z Budżetu (jeśli jej tam jeszcze nie ma, powstanie przy pierwszym koszcie)
       const bizCatName=useMemo(()=>{const f=cats.find(c=>c.name.trim().toLowerCase()==="firma");return f?f.name:"Firma";},[cats]);
@@ -108,7 +109,7 @@
         const items=[];yms.forEach(ym=>businessItemsByMonth(budget,ym).forEach(it=>items.push(it)));
         // serwis sprzętu z Magazynu (wpisy kart sztuk i naprawy całego sprzętu): jedno źródło, nie kopiujemy go do Budżetu
         const ymSet=new Set(yms);
-        whServiceCostsAll(stock,machines).forEach(x=>{const ym=(x.date||"").slice(0,7);if(ymSet.has(ym))items.push({key:"serwis sprzętu",kind:"srv",id:x.key,desc:x.desc,amount:x.amount,date:x.date,ym});});
+        whServiceCostsAll(stock,machines).forEach(x=>{const ym=(x.date||"").slice(0,7);if(ymSet.has(ym))items.push({key:"serwis sprzętu",kind:"srv",id:x.key,desc:x.desc,amount:x.amount,date:x.date,ym,ref:x});});
         const tot={};items.forEach(it=>{tot[it.key]=(tot[it.key]||0)+it.amount;});
         const ORDER=["zus","podatek","kredyt","marketing","inwestycje"];
         const keys=Object.keys(tot).filter(k=>tot[k]>0).sort((a,b)=>{
@@ -201,9 +202,10 @@
                   {its.map((it,i)=><div key={it.kind+it.id+it.ym} style={{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"5px 0",borderBottom:i<its.length-1?"1px solid "+border:"none",fontSize:12}}>
                     <div style={{minWidth:0,flex:1,paddingRight:6}}>
                       <div style={{color:txt,fontWeight:600,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{demo?name(k):(it.desc||it.subcat||name(k))}</div>
-                      <div style={{color:sub,fontSize:11}}>{it.kind==="rec"?"🔁 co miesiąc"+(viewMode==="year"?" · "+it.n+" mies.":"")+(it.overridden&&viewMode==="month"?" · zmieniono w tym miesiącu":""):cpmDate(it.date||it.ym+"-01")+(it.kind==="srv"?" · edycja w Magazynie":"")}</div>
+                      <div style={{color:sub,fontSize:11}}>{it.kind==="rec"?"🔁 co miesiąc"+(viewMode==="year"?" · "+it.n+" mies.":"")+(it.overridden&&viewMode==="month"?" · zmieniono w tym miesiącu":""):cpmDate(it.date||it.ym+"-01")+(it.kind==="srv"?" · z Magazynu":"")}</div>
                     </div>
                     <span style={{color:"#E05C5C",fontWeight:700,whiteSpace:"nowrap"}}>{demo?"****":it.amount.toFixed(2)} zł</span>
+                    {it.kind==="srv"&&<span style={{display:"flex",flexShrink:0}}><button onClick={()=>setSrvEdit(it.ref)} aria-label="Popraw wpis serwisowy" style={ib}>✏️</button></span>}
                     {viewMode==="month"&&it.kind!=="srv"&&<span style={{display:"flex",flexShrink:0}}>
                       <button onClick={()=>editIt(it)} aria-label="Popraw koszt" style={ib}>✏️</button>
                       <button onClick={()=>it.kind==="one"?delOne(it):stopRec(it)} aria-label={it.kind==="one"?"Usuń koszt":"Zakończ koszt cykliczny"} style={{...ib,color:"#E05C5C"}}>{it.kind==="one"?"🗑":"⏹"}</button>
@@ -231,6 +233,8 @@
             </div>
           </>}
         </div>
+
+        {srvEdit&&<SrvEditModal entry={srvEdit} stock={stock} machines={machines} setStock={setStock} setMachines={setMachines} onClose={()=>setSrvEdit(null)}/>}
 
         {form&&<Modal title={form.mode==="add"?"Nowy koszt firmy":form.mode==="edit-rec"?"Koszt cykliczny · "+form.ym:"Popraw koszt"} onClose={()=>setForm(null)}>
           {form.mode!=="edit-rec"&&<>
@@ -1437,7 +1441,7 @@
                 else setYear(String(+year+1));
               }} style={{width:34,height:34,borderRadius:10,border:`1.5px solid ${border}`,background:dk?"#18202F":"#EFF3FA",cursor:"pointer",fontSize:18,color:sub,display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}>›</button>
             </div>}
-            {viewMode==="budget"&&<Budget finances={finances} visits={visits} rentals={rentals} budget={budget} setBudget={setBudget} desk={desk}/>}
+            {viewMode==="budget"&&<Budget finances={finances} visits={visits} rentals={rentals} budget={budget} setBudget={setBudget} desk={desk} stock={stock} machines={machines} setStock={setStock} setMachines={setMachines}/>}
             {viewMode==="sprzet"&&<RentalStats rentals={rentals} stock={stock} setStock={setStock} finances={finances} setFinances={setFinances} budget={budget} setBudget={setBudget} machines={machines} setMachines={setMachines} nfzCases={nfzCases} goToRental={goToRental} goToWozki={goToWozki}/>}
             {viewMode==="wealth"&&<Wealth wealth={wealth} setWealth={setWealth}/>}
             {viewMode==="close"&&<MonthClose settings={settings} setSettings={setSettings}/>}
@@ -1499,7 +1503,7 @@
                 <PassiveRow rentals={rentals} inPeriod={inPeriod} inPrevPeriod={inPrevPeriod} base={inc} isOpen={expandedCat==="__passive"} onToggle={()=>setExpandedCat(expandedCat==="__passive"?null:"__passive")} border={border} sub={sub} goToRental={goToRental}/>
               </div>}
 
-              {(viewMode==="month"||viewMode==="year")&&<BusinessCosts budget={budget} setBudget={setBudget} stock={stock} machines={machines} viewMode={viewMode} month={month} year={year} inc={inc} bg2={bg2} dk={dk} sub={sub} border={border}/>}
+              {(viewMode==="month"||viewMode==="year")&&<BusinessCosts budget={budget} setBudget={setBudget} stock={stock} machines={machines} setStock={setStock} setMachines={setMachines} viewMode={viewMode} month={month} year={year} inc={inc} bg2={bg2} dk={dk} sub={sub} border={border}/>}
 
               {topPats.length>0&&<div style={{background:bg2,borderRadius:16,padding:"16px",marginBottom:12,boxShadow:dk?"0 2px 14px rgba(0,0,0,.22)":"0 2px 14px rgba(16,40,40,.06)"}}>
                 <SectionLabel style={{marginBottom:12}}>Pacjenci</SectionLabel>

@@ -1330,28 +1330,40 @@ function Budget(_ref8) {
   var finances = _ref8.finances,
     visits = _ref8.visits,
     rentals = _ref8.rentals,
-    budget = _ref8.budget,
+    budgetRaw = _ref8.budget,
     setBudget = _ref8.setBudget,
-    desk = _ref8.desk;
+    desk = _ref8.desk,
+    stock = _ref8.stock,
+    machines = _ref8.machines,
+    setStock = _ref8.setStock,
+    setMachines = _ref8.setMachines;
   var dk = useContext(DarkCtx);
   var demo = useDemo();
   var bg2 = dk ? "#18202F" : "#fff";
   var border = dk ? "#2A3A56" : "#D9E2F0";
   var sub = "#7A8FA6";
-  var _useState11 = useState(function () {
+  // serwis z Magazynu widać tu jako Firma → Serwis (do odczytu; poprawia się go w oknie serwisu, nie w budżecie)
+  var budget = useMemo(function () {
+    return budgetWithService(budgetRaw, stock, machines);
+  }, [budgetRaw, stock, machines]);
+  var _useState11 = useState(null),
+    _useState12 = _slicedToArray(_useState11, 2),
+    srvEdit = _useState12[0],
+    setSrvEdit = _useState12[1];
+  var _useState13 = useState(function () {
       return todayLocal().slice(0, 7);
     }),
-    _useState12 = _slicedToArray(_useState11, 2),
-    selMonth = _useState12[0],
-    setSelMonth = _useState12[1];
-  var _useState13 = useState(false),
     _useState14 = _slicedToArray(_useState13, 2),
-    showCatMgr = _useState14[0],
-    setShowCatMgr = _useState14[1];
+    selMonth = _useState14[0],
+    setSelMonth = _useState14[1];
   var _useState15 = useState(false),
     _useState16 = _slicedToArray(_useState15, 2),
-    showScanner = _useState16[0],
-    setShowScanner = _useState16[1];
+    showCatMgr = _useState16[0],
+    setShowCatMgr = _useState16[1];
+  var _useState17 = useState(false),
+    _useState18 = _slicedToArray(_useState17, 2),
+    showScanner = _useState18[0],
+    setShowScanner = _useState18[1];
   var receiptMemory = useMemo(function () {
     return budget.receiptMemory || {};
   }, [budget]);
@@ -1362,43 +1374,51 @@ function Budget(_ref8) {
       });
     });
   };
-  var _useState17 = useState(null),
-    _useState18 = _slicedToArray(_useState17, 2),
-    showAdd = _useState18[0],
-    setShowAdd = _useState18[1]; // "income"|"expense"
   var _useState19 = useState(null),
     _useState20 = _slicedToArray(_useState19, 2),
-    editItem = _useState20[0],
-    setEditItem = _useState20[1];
-  var _useState21 = useState({
+    showAdd = _useState20[0],
+    setShowAdd = _useState20[1]; // "income"|"expense"
+  var _useState21 = useState(null),
+    _useState22 = _slicedToArray(_useState21, 2),
+    editItem = _useState22[0],
+    setEditItemState = _useState22[1];
+  // klik w wiersz serwisu otwiera okno serwisu zamiast zwykłego formularza wydatku
+  var setEditItem = function setEditItem(v) {
+    if (v && v.item && v.item._srv) {
+      setSrvEdit(v.item._srvRef);
+      return;
+    }
+    setEditItemState(v);
+  };
+  var _useState23 = useState({
       cat: "",
       subcat: "",
       desc: "",
       amount: ""
     }),
-    _useState22 = _slicedToArray(_useState21, 2),
-    form = _useState22[0],
-    setForm = _useState22[1];
-  // cat manager state
-  var _useState23 = useState(null),
     _useState24 = _slicedToArray(_useState23, 2),
-    editCat = _useState24[0],
-    setEditCat = _useState24[1]; // {type, catIdx, field:"name"|"sub", subIdx, value}
-  var _useState25 = useState({
+    form = _useState24[0],
+    setForm = _useState24[1];
+  // cat manager state
+  var _useState25 = useState(null),
+    _useState26 = _slicedToArray(_useState25, 2),
+    editCat = _useState26[0],
+    setEditCat = _useState26[1]; // {type, catIdx, field:"name"|"sub", subIdx, value}
+  var _useState27 = useState({
       income: "",
       expense: ""
     }),
-    _useState26 = _slicedToArray(_useState25, 2),
-    newCatName = _useState26[0],
-    setNewCatName = _useState26[1];
-  var _useState27 = useState({}),
     _useState28 = _slicedToArray(_useState27, 2),
-    newSubName = _useState28[0],
-    setNewSubName = _useState28[1]; // {`${type}-${catIdx}`: ""}
-  var _useState29 = useState("expense"),
+    newCatName = _useState28[0],
+    setNewCatName = _useState28[1];
+  var _useState29 = useState({}),
     _useState30 = _slicedToArray(_useState29, 2),
-    newCatType = _useState30[0],
-    setNewCatType = _useState30[1];
+    newSubName = _useState30[0],
+    setNewSubName = _useState30[1]; // {`${type}-${catIdx}`: ""}
+  var _useState31 = useState("expense"),
+    _useState32 = _slicedToArray(_useState31, 2),
+    newCatType = _useState32[0],
+    setNewCatType = _useState32[1];
 
   // Normalize cats on read
   var rawIncCats = useMemo(function () {
@@ -1515,6 +1535,7 @@ function Budget(_ref8) {
     var mkey = type === "income" ? "income" : "expenses";
     setBudget(function (b) {
       var cats = normCats(b[key] || []);
+      if (!cats[catIdx]) return b; // kategoria tylko z widoku (np. Firma doliczona dla serwisu) — nie ma jej jeszcze w zapisanym budżecie
       var delName = cats[catIdx].name;
       var fallback = cats.find(function (c, i) {
         return i !== catIdx && c.name === "Inne";
@@ -1562,6 +1583,7 @@ function Budget(_ref8) {
     var mkey = type === "income" ? "income" : "expenses";
     setBudget(function (b) {
       var cats = normCats(b[key] || []);
+      if (!cats[catIdx]) return b;
       var oldName = cats[catIdx].name;
       var newCats = cats.map(function (c, i) {
         return i === catIdx ? _objectSpread(_objectSpread({}, c), {}, {
@@ -1808,22 +1830,22 @@ function Budget(_ref8) {
   var totalExp = (monthData.expenses || []).reduce(function (s, i) {
     return s + (+i.amount || 0);
   }, 0) + recurringExpTotalEarly;
-  var _useState31 = useState(false),
-    _useState32 = _slicedToArray(_useState31, 2),
-    showYear = _useState32[0],
-    setShowYear = _useState32[1];
   var _useState33 = useState(false),
     _useState34 = _slicedToArray(_useState33, 2),
-    showCompare = _useState34[0],
-    setShowCompare = _useState34[1];
+    showYear = _useState34[0],
+    setShowYear = _useState34[1];
   var _useState35 = useState(false),
     _useState36 = _slicedToArray(_useState35, 2),
-    showRecurringList = _useState36[0],
-    setShowRecurringList = _useState36[1];
+    showCompare = _useState36[0],
+    setShowCompare = _useState36[1];
   var _useState37 = useState(false),
     _useState38 = _slicedToArray(_useState37, 2),
-    showAnalysis = _useState38[0],
-    setShowAnalysis = _useState38[1];
+    showRecurringList = _useState38[0],
+    setShowRecurringList = _useState38[1];
+  var _useState39 = useState(false),
+    _useState40 = _slicedToArray(_useState39, 2),
+    showAnalysis = _useState40[0],
+    setShowAnalysis = _useState40[1];
   var analysisData = useMemo(function () {
     var months = [];
     var _loop = function _loop() {
@@ -1882,29 +1904,29 @@ function Budget(_ref8) {
     }
     return months;
   }, [budget, selMonth, visits, finances]);
-  var _useState39 = useState(function () {
+  var _useState41 = useState(function () {
       var d = new Date(todayLocal().slice(0, 7) + "-15");
       d.setMonth(d.getMonth() - 1);
       return d.toISOString().slice(0, 7);
     }),
-    _useState40 = _slicedToArray(_useState39, 2),
-    compareMonth = _useState40[0],
-    setCompareMonth = _useState40[1];
+    _useState42 = _slicedToArray(_useState41, 2),
+    compareMonth = _useState42[0],
+    setCompareMonth = _useState42[1];
   // If selMonth changes to equal compareMonth, shift compareMonth one month back
   var safeCompareMonth = compareMonth === selMonth ? function () {
     var d = new Date(selMonth + "-15");
     d.setMonth(d.getMonth() - 1);
     return d.toISOString().slice(0, 7);
   }() : compareMonth;
-  var _useState41 = useState(null),
-    _useState42 = _slicedToArray(_useState41, 2),
-    showRecurring = _useState42[0],
-    setShowRecurring = _useState42[1]; // "income"|"expense"|null - add modal
   var _useState43 = useState(null),
     _useState44 = _slicedToArray(_useState43, 2),
-    editRecurring = _useState44[0],
-    setEditRecurring = _useState44[1];
-  var _useState45 = useState({
+    showRecurring = _useState44[0],
+    setShowRecurring = _useState44[1]; // "income"|"expense"|null - add modal
+  var _useState45 = useState(null),
+    _useState46 = _slicedToArray(_useState45, 2),
+    editRecurring = _useState46[0],
+    setEditRecurring = _useState46[1];
+  var _useState47 = useState({
       type: "expense",
       cat: "",
       subcat: "",
@@ -1913,17 +1935,17 @@ function Budget(_ref8) {
       cycle: "monthly",
       startMonth: selMonth
     }),
-    _useState46 = _slicedToArray(_useState45, 2),
-    rForm = _useState46[0],
-    setRForm = _useState46[1];
-  var _useState47 = useState(null),
     _useState48 = _slicedToArray(_useState47, 2),
-    editRecurringOverride = _useState48[0],
-    setEditRecurringOverride = _useState48[1];
-  var _useState49 = useState(new Set()),
+    rForm = _useState48[0],
+    setRForm = _useState48[1];
+  var _useState49 = useState(null),
     _useState50 = _slicedToArray(_useState49, 2),
-    openRecurringCats = _useState50[0],
-    setOpenRecurringCats = _useState50[1];
+    editRecurringOverride = _useState50[0],
+    setEditRecurringOverride = _useState50[1];
+  var _useState51 = useState(new Set()),
+    _useState52 = _slicedToArray(_useState51, 2),
+    openRecurringCats = _useState52[0],
+    setOpenRecurringCats = _useState52[1];
   var recurring = useMemo(function () {
     return budget.recurring || [];
   }, [budget]);
@@ -2128,10 +2150,10 @@ function Budget(_ref8) {
 
   // ItemForm defined outside Budget
 
-  var _useState51 = useState({}),
-    _useState52 = _slicedToArray(_useState51, 2),
-    expandedCats = _useState52[0],
-    setExpandedCats = _useState52[1];
+  var _useState53 = useState({}),
+    _useState54 = _slicedToArray(_useState53, 2),
+    expandedCats = _useState54[0],
+    setExpandedCats = _useState54[1];
   var toggleCat = function toggleCat(key) {
     return setExpandedCats(function (e) {
       return _objectSpread(_objectSpread({}, e), {}, _defineProperty({}, key, !e[key]));
@@ -3756,6 +3778,15 @@ function Budget(_ref8) {
     onSaveAndNext: saveAddAndNext,
     onClose: function onClose() {
       return setShowAdd(null);
+    }
+  }), srvEdit && /*#__PURE__*/React.createElement(SrvEditModal, {
+    entry: srvEdit,
+    stock: stock,
+    machines: machines,
+    setStock: setStock,
+    setMachines: setMachines,
+    onClose: function onClose() {
+      return setSrvEdit(null);
     }
   }), editItem && /*#__PURE__*/React.createElement(BudgetEditItemForm, {
     cats: getCats(editItem.type),

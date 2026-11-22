@@ -220,13 +220,44 @@
       reps.forEach(r=>out.push({key:"t"+r.id,src:"type",cardId:null,code:"",entryId:r.id,date:r.date||"",kind:r.kind||"Naprawa",notes:r.notes!=null?r.notes:(r.desc||""),cost:+r.amount||0}));
       return out.sort((a,b)=>(b.date||"").localeCompare(a.date||""));
     }
-    // Wszystkie wpisy serwisu i napraw z kosztem (karty sztuk + naprawy całego sprzętu), do karty "Koszty firmy" w Finansach: [{key,date,amount,desc,eq}]
+    // Wszystkie wpisy serwisu i napraw z kosztem (karty sztuk + naprawy całego sprzętu): karta "Koszty firmy" w Finansach i wiersze w Budżecie (Firma → Serwis).
+    // Zwraca [{key,src:"card"|"type",cardId,entryId,eq,date,amount,cost,kind,notes,desc}]; src/cardId/entryId/eq wskazują wpis do edycji (whUpdateServiceEntry).
     function whServiceCostsAll(stock,machines){
       const out=[];
-      (machines||[]).forEach(m=>(m.serviceLog||[]).forEach(s=>{if(+s.cost>0)out.push({key:"c"+m.id+"-"+s.id,date:s.date||"",amount:+s.cost,eq:m.type,desc:(s.type||"Serwis")+(s.notes?" – "+s.notes:"")+" ("+(m.code||m.name||m.type)+")"});}));
+      (machines||[]).forEach(m=>(m.serviceLog||[]).forEach(s=>{if(+s.cost>0)out.push({key:"c"+m.id+"-"+s.id,src:"card",cardId:m.id,entryId:s.id,eq:m.type,code:m.code||"",date:s.date||"",amount:+s.cost,cost:+s.cost,kind:s.type||"Serwis",notes:s.notes||"",desc:(s.type||"Serwis")+(s.notes?" – "+s.notes:"")+" ("+(m.code||m.name||m.type)+")"});}));
       const costs=((stock||{}).costs)||{};
-      Object.keys(costs).forEach(eq=>((costs[eq]||{}).repairs||[]).forEach(r=>{if(+r.amount>0)out.push({key:"t"+r.id,date:r.date||"",amount:+r.amount,eq,desc:(r.desc||r.kind||"Naprawa")+" ("+eq+")"});}));
+      Object.keys(costs).forEach(eq=>((costs[eq]||{}).repairs||[]).forEach(r=>{if(+r.amount>0)out.push({key:"t"+r.id,src:"type",cardId:null,entryId:r.id,eq,code:"",date:r.date||"",amount:+r.amount,cost:+r.amount,kind:r.kind||"Naprawa",notes:r.notes!=null?r.notes:(r.desc||""),desc:(r.desc||r.kind||"Naprawa")+" ("+eq+")"});}));
       return out;
+    }
+    // Poprawa wpisu serwisu (data, rodzaj, opis, koszt); ref = {src,cardId,entryId,eq}. Zwraca {stock,machines}.
+    function whUpdateServiceEntry(stock,machines,ref,f){
+      const cost=+f.cost||0;
+      if(ref.src==="card"){
+        const ms=(machines||[]).map(m=>{
+          if(m.id!==ref.cardId)return m;
+          const log=(m.serviceLog||[]).map(x=>x.id===ref.entryId?{...x,date:f.date,type:f.type,notes:f.notes||"",cost}:x);
+          const last=log.length?log.reduce((a,b)=>a.date>b.date?a:b).date:"";
+          return {...m,serviceLog:log,lastServiceDate:last};
+        });
+        return {stock,machines:ms};
+      }
+      const cur=((stock||{}).costs||{})[ref.eq];
+      if(!cur)return {stock,machines};
+      const repairs=(cur.repairs||[]).map(r=>String(r.id)===String(ref.entryId)?{...r,date:f.date,amount:cost,kind:f.type,notes:f.notes||"",desc:f.type+(f.notes?" – "+f.notes:"")}:r);
+      return {stock:{...stock,costs:{...stock.costs,[ref.eq]:{...cur,repairs}}},machines};
+    }
+    // Usunięcie wpisu serwisu (to samo co "×" w Magazynie)
+    function whDeleteServiceEntry(stock,machines,ref){
+      if(ref.src==="card"){
+        const ms=(machines||[]).map(m=>{
+          if(m.id!==ref.cardId)return m;
+          const log=(m.serviceLog||[]).filter(x=>x.id!==ref.entryId);
+          const last=log.length?log.reduce((a,b)=>a.date>b.date?a:b).date:"";
+          return {...m,serviceLog:log,lastServiceDate:last};
+        });
+        return {stock,machines:ms};
+      }
+      return {stock:whRemoveTypeRepair(stock,ref.eq,ref.entryId),machines};
     }
     // Wpis bez wskazania sztuki: zapisywany jako naprawa typu (tak samo czyta go ROI w Statystykach)
     function whAddTypeRepair(stock,eq,f){

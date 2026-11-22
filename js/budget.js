@@ -217,12 +217,15 @@
       return arr.map(c=>typeof c==="string"?{name:c,subs:[]}:c);
     }
 
-    function Budget({finances,visits,rentals,budget,setBudget,desk}) {
+    function Budget({finances,visits,rentals,budget:budgetRaw,setBudget,desk,stock,machines,setStock,setMachines}) {
       const dk=useContext(DarkCtx);
       const demo=useDemo();
       const bg2=dk?"#18202F":"#fff";
       const border=dk?"#2A3A56":"#D9E2F0";
       const sub="#7A8FA6";
+      // serwis z Magazynu widać tu jako Firma → Serwis (do odczytu; poprawia się go w oknie serwisu, nie w budżecie)
+      const budget=useMemo(()=>budgetWithService(budgetRaw,stock,machines),[budgetRaw,stock,machines]);
+      const [srvEdit,setSrvEdit]=useState(null);
 
       const [selMonth,setSelMonth]=useState(()=>todayLocal().slice(0,7));
       const [showCatMgr,setShowCatMgr]=useState(false);
@@ -230,7 +233,9 @@
       const receiptMemory=useMemo(()=>budget.receiptMemory||{},[budget]);
       const setReceiptMemory=(m)=>setBudget(b=>({...b,receiptMemory:m}));
       const [showAdd,setShowAdd]=useState(null); // "income"|"expense"
-      const [editItem,setEditItem]=useState(null);
+      const [editItem,setEditItemState]=useState(null);
+      // klik w wiersz serwisu otwiera okno serwisu zamiast zwykłego formularza wydatku
+      const setEditItem=v=>{if(v&&v.item&&v.item._srv){setSrvEdit(v.item._srvRef);return;}setEditItemState(v);};
       const [form,setForm]=useState({cat:"",subcat:"",desc:"",amount:""});
       // cat manager state
       const [editCat,setEditCat]=useState(null); // {type, catIdx, field:"name"|"sub", subIdx, value}
@@ -291,6 +296,7 @@
         const mkey=type==="income"?"income":"expenses";
         setBudget(b=>{
           const cats=normCats(b[key]||[]);
+          if(!cats[catIdx])return b;   // kategoria tylko z widoku (np. Firma doliczona dla serwisu) — nie ma jej jeszcze w zapisanym budżecie
           const delName=cats[catIdx].name;
           const fallback=cats.find((c,i)=>i!==catIdx&&c.name==="Inne")?"Inne":(cats.find((_,i)=>i!==catIdx)||{}).name||"Inne";
           const newCats=cats.filter((_,i)=>i!==catIdx);
@@ -315,6 +321,7 @@
         const mkey=type==="income"?"income":"expenses";
         setBudget(b=>{
           const cats=normCats(b[key]||[]);
+          if(!cats[catIdx])return b;
           const oldName=cats[catIdx].name;
           const newCats=cats.map((c,i)=>i===catIdx?{...c,name:newName.trim()}:c);
           const months={};
@@ -947,6 +954,8 @@
         })()}
 
         {showAdd&&<BudgetItemForm type={showAdd} cats={showAdd==="income"?incCats:expCats} form={form} setForm={setForm} title={showAdd==="income"?"Nowy przychód":"Nowy koszt"} onSave={saveAdd} onSaveAndNext={saveAddAndNext} onClose={()=>setShowAdd(null)}/>}
+
+        {srvEdit&&<SrvEditModal entry={srvEdit} stock={stock} machines={machines} setStock={setStock} setMachines={setMachines} onClose={()=>setSrvEdit(null)}/>}
 
         {editItem&&<BudgetEditItemForm
           cats={getCats(editItem.type)}

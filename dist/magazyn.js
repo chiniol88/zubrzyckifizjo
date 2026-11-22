@@ -102,89 +102,206 @@ function EqIssueHint(_ref2) {
     }, "\u2022 ", i.text);
   }), list.length > 4 && /*#__PURE__*/React.createElement("div", null, "\u2026i ", list.length - 4, " wi\u0119cej"));
 }
-function Magazyn(_ref3) {
-  var rentals = _ref3.rentals,
-    setRentals = _ref3.setRentals,
-    machines = _ref3.machines,
-    setMachines = _ref3.setMachines,
+
+// Okno poprawiania wpisu serwisu (z Magazynu, karty "Koszty firmy" w Finansach i Budżetu): data, rodzaj, opis, koszt; można też usunąć wpis.
+function SrvEditModal(_ref3) {
+  var entry = _ref3.entry,
     stock = _ref3.stock,
+    machines = _ref3.machines,
     setStock = _ref3.setStock,
-    setFinances = _ref3.setFinances,
-    goToRental = _ref3.goToRental;
+    setMachines = _ref3.setMachines,
+    onClose = _ref3.onClose;
+  var dk = useContext(DarkCtx);
+  var TYPES = ["Przegląd", "Naprawa", "Wymiana części", "Kalibracja", "Czyszczenie", "Inne"];
+  var _useState = useState({
+      date: entry.date || "",
+      type: entry.kind || "Naprawa",
+      notes: entry.notes || "",
+      cost: String(entry.cost != null ? entry.cost : entry.amount || "")
+    }),
+    _useState2 = _slicedToArray(_useState, 2),
+    f = _useState2[0],
+    setF = _useState2[1];
+  var types = TYPES.includes(f.type) ? TYPES : [].concat(TYPES, [f.type]);
+  var ref = {
+    src: entry.src,
+    cardId: entry.cardId,
+    entryId: entry.entryId,
+    eq: entry.eq
+  };
+  var apply = function apply(res) {
+    setStock(res.stock);
+    setMachines(res.machines);
+    onClose();
+  };
+  return /*#__PURE__*/React.createElement(Modal, {
+    title: "Popraw wpis serwisowy",
+    onClose: onClose
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 13,
+      color: "#7A8FA6",
+      marginBottom: 14
+    }
+  }, entry.eq, entry.code ? " · " + entry.code : ""), /*#__PURE__*/React.createElement(Inp, {
+    label: "Data",
+    value: f.date,
+    onChange: function onChange(v) {
+      return setF(function (x) {
+        return _objectSpread(_objectSpread({}, x), {}, {
+          date: v
+        });
+      });
+    },
+    type: "date"
+  }), /*#__PURE__*/React.createElement(Sel, {
+    label: "Rodzaj",
+    value: f.type,
+    onChange: function onChange(v) {
+      return setF(function (x) {
+        return _objectSpread(_objectSpread({}, x), {}, {
+          type: v
+        });
+      });
+    },
+    options: types.map(function (x) {
+      return {
+        value: x,
+        label: x
+      };
+    })
+  }), /*#__PURE__*/React.createElement(Txa, {
+    label: "Opis",
+    value: f.notes,
+    onChange: function onChange(v) {
+      return setF(function (x) {
+        return _objectSpread(_objectSpread({}, x), {}, {
+          notes: v
+        });
+      });
+    },
+    rows: 2
+  }), /*#__PURE__*/React.createElement(Inp, {
+    label: "Koszt (z\u0142)",
+    value: f.cost,
+    onChange: function onChange(v) {
+      return setF(function (x) {
+        return _objectSpread(_objectSpread({}, x), {}, {
+          cost: v
+        });
+      });
+    },
+    type: "number",
+    placeholder: "0"
+  }), /*#__PURE__*/React.createElement(Btn, {
+    disabled: !/^\d{4}-\d{2}-\d{2}$/.test(f.date),
+    style: {
+      width: "100%",
+      justifyContent: "center",
+      marginBottom: 8
+    },
+    onClick: function onClick() {
+      return apply(whUpdateServiceEntry(stock, machines, ref, f));
+    }
+  }, "Zapisz"), /*#__PURE__*/React.createElement(Btn, {
+    variant: "danger",
+    style: {
+      width: "100%",
+      justifyContent: "center"
+    },
+    onClick: function onClick() {
+      if (!window.confirm("Usunąć ten wpis serwisowy? Koszt zniknie z Finansów i Budżetu.")) return;
+      apply(whDeleteServiceEntry(stock, machines, ref));
+    }
+  }, "\uD83D\uDDD1 Usu\u0144 wpis"));
+}
+function Magazyn(_ref4) {
+  var rentals = _ref4.rentals,
+    setRentals = _ref4.setRentals,
+    machines = _ref4.machines,
+    setMachines = _ref4.setMachines,
+    stock = _ref4.stock,
+    setStock = _ref4.setStock,
+    setFinances = _ref4.setFinances,
+    goToRental = _ref4.goToRental;
   var dk = useContext(DarkCtx);
   var demo = useDemo();
   var today = todayLocal();
   var subC = dk ? "#6B84AC" : "#7A8FA6",
     lineC = dk ? "#2A3A56" : "#EFF3FA",
     boxBg = dk ? "#111826" : "#F7F9FB";
-  var _useState = useState("all"),
-    _useState2 = _slicedToArray(_useState, 2),
-    group = _useState2[0],
-    setGroup = _useState2[1];
-  var _useState3 = useState({}),
+  var _useState3 = useState("all"),
     _useState4 = _slicedToArray(_useState3, 2),
-    open = _useState4[0],
-    setOpen = _useState4[1];
+    group = _useState4[0],
+    setGroup = _useState4[1];
   var _useState5 = useState({}),
     _useState6 = _slicedToArray(_useState5, 2),
-    cfg = _useState6[0],
-    setCfg = _useState6[1];
-  var _useState7 = useState(null),
+    open = _useState6[0],
+    setOpen = _useState6[1];
+  var _useState7 = useState({}),
     _useState8 = _slicedToArray(_useState7, 2),
-    selCard = _useState8[0],
-    setSelCard = _useState8[1];
+    cfg = _useState8[0],
+    setCfg = _useState8[1];
   var _useState9 = useState(null),
     _useState0 = _slicedToArray(_useState9, 2),
-    cardForm = _useState0[0],
-    setCardForm = _useState0[1];
+    selCard = _useState0[0],
+    setSelCard = _useState0[1];
   var _useState1 = useState(null),
     _useState10 = _slicedToArray(_useState1, 2),
-    srvForm = _useState10[0],
-    setSrvForm = _useState10[1];
+    cardForm = _useState10[0],
+    setCardForm = _useState10[1];
   var _useState11 = useState(null),
     _useState12 = _slicedToArray(_useState11, 2),
-    issueForm = _useState12[0],
-    setIssueForm = _useState12[1];
+    srvForm = _useState12[0],
+    setSrvForm = _useState12[1];
   var _useState13 = useState(null),
     _useState14 = _slicedToArray(_useState13, 2),
-    retireForm = _useState14[0],
-    setRetireForm = _useState14[1];
+    srvEdit = _useState14[0],
+    setSrvEdit = _useState14[1]; // poprawa istniejącego wpisu serwisu
   var _useState15 = useState(null),
     _useState16 = _slicedToArray(_useState15, 2),
-    typeForm = _useState16[0],
-    setTypeForm = _useState16[1];
+    issueForm = _useState16[0],
+    setIssueForm = _useState16[1];
   var _useState17 = useState(null),
     _useState18 = _slicedToArray(_useState17, 2),
-    confirmDel = _useState18[0],
-    setConfirmDel = _useState18[1];
+    retireForm = _useState18[0],
+    setRetireForm = _useState18[1];
   var _useState19 = useState(null),
     _useState20 = _slicedToArray(_useState19, 2),
-    confirmPurge = _useState20[0],
-    setConfirmPurge = _useState20[1];
+    typeForm = _useState20[0],
+    setTypeForm = _useState20[1];
   var _useState21 = useState(null),
     _useState22 = _slicedToArray(_useState21, 2),
-    reorder = _useState22[0],
-    setReorder = _useState22[1];
-  var _useState23 = useState({}),
+    confirmDel = _useState22[0],
+    setConfirmDel = _useState22[1];
+  var _useState23 = useState(null),
     _useState24 = _slicedToArray(_useState23, 2),
-    allEntries = _useState24[0],
-    setAllEntries = _useState24[1];
-  var _useState25 = useState({}),
+    confirmPurge = _useState24[0],
+    setConfirmPurge = _useState24[1];
+  var _useState25 = useState(null),
     _useState26 = _slicedToArray(_useState25, 2),
-    doneOpen = _useState26[0],
-    setDoneOpen = _useState26[1];
-  var _useState27 = useState(""),
+    reorder = _useState26[0],
+    setReorder = _useState26[1];
+  var _useState27 = useState({}),
     _useState28 = _slicedToArray(_useState27, 2),
-    formError = _useState28[0],
-    setFormError = _useState28[1];
-  var _useState29 = useState(null),
+    allEntries = _useState28[0],
+    setAllEntries = _useState28[1];
+  var _useState29 = useState({}),
     _useState30 = _slicedToArray(_useState29, 2),
-    toast = _useState30[0],
-    setToast = _useState30[1];
-  var _useState31 = useState(false),
+    doneOpen = _useState30[0],
+    setDoneOpen = _useState30[1];
+  var _useState31 = useState(""),
     _useState32 = _slicedToArray(_useState31, 2),
-    showRetired = _useState32[0],
-    setShowRetired = _useState32[1];
+    formError = _useState32[0],
+    setFormError = _useState32[1];
+  var _useState33 = useState(null),
+    _useState34 = _slicedToArray(_useState33, 2),
+    toast = _useState34[0],
+    setToast = _useState34[1];
+  var _useState35 = useState(false),
+    _useState36 = _slicedToArray(_useState35, 2),
+    showRetired = _useState36[0],
+    setShowRetired = _useState36[1];
   var catalog = stock && stock.equipment || [];
   var activeNames = getActiveEquipmentNames(stock);
   var deletedSet = new Set(catalog.filter(function (e) {
@@ -905,6 +1022,22 @@ function Magazyn(_ref3) {
           color: subC
         }
       }, e.date), /*#__PURE__*/React.createElement("button", {
+        onClick: function onClick() {
+          return setSrvEdit(_objectSpread(_objectSpread({}, e), {}, {
+            eq: eq,
+            amount: e.cost
+          }));
+        },
+        "aria-label": "Popraw wpis",
+        style: {
+          background: "none",
+          border: "none",
+          fontSize: 13,
+          cursor: "pointer",
+          padding: "2px 4px",
+          lineHeight: 1
+        }
+      }, "\u270F\uFE0F"), /*#__PURE__*/React.createElement("button", {
         onClick: function onClick() {
           return deleteEntry(eq, e);
         },
@@ -1758,9 +1891,9 @@ function Magazyn(_ref3) {
     style: {
       marginBottom: 6
     }
-  }, "Do serwisu"), att.due.map(function (_ref4) {
-    var c = _ref4.c,
-      s = _ref4.s;
+  }, "Do serwisu"), att.due.map(function (_ref5) {
+    var c = _ref5.c,
+      s = _ref5.s;
     return /*#__PURE__*/React.createElement("div", {
       key: c.id,
       onClick: function onClick() {
@@ -2205,7 +2338,16 @@ function Magazyn(_ref3) {
       },
       onClick: saveSrv
     }, "Zapisz"));
-  }(), issueForm && function () {
+  }(), srvEdit && /*#__PURE__*/React.createElement(SrvEditModal, {
+    entry: srvEdit,
+    stock: stock,
+    machines: machines,
+    setStock: setStock,
+    setMachines: setMachines,
+    onClose: function onClose() {
+      return setSrvEdit(null);
+    }
+  }), issueForm && function () {
     var cards = whCards(machines, issueForm.eq);
     return /*#__PURE__*/React.createElement(Modal, {
       title: "Nowa uwaga",

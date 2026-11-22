@@ -227,6 +227,8 @@ function BusinessCosts(_ref3) {
     setBudget = _ref3.setBudget,
     stock = _ref3.stock,
     machines = _ref3.machines,
+    setStock = _ref3.setStock,
+    setMachines = _ref3.setMachines,
     viewMode = _ref3.viewMode,
     month = _ref3.month,
     year = _ref3.year,
@@ -245,6 +247,10 @@ function BusinessCosts(_ref3) {
     _useState4 = _slicedToArray(_useState3, 2),
     form = _useState4[0],
     setForm = _useState4[1]; // okno dodawania / poprawiania kosztu
+  var _useState5 = useState(null),
+    _useState6 = _slicedToArray(_useState5, 2),
+    srvEdit = _useState6[0],
+    setSrvEdit = _useState6[1]; // okno poprawiania wpisu serwisu (z Magazynu)
   var cats = useMemo(function () {
     return normCats(budget && budget.expenseCategories || []);
   }, [budget]);
@@ -289,7 +295,8 @@ function BusinessCosts(_ref3) {
         desc: x.desc,
         amount: x.amount,
         date: x.date,
-        ym: ym
+        ym: ym,
+        ref: x
       });
     });
     var tot = {};
@@ -651,13 +658,24 @@ function BusinessCosts(_ref3) {
           color: sub,
           fontSize: 11
         }
-      }, it.kind === "rec" ? "🔁 co miesiąc" + (viewMode === "year" ? " · " + it.n + " mies." : "") + (it.overridden && viewMode === "month" ? " · zmieniono w tym miesiącu" : "") : cpmDate(it.date || it.ym + "-01") + (it.kind === "srv" ? " · edycja w Magazynie" : ""))), /*#__PURE__*/React.createElement("span", {
+      }, it.kind === "rec" ? "🔁 co miesiąc" + (viewMode === "year" ? " · " + it.n + " mies." : "") + (it.overridden && viewMode === "month" ? " · zmieniono w tym miesiącu" : "") : cpmDate(it.date || it.ym + "-01") + (it.kind === "srv" ? " · z Magazynu" : ""))), /*#__PURE__*/React.createElement("span", {
         style: {
           color: "#E05C5C",
           fontWeight: 700,
           whiteSpace: "nowrap"
         }
-      }, demo ? "****" : it.amount.toFixed(2), " z\u0142"), viewMode === "month" && it.kind !== "srv" && /*#__PURE__*/React.createElement("span", {
+      }, demo ? "****" : it.amount.toFixed(2), " z\u0142"), it.kind === "srv" && /*#__PURE__*/React.createElement("span", {
+        style: {
+          display: "flex",
+          flexShrink: 0
+        }
+      }, /*#__PURE__*/React.createElement("button", {
+        onClick: function onClick() {
+          return setSrvEdit(it.ref);
+        },
+        "aria-label": "Popraw wpis serwisowy",
+        style: ib
+      }, "\u270F\uFE0F")), viewMode === "month" && it.kind !== "srv" && /*#__PURE__*/React.createElement("span", {
         style: {
           display: "flex",
           flexShrink: 0
@@ -746,7 +764,16 @@ function BusinessCosts(_ref3) {
       fontWeight: 800,
       whiteSpace: "nowrap"
     }
-  }, demo ? "****" : (left >= 0 ? "+" : "−") + Math.abs(left).toFixed(2), " z\u0142")))), form && /*#__PURE__*/React.createElement(Modal, {
+  }, demo ? "****" : (left >= 0 ? "+" : "−") + Math.abs(left).toFixed(2), " z\u0142")))), srvEdit && /*#__PURE__*/React.createElement(SrvEditModal, {
+    entry: srvEdit,
+    stock: stock,
+    machines: machines,
+    setStock: setStock,
+    setMachines: setMachines,
+    onClose: function onClose() {
+      return setSrvEdit(null);
+    }
+  }), form && /*#__PURE__*/React.createElement(Modal, {
     title: form.mode === "add" ? "Nowy koszt firmy" : form.mode === "edit-rec" ? "Koszt cykliczny · " + form.ym : "Popraw koszt",
     onClose: function onClose() {
       return setForm(null);
@@ -1333,66 +1360,66 @@ function RentalStats(_ref0) {
     goToWozki = _ref0.goToWozki;
   var dk = useContext(DarkCtx);
   var demo = useDemo();
-  var _useState5 = useState("month"),
-    _useState6 = _slicedToArray(_useState5, 2),
-    scope = _useState6[0],
-    setScope = _useState6[1];
-  var _useState7 = useState(function () {
+  var _useState7 = useState("month"),
+    _useState8 = _slicedToArray(_useState7, 2),
+    scope = _useState8[0],
+    setScope = _useState8[1];
+  var _useState9 = useState(function () {
       return todayLocal().slice(0, 7);
     }),
-    _useState8 = _slicedToArray(_useState7, 2),
-    selMonth = _useState8[0],
-    setSelMonth = _useState8[1];
-  var _useState9 = useState(function () {
+    _useState0 = _slicedToArray(_useState9, 2),
+    selMonth = _useState0[0],
+    setSelMonth = _useState0[1];
+  var _useState1 = useState(function () {
       return new Date().getFullYear();
     }),
-    _useState0 = _slicedToArray(_useState9, 2),
-    statsYear = _useState0[0],
-    setStatsYear = _useState0[1];
+    _useState10 = _slicedToArray(_useState1, 2),
+    statsYear = _useState10[0],
+    setStatsYear = _useState10[1];
   // każda sekcja rozwija się niezależnie; domyślnie otwarta: Przychód ze sprzętu (razem ze źródłami klientów)
-  var _useState1 = useState({
+  var _useState11 = useState({
       rev: true
     }),
-    _useState10 = _slicedToArray(_useState1, 2),
-    openMap = _useState10[0],
-    setOpenMap = _useState10[1];
+    _useState12 = _slicedToArray(_useState11, 2),
+    openMap = _useState12[0],
+    setOpenMap = _useState12[1];
   var setOpenSec = function setOpenSec(id) {
     return setOpenMap(function (m) {
       return _objectSpread(_objectSpread({}, m), {}, _defineProperty({}, id, true));
     });
   };
-  var _useState11 = useState(null),
-    _useState12 = _slicedToArray(_useState11, 2),
-    roiEq = _useState12[0],
-    setRoiEq = _useState12[1];
-  var _useState13 = useState(false),
+  var _useState13 = useState(null),
     _useState14 = _slicedToArray(_useState13, 2),
-    showAllRoi = _useState14[0],
-    setShowAllRoi = _useState14[1];
-  var _useState15 = useState(null),
+    roiEq = _useState14[0],
+    setRoiEq = _useState14[1];
+  var _useState15 = useState(false),
     _useState16 = _slicedToArray(_useState15, 2),
-    repairForm = _useState16[0],
-    setRepairForm = _useState16[1];
-  var _useState17 = useState(false),
+    showAllRoi = _useState16[0],
+    setShowAllRoi = _useState16[1];
+  var _useState17 = useState(null),
     _useState18 = _slicedToArray(_useState17, 2),
-    showRentalList = _useState18[0],
-    setShowRentalList = _useState18[1];
-  var _useState19 = useState({}),
+    repairForm = _useState18[0],
+    setRepairForm = _useState18[1];
+  var _useState19 = useState(false),
     _useState20 = _slicedToArray(_useState19, 2),
-    adsListOpen = _useState20[0],
-    setAdsListOpen = _useState20[1]; // rozwinięte listy wpłat w blokach Reklamy (szyny/wozki/balkoniki)
-  var _useState21 = useState("all"),
+    showRentalList = _useState20[0],
+    setShowRentalList = _useState20[1];
+  var _useState21 = useState({}),
     _useState22 = _slicedToArray(_useState21, 2),
-    srcTab = _useState22[0],
-    setSrcTab = _useState22[1];
-  var _useState23 = useState("2w"),
+    adsListOpen = _useState22[0],
+    setAdsListOpen = _useState22[1]; // rozwinięte listy wpłat w blokach Reklamy (szyny/wozki/balkoniki)
+  var _useState23 = useState("all"),
     _useState24 = _slicedToArray(_useState23, 2),
-    seasonGran = _useState24[0],
-    setSeasonGran = _useState24[1];
-  var _useState25 = useState("all"),
+    srcTab = _useState24[0],
+    setSrcTab = _useState24[1];
+  var _useState25 = useState("2w"),
     _useState26 = _slicedToArray(_useState25, 2),
-    seasonCat = _useState26[0],
-    setSeasonCat = _useState26[1]; // filtr sezonowości: wszystko / szyny / wózki / balkoniki
+    seasonGran = _useState26[0],
+    setSeasonGran = _useState26[1];
+  var _useState27 = useState("all"),
+    _useState28 = _slicedToArray(_useState27, 2),
+    seasonCat = _useState28[0],
+    setSeasonCat = _useState28[1]; // filtr sezonowości: wszystko / szyny / wózki / balkoniki
   var equipmentAll = getActiveEquipmentNames(stock);
   var SZYNY_EQ = ["Artromot K1 2025", "Artromot K1 I", "Kinetec Spectra", "Kinetec Spectra SZ", "Optiflex", "OrthoRehab"];
   var BALKONIKI_EQ = ["Ambonka Paula", "Balkonik ortopedyczny"];
@@ -4434,65 +4461,65 @@ function Finances(_ref16) {
     goToWozki = _ref16.goToWozki;
   var demo = useDemo();
   var dk = useContext(DarkCtx);
-  var _useState27 = useState(null),
-    _useState28 = _slicedToArray(_useState27, 2),
-    editE = _useState28[0],
-    setEditE = _useState28[1];
-  var _useState29 = useState(function () {
+  var _useState29 = useState(null),
+    _useState30 = _slicedToArray(_useState29, 2),
+    editE = _useState30[0],
+    setEditE = _useState30[1];
+  var _useState31 = useState(function () {
       var h = window.location.hash.replace("#", "").split("-");
       return h[1] || "month";
     }),
-    _useState30 = _slicedToArray(_useState29, 2),
-    viewMode = _useState30[0],
-    setViewMode = _useState30[1];
+    _useState32 = _slicedToArray(_useState31, 2),
+    viewMode = _useState32[0],
+    setViewMode = _useState32[1];
   useEffect(function () {
     window.location.replace("#finances-" + viewMode);
   }, [viewMode]);
-  var _useState31 = useState(function () {
+  var _useState33 = useState(function () {
       return todayLocal().slice(0, 7);
     }),
-    _useState32 = _slicedToArray(_useState31, 2),
-    month = _useState32[0],
-    setMonth = _useState32[1];
-  var _useState33 = useState(function () {
+    _useState34 = _slicedToArray(_useState33, 2),
+    month = _useState34[0],
+    setMonth = _useState34[1];
+  var _useState35 = useState(function () {
       return todayLocal().slice(0, 4);
     }),
-    _useState34 = _slicedToArray(_useState33, 2),
-    year = _useState34[0],
-    setYear = _useState34[1];
-  var _useState35 = useState(function () {
+    _useState36 = _slicedToArray(_useState35, 2),
+    year = _useState36[0],
+    setYear = _useState36[1];
+  var _useState37 = useState(function () {
       var d = new Date();
       var day = d.getDay() || 7;
       d.setDate(d.getDate() - day + 1);
       return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
     }),
-    _useState36 = _slicedToArray(_useState35, 2),
-    weekStart = _useState36[0],
-    setWeekStart = _useState36[1];
-  var _useState37 = useState(function () {
+    _useState38 = _slicedToArray(_useState37, 2),
+    weekStart = _useState38[0],
+    setWeekStart = _useState38[1];
+  var _useState39 = useState(function () {
       return todayLocal().slice(0, 7) + "-01";
     }),
-    _useState38 = _slicedToArray(_useState37, 2),
-    rangeFrom = _useState38[0],
-    setRangeFrom = _useState38[1];
-  var _useState39 = useState(function () {
+    _useState40 = _slicedToArray(_useState39, 2),
+    rangeFrom = _useState40[0],
+    setRangeFrom = _useState40[1];
+  var _useState41 = useState(function () {
       return todayLocal();
     }),
-    _useState40 = _slicedToArray(_useState39, 2),
-    rangeTo = _useState40[0],
-    setRangeTo = _useState40[1];
-  var _useState41 = useState(null),
     _useState42 = _slicedToArray(_useState41, 2),
-    toast = _useState42[0],
-    setToast = _useState42[1];
-  var _useState43 = useState(false),
+    rangeTo = _useState42[0],
+    setRangeTo = _useState42[1];
+  var _useState43 = useState(null),
     _useState44 = _slicedToArray(_useState43, 2),
-    showAllPats = _useState44[0],
-    setShowAllPats = _useState44[1];
-  var _useState45 = useState(null),
+    toast = _useState44[0],
+    setToast = _useState44[1];
+  var _useState45 = useState(false),
     _useState46 = _slicedToArray(_useState45, 2),
-    expandedCat = _useState46[0],
-    setExpandedCat = _useState46[1];
+    showAllPats = _useState46[0],
+    setShowAllPats = _useState46[1];
+  var _useState47 = useState(null),
+    _useState48 = _slicedToArray(_useState47, 2),
+    expandedCat = _useState48[0],
+    setExpandedCat = _useState48[1];
   var cats = ["Wizyta", "Wypożyczalnia", "Wózek", "Inne"];
   var weekEnd = useMemo(function () {
     var d = new Date(weekStart + "T12:00:00");
@@ -5000,7 +5027,11 @@ function Finances(_ref16) {
     rentals: rentals,
     budget: budget,
     setBudget: setBudget,
-    desk: desk
+    desk: desk,
+    stock: stock,
+    machines: machines,
+    setStock: setStock,
+    setMachines: setMachines
   }), viewMode === "sprzet" && /*#__PURE__*/React.createElement(RentalStats, {
     rentals: rentals,
     stock: stock,
@@ -5285,6 +5316,8 @@ function Finances(_ref16) {
     setBudget: setBudget,
     stock: stock,
     machines: machines,
+    setStock: setStock,
+    setMachines: setMachines,
     viewMode: viewMode,
     month: month,
     year: year,
@@ -5545,34 +5578,34 @@ function ReceiptScanner(_ref25) {
   var bg2 = dk ? "#18202F" : "#fff";
   var border = dk ? "#2A3A56" : "#D9E2F0";
   var sub = "#7A8FA6";
-  var _useState47 = useState([]),
-    _useState48 = _slicedToArray(_useState47, 2),
-    images = _useState48[0],
-    setImages = _useState48[1]; // base64 strings
-  var _useState49 = useState("upload"),
+  var _useState49 = useState([]),
     _useState50 = _slicedToArray(_useState49, 2),
-    step = _useState50[0],
-    setStep = _useState50[1]; // upload | analyzing | review | done
-  var _useState51 = useState([]),
+    images = _useState50[0],
+    setImages = _useState50[1]; // base64 strings
+  var _useState51 = useState("upload"),
     _useState52 = _slicedToArray(_useState51, 2),
-    items = _useState52[0],
-    setItems = _useState52[1]; // {id, name, amount, cat, subcat, confidence, discount, isDiscount}
-  var _useState53 = useState(todayLocal()),
+    step = _useState52[0],
+    setStep = _useState52[1]; // upload | analyzing | review | done
+  var _useState53 = useState([]),
     _useState54 = _slicedToArray(_useState53, 2),
-    receiptDate = _useState54[0],
-    setReceiptDate = _useState54[1];
-  var _useState55 = useState(""),
+    items = _useState54[0],
+    setItems = _useState54[1]; // {id, name, amount, cat, subcat, confidence, discount, isDiscount}
+  var _useState55 = useState(todayLocal()),
     _useState56 = _slicedToArray(_useState55, 2),
-    receiptTotal = _useState56[0],
-    setReceiptTotal = _useState56[1];
-  var _useState57 = useState(null),
+    receiptDate = _useState56[0],
+    setReceiptDate = _useState56[1];
+  var _useState57 = useState(""),
     _useState58 = _slicedToArray(_useState57, 2),
-    aiError = _useState58[0],
-    setAiError = _useState58[1];
-  var _useState59 = useState(false),
+    receiptTotal = _useState58[0],
+    setReceiptTotal = _useState58[1];
+  var _useState59 = useState(null),
     _useState60 = _slicedToArray(_useState59, 2),
-    dupWarning = _useState60[0],
-    setDupWarning = _useState60[1];
+    aiError = _useState60[0],
+    setAiError = _useState60[1];
+  var _useState61 = useState(false),
+    _useState62 = _slicedToArray(_useState61, 2),
+    dupWarning = _useState62[0],
+    setDupWarning = _useState62[1];
   var allExpCatNames = expCats.flatMap(function (c) {
     return [c.name].concat(_toConsumableArray((c.subs || []).map(function (s) {
       return c.name + "/" + s;

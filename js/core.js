@@ -598,6 +598,33 @@ const businessCostsByMonth = (budget, ym) => {
   businessItemsByMonth(budget,ym).forEach(it=>{out[it.key]=(out[it.key]||0)+it.amount;});
   return out;
 };
+// Budżet "do odczytu" z doliczonymi wpisami serwisu z Magazynu jako wydatki Firma → Serwis (wiersze _srv; NIE są zapisywane w budżecie — źródłem jest Magazyn,
+// zapisy idą przez setBudget na prawdziwym stanie). Podkategoria "Serwis" jest dodawana do Firmy tylko w tym widoku.
+const budgetWithService = (budget, stock, machines) => {
+  const items = (typeof whServiceCostsAll==="function") ? whServiceCostsAll(stock, machines) : [];
+  if(!items.length) return budget;
+  const b = budget || {};
+  const cats = (b.expenseCategories||[]).map(c=>typeof c==="string"?{name:c,subs:[]}:c);
+  let fi = cats.findIndex(c=>String(c.name||"").trim().toLowerCase()==="firma");
+  let catName = fi>=0 ? cats[fi].name : "Firma";
+  let subName = "Serwis";
+  let ncats = cats;
+  if(fi>=0){
+    const ex = (cats[fi].subs||[]).find(x=>String(x).trim().toLowerCase()==="serwis");
+    if(ex) subName = ex;
+    else ncats = cats.map((c,i)=>i===fi?{...c,subs:[...(c.subs||[]),"Serwis"]}:c);
+  } else {
+    ncats = [...cats, {name:"Firma", subs:["Serwis"]}];
+  }
+  const months = {...(b.months||{})};
+  items.forEach(x=>{
+    const ym = (x.date||"").slice(0,7);
+    if(!/^\d{4}-\d{2}$/.test(ym)) return;
+    const m = months[ym] || {income:[],expenses:[]};
+    months[ym] = {...m, expenses:[...(m.expenses||[]), {id:"srv-"+x.key, cat:catName, subcat:subName, desc:x.desc, amount:x.amount, date:x.date, _srv:true, _srvRef:x}]};
+  });
+  return {...b, expenseCategories:ncats, months};
+};
 const marketingSpendForMonth = (budget, stock, ym) => {
   const o=marketingSpendByType(budget,stock,ym);
   return o.szyny+o.wozki+o.balkoniki+o.ogolne;

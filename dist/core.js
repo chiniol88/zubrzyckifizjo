@@ -1418,6 +1418,65 @@ var businessCostsByMonth = function businessCostsByMonth(budget, ym) {
   });
   return out;
 };
+// Budżet "do odczytu" z doliczonymi wpisami serwisu z Magazynu jako wydatki Firma → Serwis (wiersze _srv; NIE są zapisywane w budżecie — źródłem jest Magazyn,
+// zapisy idą przez setBudget na prawdziwym stanie). Podkategoria "Serwis" jest dodawana do Firmy tylko w tym widoku.
+var budgetWithService = function budgetWithService(budget, stock, machines) {
+  var items = typeof whServiceCostsAll === "function" ? whServiceCostsAll(stock, machines) : [];
+  if (!items.length) return budget;
+  var b = budget || {};
+  var cats = (b.expenseCategories || []).map(function (c) {
+    return typeof c === "string" ? {
+      name: c,
+      subs: []
+    } : c;
+  });
+  var fi = cats.findIndex(function (c) {
+    return String(c.name || "").trim().toLowerCase() === "firma";
+  });
+  var catName = fi >= 0 ? cats[fi].name : "Firma";
+  var subName = "Serwis";
+  var ncats = cats;
+  if (fi >= 0) {
+    var ex = (cats[fi].subs || []).find(function (x) {
+      return String(x).trim().toLowerCase() === "serwis";
+    });
+    if (ex) subName = ex;else ncats = cats.map(function (c, i) {
+      return i === fi ? _objectSpread(_objectSpread({}, c), {}, {
+        subs: [].concat(_toConsumableArray(c.subs || []), ["Serwis"])
+      }) : c;
+    });
+  } else {
+    ncats = [].concat(_toConsumableArray(cats), [{
+      name: "Firma",
+      subs: ["Serwis"]
+    }]);
+  }
+  var months = _objectSpread({}, b.months || {});
+  items.forEach(function (x) {
+    var ym = (x.date || "").slice(0, 7);
+    if (!/^\d{4}-\d{2}$/.test(ym)) return;
+    var m = months[ym] || {
+      income: [],
+      expenses: []
+    };
+    months[ym] = _objectSpread(_objectSpread({}, m), {}, {
+      expenses: [].concat(_toConsumableArray(m.expenses || []), [{
+        id: "srv-" + x.key,
+        cat: catName,
+        subcat: subName,
+        desc: x.desc,
+        amount: x.amount,
+        date: x.date,
+        _srv: true,
+        _srvRef: x
+      }])
+    });
+  });
+  return _objectSpread(_objectSpread({}, b), {}, {
+    expenseCategories: ncats,
+    months: months
+  });
+};
 var marketingSpendForMonth = function marketingSpendForMonth(budget, stock, ym) {
   var o = marketingSpendByType(budget, stock, ym);
   return o.szyny + o.wozki + o.balkoniki + o.ogolne;

@@ -33,6 +33,25 @@
       </div>;
     }
 
+    // Okno poprawiania wpisu serwisu (z Magazynu, karty "Koszty firmy" w Finansach i Budżetu): data, rodzaj, opis, koszt; można też usunąć wpis.
+    function SrvEditModal({entry,stock,machines,setStock,setMachines,onClose}) {
+      const dk=useContext(DarkCtx);
+      const TYPES=["Przegląd","Naprawa","Wymiana części","Kalibracja","Czyszczenie","Inne"];
+      const [f,setF]=useState({date:entry.date||"",type:entry.kind||"Naprawa",notes:entry.notes||"",cost:String(entry.cost!=null?entry.cost:entry.amount||"")});
+      const types=TYPES.includes(f.type)?TYPES:[...TYPES,f.type];
+      const ref={src:entry.src,cardId:entry.cardId,entryId:entry.entryId,eq:entry.eq};
+      const apply=res=>{setStock(res.stock);setMachines(res.machines);onClose();};
+      return <Modal title="Popraw wpis serwisowy" onClose={onClose}>
+        <div style={{fontSize:13,color:"#7A8FA6",marginBottom:14}}>{entry.eq}{entry.code?" · "+entry.code:""}</div>
+        <Inp label="Data" value={f.date} onChange={v=>setF(x=>({...x,date:v}))} type="date"/>
+        <Sel label="Rodzaj" value={f.type} onChange={v=>setF(x=>({...x,type:v}))} options={types.map(x=>({value:x,label:x}))}/>
+        <Txa label="Opis" value={f.notes} onChange={v=>setF(x=>({...x,notes:v}))} rows={2}/>
+        <Inp label="Koszt (zł)" value={f.cost} onChange={v=>setF(x=>({...x,cost:v}))} type="number" placeholder="0"/>
+        <Btn disabled={!/^\d{4}-\d{2}-\d{2}$/.test(f.date)} style={{width:"100%",justifyContent:"center",marginBottom:8}} onClick={()=>apply(whUpdateServiceEntry(stock,machines,ref,f))}>Zapisz</Btn>
+        <Btn variant="danger" style={{width:"100%",justifyContent:"center"}} onClick={()=>{if(!window.confirm("Usunąć ten wpis serwisowy? Koszt zniknie z Finansów i Budżetu."))return;apply(whDeleteServiceEntry(stock,machines,ref));}}>🗑 Usuń wpis</Btn>
+      </Modal>;
+    }
+
     function Magazyn({rentals,setRentals,machines,setMachines,stock,setStock,setFinances,goToRental}) {
       const dk=useContext(DarkCtx);
       const demo=useDemo();
@@ -44,6 +63,7 @@
       const [selCard,setSelCard]=useState(null);
       const [cardForm,setCardForm]=useState(null);
       const [srvForm,setSrvForm]=useState(null);
+      const [srvEdit,setSrvEdit]=useState(null);   // poprawa istniejącego wpisu serwisu
       const [issueForm,setIssueForm]=useState(null);
       const [retireForm,setRetireForm]=useState(null);
       const [typeForm,setTypeForm]=useState(null);
@@ -265,7 +285,7 @@
       const renderEntries=(eq,list)=>list.map(e=><div key={e.key} style={{background:dk?"#18202F":"#fff",border:`1px solid ${lineC}`,borderRadius:8,padding:"7px 10px",marginBottom:6}}>
         <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:8}}>
           <div style={{fontSize:13,fontWeight:600}}>{e.kind}{e.code&&<span style={{fontWeight:500,color:subC}}> · {e.code}</span>}</div>
-          <div style={{display:"flex",alignItems:"center",gap:6}}><div style={{fontSize:11,color:subC}}>{e.date}</div><button onClick={()=>deleteEntry(eq,e)} aria-label="Usuń wpis" style={{background:"none",border:"none",color:"#E05C5C",fontSize:16,cursor:"pointer",padding:"2px 4px",lineHeight:1}}>×</button></div>
+          <div style={{display:"flex",alignItems:"center",gap:6}}><div style={{fontSize:11,color:subC}}>{e.date}</div><button onClick={()=>setSrvEdit({...e,eq,amount:e.cost})} aria-label="Popraw wpis" style={{background:"none",border:"none",fontSize:13,cursor:"pointer",padding:"2px 4px",lineHeight:1}}>✏️</button><button onClick={()=>deleteEntry(eq,e)} aria-label="Usuń wpis" style={{background:"none",border:"none",color:"#E05C5C",fontSize:16,cursor:"pointer",padding:"2px 4px",lineHeight:1}}>×</button></div>
         </div>
         {e.notes&&<div style={{fontSize:12,color:subC,marginTop:2}}>{e.notes}</div>}
         {e.cost>0&&<div style={{fontSize:12,color:"#3E6FB0",marginTop:2}}>{demo?"****":e.cost+" zł"}</div>}
@@ -534,6 +554,8 @@
             <Btn style={{width:"100%",justifyContent:"center"}} onClick={saveSrv}>Zapisz</Btn>
           </Modal>;
         })()}
+
+        {srvEdit&&<SrvEditModal entry={srvEdit} stock={stock} machines={machines} setStock={setStock} setMachines={setMachines} onClose={()=>setSrvEdit(null)}/>}
 
         {issueForm&&(()=>{
           const cards=whCards(machines,issueForm.eq);
