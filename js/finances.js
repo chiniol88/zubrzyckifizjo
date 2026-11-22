@@ -89,7 +89,7 @@
     // ── KOSZTY FIRMY (Finanse → 🏠): koszty prowadzenia firmy w wybranym miesiącu/roku — widać je, dodaje, poprawia i usuwa tutaj ──
     // To okienko do kategorii "Firma" z Budżetu (te same dane i podkategorie, bez własnych ustawień), więc Budżet i Statystyki widzą to samo,
     // ale nie trzeba do niego wchodzić.
-    function BusinessCosts({budget,setBudget,viewMode,month,year,inc,bg2,dk,sub,border}) {
+    function BusinessCosts({budget,setBudget,stock,machines,viewMode,month,year,inc,bg2,dk,sub,border}) {
       const demo=useDemo();
       const txt=dk?"#C8E8E8":"#1C2B3A";
       const [openKey,setOpenKey]=useState(null);
@@ -106,6 +106,9 @@
       },[viewMode,month,year]);
       const d=useMemo(()=>{
         const items=[];yms.forEach(ym=>businessItemsByMonth(budget,ym).forEach(it=>items.push(it)));
+        // serwis sprzętu z Magazynu (wpisy kart sztuk i naprawy całego sprzętu): jedno źródło, nie kopiujemy go do Budżetu
+        const ymSet=new Set(yms);
+        whServiceCostsAll(stock,machines).forEach(x=>{const ym=(x.date||"").slice(0,7);if(ymSet.has(ym))items.push({key:"serwis sprzętu",kind:"srv",id:x.key,desc:x.desc,amount:x.amount,date:x.date,ym});});
         const tot={};items.forEach(it=>{tot[it.key]=(tot[it.key]||0)+it.amount;});
         const ORDER=["zus","podatek","kredyt","marketing","inwestycje"];
         const keys=Object.keys(tot).filter(k=>tot[k]>0).sort((a,b)=>{
@@ -115,8 +118,8 @@
           return a.localeCompare(b,"pl");
         });
         return {tot,keys,items,total:keys.reduce((s,k)=>s+tot[k],0)};
-      },[budget,yms]);
-      const name=k=>k==="zus"?"ZUS":k.charAt(0).toUpperCase()+k.slice(1);
+      },[budget,stock,machines,yms]);
+      const name=k=>k==="zus"?"ZUS":k==="serwis sprzętu"?"Serwis sprzętu (z Magazynu)":k.charAt(0).toUpperCase()+k.slice(1);
       const left=inc-d.total;
       const pct=inc>0?Math.round(d.total/inc*100):null;
       const row={display:"flex",justifyContent:"space-between",alignItems:"baseline",padding:"5px 0",fontSize:13};
@@ -198,10 +201,10 @@
                   {its.map((it,i)=><div key={it.kind+it.id+it.ym} style={{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"5px 0",borderBottom:i<its.length-1?"1px solid "+border:"none",fontSize:12}}>
                     <div style={{minWidth:0,flex:1,paddingRight:6}}>
                       <div style={{color:txt,fontWeight:600,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{demo?name(k):(it.desc||it.subcat||name(k))}</div>
-                      <div style={{color:sub,fontSize:11}}>{it.kind==="rec"?"🔁 co miesiąc"+(viewMode==="year"?" · "+it.n+" mies.":"")+(it.overridden&&viewMode==="month"?" · zmieniono w tym miesiącu":""):cpmDate(it.date||it.ym+"-01")}</div>
+                      <div style={{color:sub,fontSize:11}}>{it.kind==="rec"?"🔁 co miesiąc"+(viewMode==="year"?" · "+it.n+" mies.":"")+(it.overridden&&viewMode==="month"?" · zmieniono w tym miesiącu":""):cpmDate(it.date||it.ym+"-01")+(it.kind==="srv"?" · edycja w Magazynie":"")}</div>
                     </div>
                     <span style={{color:"#E05C5C",fontWeight:700,whiteSpace:"nowrap"}}>{demo?"****":it.amount.toFixed(2)} zł</span>
-                    {viewMode==="month"&&<span style={{display:"flex",flexShrink:0}}>
+                    {viewMode==="month"&&it.kind!=="srv"&&<span style={{display:"flex",flexShrink:0}}>
                       <button onClick={()=>editIt(it)} aria-label="Popraw koszt" style={ib}>✏️</button>
                       <button onClick={()=>it.kind==="one"?delOne(it):stopRec(it)} aria-label={it.kind==="one"?"Usuń koszt":"Zakończ koszt cykliczny"} style={{...ib,color:"#E05C5C"}}>{it.kind==="one"?"🗑":"⏹"}</button>
                     </span>}
@@ -1222,10 +1225,8 @@
               if(target){
                 const entry={id:Date.now(),date:repairForm.date,type:"Naprawa",notes:repairForm.desc,cost:+repairForm.amount};
                 setMachines(ms=>ms.map(m=>m.id===target.id?{...m,lastServiceDate:(m.lastServiceDate&&m.lastServiceDate>repairForm.date)?m.lastServiceDate:repairForm.date,serviceLog:[...(m.serviceLog||[]),entry]}:m));
-                setFinances(fs=>[{id:Date.now()+Math.random(),sourceId:"serwis-"+target.id+"-"+entry.id,date:repairForm.date,type:"koszt",category:"Serwis",amount:+repairForm.amount,description:"Naprawa"+(repairForm.desc?" – "+repairForm.desc:"")+" ("+(target.code||target.name||target.type)+")"},...(fs||[])]);
               }else{
                 saveRepair(repairForm.eq,{id:repairForm.id,date:repairForm.date,amount:+repairForm.amount,desc:repairForm.desc});
-                setFinances(fs=>[{id:Date.now()+Math.random(),sourceId:"naprawa-"+repairForm.id,date:repairForm.date,type:"koszt",category:"Serwis",amount:+repairForm.amount,description:"Naprawa"+(repairForm.desc?" – "+repairForm.desc:"")+" ("+repairForm.eq+")"},...(fs||[])]);
               }
               setRepairForm(null);
             }}>Zapisz</Btn>
@@ -1394,8 +1395,6 @@
         else if(sid.startsWith("cycle-")){const {rentalId,cycleKey}=parseCycleSourceId(sid);setRentals(rs=>rs.map(r=>+r.id!==rentalId?r:{...r,cycles:(r.cycles||[]).map(c=>(c.dueDate||c.month)===cycleKey?{...c,paid:false,paidDate:null}:c)}));}
         else if(sid.startsWith("wozek-")){const cid=+sid.replace("wozek-","");setNfzCases(cs=>(cs||[]).map(c=>+c.id===cid?{...c,realized:false}:c));}
         else if(sid.startsWith("transport-")){const rid=+sid.slice(10);setRentals(rs=>rs.map(r=>+r.id===rid?{...r,transportPaid:false,transportPaidDate:null}:r));}
-        else if(sid.startsWith("serwis-")){const rest=sid.slice(7);const di=rest.indexOf("-");const mid=+rest.slice(0,di);const eid=+rest.slice(di+1);setMachines(ms=>(ms||[]).map(m=>{if(m.id!==mid)return m;const log=(m.serviceLog||[]).filter(s=>s.id!==eid);const lastServiceDate=log.length>0?log.reduce((a,b)=>(a.date>b.date?a:b)).date:null;return{...m,serviceLog:log,lastServiceDate};}));}
-        else if(sid.startsWith("naprawa-")){const rid=sid.slice(8);setStock(s=>{const costs=(s&&s.costs)||{};const next={};Object.keys(costs).forEach(k=>{const c=costs[k]||{};next[k]=Array.isArray(c.repairs)?{...c,repairs:c.repairs.filter(r=>String(r.id)!==rid)}:c;});return {...(s||{}),costs:next};});}
         setFinances(fs=>fs.filter(f=>f.id!==entry.id));
       };
 
@@ -1500,7 +1499,7 @@
                 <PassiveRow rentals={rentals} inPeriod={inPeriod} inPrevPeriod={inPrevPeriod} base={inc} isOpen={expandedCat==="__passive"} onToggle={()=>setExpandedCat(expandedCat==="__passive"?null:"__passive")} border={border} sub={sub} goToRental={goToRental}/>
               </div>}
 
-              {(viewMode==="month"||viewMode==="year")&&<BusinessCosts budget={budget} setBudget={setBudget} viewMode={viewMode} month={month} year={year} inc={inc} bg2={bg2} dk={dk} sub={sub} border={border}/>}
+              {(viewMode==="month"||viewMode==="year")&&<BusinessCosts budget={budget} setBudget={setBudget} stock={stock} machines={machines} viewMode={viewMode} month={month} year={year} inc={inc} bg2={bg2} dk={dk} sub={sub} border={border}/>}
 
               {topPats.length>0&&<div style={{background:bg2,borderRadius:16,padding:"16px",marginBottom:12,boxShadow:dk?"0 2px 14px rgba(0,0,0,.22)":"0 2px 14px rgba(16,40,40,.06)"}}>
                 <SectionLabel style={{marginBottom:12}}>Pacjenci</SectionLabel>

@@ -149,7 +149,7 @@
         setMachines(ms);setSelCard(null);flash("Karta usunięta, sztuka zostaje jako starsza bez karty");
       };
 
-      // ── serwis i naprawy: wpis przy konkretnej sztuce albo przy całym sprzęcie; koszt zawsze trafia do Finansów ──
+      // ── serwis i naprawy: wpis przy konkretnej sztuce albo przy całym sprzęcie; koszt liczą Statystyki (Wyniki sprzętu) i karta Koszty firmy w Finansach, bezpośrednio z tych wpisów ──
       const openSrv=(eq,cardId)=>{setFormError("");setSrvForm({eq,cardId:cardId?String(cardId):"",date:today,type:"Przegląd",notes:"",cost:""});};
       const saveSrv=()=>{
         const f=srvForm;
@@ -160,21 +160,17 @@
           if(!c)return;
           const entry={id:Date.now(),date:f.date,type:f.type,notes:f.notes,cost};
           setMachines(ms=>ms.map(m=>m.id===c.id?{...m,lastServiceDate:(m.lastServiceDate&&m.lastServiceDate>f.date)?m.lastServiceDate:f.date,serviceLog:[...(m.serviceLog||[]),entry]}:m));
-          if(cost>0)setFinances(fs=>[{id:Date.now()+Math.random(),sourceId:"serwis-"+c.id+"-"+entry.id,date:f.date,type:"koszt",category:"Serwis",amount:cost,description:f.type+(f.notes?" – "+f.notes:"")+" ("+(c.code||c.type)+")"},...fs]);
         } else {
           const res=whAddTypeRepair(stock,f.eq,{date:f.date,type:f.type,notes:f.notes,cost});
           setStock(res.stock);
-          if(cost>0)setFinances(fs=>[{id:Date.now()+Math.random(),sourceId:"naprawa-"+res.id,date:f.date,type:"koszt",category:"Serwis",amount:cost,description:f.type+(f.notes?" – "+f.notes:"")+" ("+f.eq+")"},...fs]);
         }
         setSrvForm(null);setOpen(o=>({...o,[f.eq]:true}));flash("Wpis serwisowy zapisany");
       };
       const deleteEntry=(eq,e)=>{
         if(e.src==="card"){
           setMachines(ms=>ms.map(m=>{if(m.id!==e.cardId)return m;const log=(m.serviceLog||[]).filter(s=>s.id!==e.entryId);const last=log.length?log.reduce((a,b)=>a.date>b.date?a:b).date:"";return {...m,serviceLog:log,lastServiceDate:last};}));
-          setFinances(fs=>fs.filter(f=>f.sourceId!==("serwis-"+e.cardId+"-"+e.entryId)));
         } else {
           setStock(s=>whRemoveTypeRepair(s,eq,e.entryId));
-          setFinances(fs=>fs.filter(f=>f.sourceId!==("naprawa-"+e.entryId)));
         }
       };
 
@@ -228,7 +224,6 @@
           const res=whPurgeCard(stock,machines,p.id);
           if(res){
             setStock(res.stock);setMachines(res.machines);
-            if(res.finMap.length)setFinances(fs=>fs.map(f=>{const m=res.finMap.find(x=>x.from===f.sourceId);return m?{...f,sourceId:m.to}:f;}));
           }
           flash("Karta usunięta na stałe");
         }

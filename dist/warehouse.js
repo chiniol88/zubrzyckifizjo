@@ -529,6 +529,34 @@ function whServiceEntries(stock, machines, eq) {
     return (b.date || "").localeCompare(a.date || "");
   });
 }
+// Wszystkie wpisy serwisu i napraw z kosztem (karty sztuk + naprawy całego sprzętu), do karty "Koszty firmy" w Finansach: [{key,date,amount,desc,eq}]
+function whServiceCostsAll(stock, machines) {
+  var out = [];
+  (machines || []).forEach(function (m) {
+    return (m.serviceLog || []).forEach(function (s) {
+      if (+s.cost > 0) out.push({
+        key: "c" + m.id + "-" + s.id,
+        date: s.date || "",
+        amount: +s.cost,
+        eq: m.type,
+        desc: (s.type || "Serwis") + (s.notes ? " – " + s.notes : "") + " (" + (m.code || m.name || m.type) + ")"
+      });
+    });
+  });
+  var costs = (stock || {}).costs || {};
+  Object.keys(costs).forEach(function (eq) {
+    return ((costs[eq] || {}).repairs || []).forEach(function (r) {
+      if (+r.amount > 0) out.push({
+        key: "t" + r.id,
+        date: r.date || "",
+        amount: +r.amount,
+        eq: eq,
+        desc: (r.desc || r.kind || "Naprawa") + " (" + eq + ")"
+      });
+    });
+  });
+  return out;
+}
 // Wpis bez wskazania sztuki: zapisywany jako naprawa typu (tak samo czyta go ROI w Statystykach)
 function whAddTypeRepair(stock, eq, f) {
   var cur = ((stock || {}).costs || {})[eq] || {

@@ -780,6 +780,19 @@ function AppWithSync(_ref2) {
       return [].concat(toAdd, _toConsumableArray(prev));
     });
   }, [visits, rentals, rentalsLoaded, financesLoaded]);
+  // Jednorazowo: martwe wiersze "koszt / Serwis" w finansach (serwis-…, naprawa-…) — nic ich nie czytało; serwis liczy się wprost z Magazynu
+  useEffect(function () {
+    if (!financesLoaded) return;
+    var dead = function dead(f) {
+      return !!f && f.type === "koszt" && /^(serwis|naprawa)-/.test(String(f.sourceId || ""));
+    };
+    if (!(finances || []).some(dead)) return;
+    setFinances(function (prev) {
+      return (prev || []).filter(function (f) {
+        return !dead(f);
+      });
+    });
+  }, [finances, financesLoaded]);
   // Zdublowane wpisy finansów (to samo sourceId, ta sama kwota/typ/kategoria) → zostaje jeden, najlepiej z datą
   useEffect(function () {
     if (!financesLoaded) return;

@@ -475,7 +475,7 @@ function Magazyn(_ref3) {
     flash("Karta usunięta, sztuka zostaje jako starsza bez karty");
   };
 
-  // ── serwis i naprawy: wpis przy konkretnej sztuce albo przy całym sprzęcie; koszt zawsze trafia do Finansów ──
+  // ── serwis i naprawy: wpis przy konkretnej sztuce albo przy całym sprzęcie; koszt liczą Statystyki (Wyniki sprzętu) i karta Koszty firmy w Finansach, bezpośrednio z tych wpisów ──
   var openSrv = function openSrv(eq, cardId) {
     setFormError("");
     setSrvForm({
@@ -514,17 +514,6 @@ function Magazyn(_ref3) {
           }) : m;
         });
       });
-      if (cost > 0) setFinances(function (fs) {
-        return [{
-          id: Date.now() + Math.random(),
-          sourceId: "serwis-" + c.id + "-" + entry.id,
-          date: f.date,
-          type: "koszt",
-          category: "Serwis",
-          amount: cost,
-          description: f.type + (f.notes ? " – " + f.notes : "") + " (" + (c.code || c.type) + ")"
-        }].concat(_toConsumableArray(fs));
-      });
     } else {
       var res = whAddTypeRepair(stock, f.eq, {
         date: f.date,
@@ -533,17 +522,6 @@ function Magazyn(_ref3) {
         cost: cost
       });
       setStock(res.stock);
-      if (cost > 0) setFinances(function (fs) {
-        return [{
-          id: Date.now() + Math.random(),
-          sourceId: "naprawa-" + res.id,
-          date: f.date,
-          type: "koszt",
-          category: "Serwis",
-          amount: cost,
-          description: f.type + (f.notes ? " – " + f.notes : "") + " (" + f.eq + ")"
-        }].concat(_toConsumableArray(fs));
-      });
     }
     setSrvForm(null);
     setOpen(function (o) {
@@ -568,19 +546,9 @@ function Magazyn(_ref3) {
           });
         });
       });
-      setFinances(function (fs) {
-        return fs.filter(function (f) {
-          return f.sourceId !== "serwis-" + e.cardId + "-" + e.entryId;
-        });
-      });
     } else {
       setStock(function (s) {
         return whRemoveTypeRepair(s, eq, e.entryId);
-      });
-      setFinances(function (fs) {
-        return fs.filter(function (f) {
-          return f.sourceId !== "naprawa-" + e.entryId;
-        });
       });
     }
   };
@@ -765,16 +733,6 @@ function Magazyn(_ref3) {
       if (_res2) {
         setStock(_res2.stock);
         setMachines(_res2.machines);
-        if (_res2.finMap.length) setFinances(function (fs) {
-          return fs.map(function (f) {
-            var m = _res2.finMap.find(function (x) {
-              return x.from === f.sourceId;
-            });
-            return m ? _objectSpread(_objectSpread({}, f), {}, {
-              sourceId: m.to
-            }) : f;
-          });
-        });
       }
       flash("Karta usunięta na stałe");
     }

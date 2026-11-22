@@ -225,6 +225,8 @@ var passiveEvents = function passiveEvents(rentals) {
 function BusinessCosts(_ref3) {
   var budget = _ref3.budget,
     setBudget = _ref3.setBudget,
+    stock = _ref3.stock,
+    machines = _ref3.machines,
     viewMode = _ref3.viewMode,
     month = _ref3.month,
     year = _ref3.year,
@@ -276,6 +278,20 @@ function BusinessCosts(_ref3) {
         return items.push(it);
       });
     });
+    // serwis sprzętu z Magazynu (wpisy kart sztuk i naprawy całego sprzętu): jedno źródło, nie kopiujemy go do Budżetu
+    var ymSet = new Set(yms);
+    whServiceCostsAll(stock, machines).forEach(function (x) {
+      var ym = (x.date || "").slice(0, 7);
+      if (ymSet.has(ym)) items.push({
+        key: "serwis sprzętu",
+        kind: "srv",
+        id: x.key,
+        desc: x.desc,
+        amount: x.amount,
+        date: x.date,
+        ym: ym
+      });
+    });
     var tot = {};
     items.forEach(function (it) {
       tot[it.key] = (tot[it.key] || 0) + it.amount;
@@ -301,9 +317,9 @@ function BusinessCosts(_ref3) {
         return s + tot[k];
       }, 0)
     };
-  }, [budget, yms]);
+  }, [budget, stock, machines, yms]);
   var name = function name(k) {
-    return k === "zus" ? "ZUS" : k.charAt(0).toUpperCase() + k.slice(1);
+    return k === "zus" ? "ZUS" : k === "serwis sprzętu" ? "Serwis sprzętu (z Magazynu)" : k.charAt(0).toUpperCase() + k.slice(1);
   };
   var left = inc - d.total;
   var pct = inc > 0 ? Math.round(d.total / inc * 100) : null;
@@ -635,13 +651,13 @@ function BusinessCosts(_ref3) {
           color: sub,
           fontSize: 11
         }
-      }, it.kind === "rec" ? "🔁 co miesiąc" + (viewMode === "year" ? " · " + it.n + " mies." : "") + (it.overridden && viewMode === "month" ? " · zmieniono w tym miesiącu" : "") : cpmDate(it.date || it.ym + "-01"))), /*#__PURE__*/React.createElement("span", {
+      }, it.kind === "rec" ? "🔁 co miesiąc" + (viewMode === "year" ? " · " + it.n + " mies." : "") + (it.overridden && viewMode === "month" ? " · zmieniono w tym miesiącu" : "") : cpmDate(it.date || it.ym + "-01") + (it.kind === "srv" ? " · edycja w Magazynie" : ""))), /*#__PURE__*/React.createElement("span", {
         style: {
           color: "#E05C5C",
           fontWeight: 700,
           whiteSpace: "nowrap"
         }
-      }, demo ? "****" : it.amount.toFixed(2), " z\u0142"), viewMode === "month" && /*#__PURE__*/React.createElement("span", {
+      }, demo ? "****" : it.amount.toFixed(2), " z\u0142"), viewMode === "month" && it.kind !== "srv" && /*#__PURE__*/React.createElement("span", {
         style: {
           display: "flex",
           flexShrink: 0
@@ -4378,34 +4394,12 @@ function RentalStats(_ref0) {
               }) : m;
             });
           });
-          setFinances(function (fs) {
-            return [{
-              id: Date.now() + Math.random(),
-              sourceId: "serwis-" + target.id + "-" + entry.id,
-              date: repairForm.date,
-              type: "koszt",
-              category: "Serwis",
-              amount: +repairForm.amount,
-              description: "Naprawa" + (repairForm.desc ? " – " + repairForm.desc : "") + " (" + (target.code || target.name || target.type) + ")"
-            }].concat(_toConsumableArray(fs || []));
-          });
         } else {
           saveRepair(repairForm.eq, {
             id: repairForm.id,
             date: repairForm.date,
             amount: +repairForm.amount,
             desc: repairForm.desc
-          });
-          setFinances(function (fs) {
-            return [{
-              id: Date.now() + Math.random(),
-              sourceId: "naprawa-" + repairForm.id,
-              date: repairForm.date,
-              type: "koszt",
-              category: "Serwis",
-              amount: +repairForm.amount,
-              description: "Naprawa" + (repairForm.desc ? " – " + repairForm.desc : "") + " (" + repairForm.eq + ")"
-            }].concat(_toConsumableArray(fs || []));
           });
         }
         setRepairForm(null);
@@ -4809,43 +4803,6 @@ function Finances(_ref16) {
             transportPaid: false,
             transportPaidDate: null
           }) : r;
-        });
-      });
-    } else if (sid.startsWith("serwis-")) {
-      var _rest = sid.slice(7);
-      var _di = _rest.indexOf("-");
-      var mid = +_rest.slice(0, _di);
-      var _eid = +_rest.slice(_di + 1);
-      setMachines(function (ms) {
-        return (ms || []).map(function (m) {
-          if (m.id !== mid) return m;
-          var log = (m.serviceLog || []).filter(function (s) {
-            return s.id !== _eid;
-          });
-          var lastServiceDate = log.length > 0 ? log.reduce(function (a, b) {
-            return a.date > b.date ? a : b;
-          }).date : null;
-          return _objectSpread(_objectSpread({}, m), {}, {
-            serviceLog: log,
-            lastServiceDate: lastServiceDate
-          });
-        });
-      });
-    } else if (sid.startsWith("naprawa-")) {
-      var _rid2 = sid.slice(8);
-      setStock(function (s) {
-        var costs = s && s.costs || {};
-        var next = {};
-        Object.keys(costs).forEach(function (k) {
-          var c = costs[k] || {};
-          next[k] = Array.isArray(c.repairs) ? _objectSpread(_objectSpread({}, c), {}, {
-            repairs: c.repairs.filter(function (r) {
-              return String(r.id) !== _rid2;
-            })
-          }) : c;
-        });
-        return _objectSpread(_objectSpread({}, s || {}), {}, {
-          costs: next
         });
       });
     }
@@ -5326,6 +5283,8 @@ function Finances(_ref16) {
   })), (viewMode === "month" || viewMode === "year") && /*#__PURE__*/React.createElement(BusinessCosts, {
     budget: budget,
     setBudget: setBudget,
+    stock: stock,
+    machines: machines,
     viewMode: viewMode,
     month: month,
     year: year,
