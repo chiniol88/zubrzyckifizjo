@@ -150,7 +150,7 @@ function MonthClose(_ref) {
   };
   // pierwszy raz oglądany miesiąc dostaje własną, zapisaną listę (kopia poprzedniego), żeby późniejsze zmiany w innych miesiącach go nie ruszały
   useEffect(function () {
-    if (before || settings && settings.monthClose && settings.monthClose.lists && settings.monthClose.lists[ym]) return;
+    if (before || ym > curYM || settings && settings.monthClose && settings.monthClose.lists && settings.monthClose.lists[ym]) return; // przyszły miesiąc tylko pokazujemy (kopia poprzedniego), zapis dopiero przy zmianie
     upd(function (b) {
       return withList(b, function (l) {
         return l;
@@ -305,18 +305,16 @@ function MonthClose(_ref) {
       fontSize: 12,
       color: subC
     }
-  }, ym === curYM ? "bieżący miesiąc (jeszcze trwa)" : ym === ymAdd(curYM, -1) ? "miesiąc do zamknięcia" : "zamknięty miesiąc")), /*#__PURE__*/React.createElement("button", {
+  }, ym > curYM ? "przyszły miesiąc" : ym === curYM ? "bieżący miesiąc (jeszcze trwa)" : ym === ymAdd(curYM, -1) ? "miesiąc do zamknięcia" : "zamknięty miesiąc")), /*#__PURE__*/React.createElement("button", {
     onClick: function onClick() {
       return setYm(function (m) {
-        return ym >= curYM ? m : ymAdd(m, 1);
+        return ymAdd(m, 1);
       });
     },
-    disabled: ym >= curYM,
     "aria-label": "P\xF3\u017Aniejszy miesi\u0105c",
     style: _objectSpread(_objectSpread({}, small), {}, {
       width: 36,
-      height: 36,
-      opacity: ym >= curYM ? .35 : 1
+      height: 36
     })
   }, "\u203A")), /*#__PURE__*/React.createElement("div", {
     style: {

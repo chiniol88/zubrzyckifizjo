@@ -47,7 +47,7 @@
       const withList=(b,fn)=>({...b,lists:{...b.lists,[ym]:fn(listOf(b,ym))}});
       // pierwszy raz oglądany miesiąc dostaje własną, zapisaną listę (kopia poprzedniego), żeby późniejsze zmiany w innych miesiącach go nie ruszały
       useEffect(()=>{
-        if(before||(settings&&settings.monthClose&&settings.monthClose.lists&&settings.monthClose.lists[ym]))return;
+        if(before||ym>curYM||(settings&&settings.monthClose&&settings.monthClose.lists&&settings.monthClose.lists[ym]))return;   // przyszły miesiąc tylko pokazujemy (kopia poprzedniego), zapis dopiero przy zmianie
         upd(b=>withList(b,l=>l));
       },[ym,before,!!(settings&&settings.monthClose&&settings.monthClose.lists&&settings.monthClose.lists[ym])]);
       const toggle=id=>upd(b=>{const d={...b.done};const m={...(d[ym]||{})};if(m[id])delete m[id];else m[id]=today;d[ym]=m;return withList({...b,done:d},l=>l);});
@@ -67,9 +67,9 @@
           <button onClick={()=>setYm(m=>ymAdd(m,-1))} aria-label="Wcześniejszy miesiąc" style={{...small,width:36,height:36}}>‹</button>
           <div style={{textAlign:"center"}}>
             <div style={{fontFamily:"'Syne',sans-serif",fontWeight:800,fontSize:17,color:textC,textTransform:"capitalize"}}>{monthName(ym)}</div>
-            <div style={{fontSize:12,color:subC}}>{ym===curYM?"bieżący miesiąc (jeszcze trwa)":ym===ymAdd(curYM,-1)?"miesiąc do zamknięcia":"zamknięty miesiąc"}</div>
+            <div style={{fontSize:12,color:subC}}>{ym>curYM?"przyszły miesiąc":ym===curYM?"bieżący miesiąc (jeszcze trwa)":ym===ymAdd(curYM,-1)?"miesiąc do zamknięcia":"zamknięty miesiąc"}</div>
           </div>
-          <button onClick={()=>setYm(m=>ym>=curYM?m:ymAdd(m,1))} disabled={ym>=curYM} aria-label="Późniejszy miesiąc" style={{...small,width:36,height:36,opacity:ym>=curYM?.35:1}}>›</button>
+          <button onClick={()=>setYm(m=>ymAdd(m,1))} aria-label="Późniejszy miesiąc" style={{...small,width:36,height:36}}>›</button>
         </div>
 
         <div style={{background:bg,border:"1px solid "+borderC,borderRadius:16,padding:"14px 14px 10px",marginBottom:12}}>
