@@ -20,6 +20,19 @@ function _toPrimitive(t, e) { if ("object" != _typeof(t) || !t) return t; var r;
 // ── RENTALS ───────────────────────────────────────────────────────────────
 // E-mail wpisany w formularzu wypożyczenia trafia do KARTY PACJENTA (jedno miejsce prawdy); w samym wypożyczeniu go nie przechowujemy.
 // Dopisuje adres do listy e-maili pacjenta, jeśli go jeszcze tam nie ma.
+// Kiedy odnawialne wypożyczenie najszybciej może wrócić na magazyn: planowany odbiór, a gdy go nie ma, koniec bieżącego okresu (następny termin cyklu).
+// Zwraca {date,planned} albo {date:null}. Służy do sortowania listy Odn. i do podpisu na karcie.
+var renewableEnd = function renewableEnd(r, today) {
+  if (r.plannedReturn) return {
+    date: r.plannedReturn,
+    planned: true
+  };
+  var n = nextCycleEnd(r, today);
+  return {
+    date: n && n.date ? n.date : null,
+    planned: false
+  };
+};
 function rentalEmailToPatient(setPatients, patientId, patientName, email) {
   var em = String(email == null ? "" : email).trim();
   if (!em || !setPatients) return;
@@ -1368,7 +1381,17 @@ function RCard(_ref6) {
       fontSize: 12,
       color: "#7A8FA6"
     }
-  }, /*#__PURE__*/React.createElement("span", null, "\uD83D\uDCC5 ", r.startDate, r.renewable ? " → odnawialne" : r.endDate ? " → " + r.endDate : ""), /*#__PURE__*/React.createElement("span", null, "\uD83D\uDCB0 ", maskAmt(demo, totalAmount), " z\u0142", r.renewable ? "/mies." : ""), r.renewable ? unpaid > 0 ? /*#__PURE__*/React.createElement("span", {
+  }, /*#__PURE__*/React.createElement("span", null, "\uD83D\uDCC5 ", r.startDate, r.renewable ? " → odnawialne" : r.endDate ? " → " + r.endDate : ""), r.renewable && r.status === "aktywne" && !r.reserved && function () {
+    var e = renewableEnd(r, today);
+    if (!e.date) return null;
+    var dd = dateDiff(today, e.date);
+    return /*#__PURE__*/React.createElement("span", {
+      style: {
+        color: dd <= 3 ? "#E05C5C" : dd <= 7 ? "#F4A261" : "#7A8FA6",
+        fontWeight: dd <= 7 ? 600 : 400
+      }
+    }, "\u23F3 ", e.planned ? "odbiór" : "koniec okresu", " ", e.date, " (", dd < 0 ? Math.abs(dd) + " d temu" : dd === 0 ? "dziś" : "za " + dd + " d", ")");
+  }(), /*#__PURE__*/React.createElement("span", null, "\uD83D\uDCB0 ", maskAmt(demo, totalAmount), " z\u0142", r.renewable ? "/mies." : ""), r.renewable ? unpaid > 0 ? /*#__PURE__*/React.createElement("span", {
     style: {
       color: "#E05C5C",
       fontWeight: 600
@@ -1604,6 +1627,15 @@ function Rentals(_ref7) {
     return (a.endDate || "9999-99-99").localeCompare(b.endDate || "9999-99-99");
   }) : view === "odnawialne" ? rentals.filter(function (r) {
     return r.status === "aktywne" && r.renewable && !r.reserved;
+  }).map(function (r) {
+    return {
+      r: r,
+      e: renewableEnd(r, todayLocal()).date || "9999-99-99"
+    };
+  }).sort(function (a, b) {
+    return a.e.localeCompare(b.e) || String(a.r.patientName || "").localeCompare(String(b.r.patientName || ""), "pl");
+  }).map(function (x) {
+    return x.r;
   }) : view === "oczekujace" ? rentals.filter(function (r) {
     return r.status === "aktywne" && r.reserved;
   }).sort(function (a, b) {

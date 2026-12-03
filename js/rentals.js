@@ -1,6 +1,13 @@
     // ── RENTALS ───────────────────────────────────────────────────────────────
     // E-mail wpisany w formularzu wypożyczenia trafia do KARTY PACJENTA (jedno miejsce prawdy); w samym wypożyczeniu go nie przechowujemy.
     // Dopisuje adres do listy e-maili pacjenta, jeśli go jeszcze tam nie ma.
+    // Kiedy odnawialne wypożyczenie najszybciej może wrócić na magazyn: planowany odbiór, a gdy go nie ma, koniec bieżącego okresu (następny termin cyklu).
+    // Zwraca {date,planned} albo {date:null}. Służy do sortowania listy Odn. i do podpisu na karcie.
+    const renewableEnd=(r,today)=>{
+      if(r.plannedReturn)return {date:r.plannedReturn,planned:true};
+      const n=nextCycleEnd(r,today);
+      return {date:n&&n.date?n.date:null,planned:false};
+    };
     function rentalEmailToPatient(setPatients,patientId,patientName,email) {
       const em=String(email==null?"":email).trim();
       if(!em||!setPatients)return;
@@ -319,6 +326,7 @@
         </div>
         <div style={{display:"flex",flexWrap:"wrap",gap:"4px 16px",fontSize:12,color:"#7A8FA6"}}>
           <span>📅 {r.startDate}{r.renewable?" → odnawialne":r.endDate?" → "+r.endDate:""}</span>
+          {r.renewable&&r.status==="aktywne"&&!r.reserved&&(()=>{const e=renewableEnd(r,today);if(!e.date)return null;const dd=dateDiff(today,e.date);return <span style={{color:dd<=3?"#E05C5C":dd<=7?"#F4A261":"#7A8FA6",fontWeight:dd<=7?600:400}}>⏳ {e.planned?"odbiór":"koniec okresu"} {e.date} ({dd<0?Math.abs(dd)+" d temu":dd===0?"dziś":"za "+dd+" d"})</span>;})()}
           <span>💰 {maskAmt(demo,totalAmount)} zł{r.renewable?"/mies.":""}</span>
           {r.renewable?(unpaid>0?<span style={{color:"#E05C5C",fontWeight:600}}>⚠️ {unpaid} {unpaid===1?"miesiąc":"mies."} do opłacenia</span>:<span style={{color:"#3DAA72",fontWeight:600}}>✓ wszystko opłacone</span>):(totalAmount-totalPaid)>0?<span style={{color:"#E05C5C",fontWeight:600}}>⚠️ do zapłaty: {demo?"****":totalAmount-totalPaid} zł</span>:<span style={{color:"#3DAA72",fontWeight:600}}>✓ opłacone</span>}
           {!demo&&r.address&&<span>📍 {r.address}</span>}
@@ -383,7 +391,7 @@
       const zakBase=rentals.filter(r=>r.status==="zakończone");
       const zakFiltered=zakSubView==="cykliczne"?zakBase.filter(r=>r.renewable):zakSubView==="okresowe"?zakBase.filter(r=>!r.renewable):zakBase;
       const filt=view==="aktywne"?rentals.filter(r=>r.status==="aktywne"&&!r.renewable&&!r.reserved).sort((a,b)=>(a.endDate||"9999-99-99").localeCompare(b.endDate||"9999-99-99"))
-      :view==="odnawialne"?rentals.filter(r=>r.status==="aktywne"&&r.renewable&&!r.reserved)
+      :view==="odnawialne"?rentals.filter(r=>r.status==="aktywne"&&r.renewable&&!r.reserved).map(r=>({r,e:renewableEnd(r,todayLocal()).date||"9999-99-99"})).sort((a,b)=>a.e.localeCompare(b.e)||String(a.r.patientName||"").localeCompare(String(b.r.patientName||""),"pl")).map(x=>x.r)
       :view==="oczekujace"?rentals.filter(r=>r.status==="aktywne"&&r.reserved).sort((a,b)=>(a.startDate||"9999").localeCompare(b.startDate||"9999"))
       :zakFiltered.slice().sort((a,b)=>(b.endDate||b.startDate||"").localeCompare(a.endDate||a.startDate||""));
 
