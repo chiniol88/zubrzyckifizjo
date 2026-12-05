@@ -147,6 +147,31 @@ function Promos(_ref) {
       return _objectSpread(_objectSpread({}, o), {}, _defineProperty({}, k, ""));
     });
   };
+  // kopiuje questy miesiąca na kolejny miesiąc (bez odhaczeń); jeśli kolejny miesiąc już ma questy, dopisuje tylko te, których tam jeszcze nie ma
+  var copyNext = function copyNext(p, ym) {
+    var src = (p.months || {})[ym] || [],
+      next = ymAdd(ym, 1),
+      have = (p.months || {})[next] || [];
+    var add = src.filter(function (q) {
+      return !have.some(function (h) {
+        return h.text === q.text;
+      });
+    });
+    if (!add.length) return;
+    if (have.length && !window.confirm("W miesiącu " + monthName(next) + " są już questy. Dopisać brakujące (" + add.length + ")?")) return;
+    updM(p.id, next, function (l) {
+      return [].concat(_toConsumableArray(l), _toConsumableArray(add.map(function (q) {
+        return {
+          id: uid("q"),
+          text: q.text,
+          done: null
+        };
+      })));
+    });
+    setOpenM(function (o) {
+      return _objectSpread(_objectSpread({}, o), {}, _defineProperty({}, p.id + "|" + next, true));
+    });
+  };
   var toggleQ = function toggleQ(p, ym, qid) {
     return updM(p.id, ym, function (l) {
       return l.map(function (q) {
@@ -532,7 +557,25 @@ function Promos(_ref) {
         },
         disabled: !(qText[k] || "").trim(),
         style: btn(!!(qText[k] || "").trim())
-      }, "Dodaj"))));
+      }, "Dodaj")), list.length > 0 && /*#__PURE__*/React.createElement("div", {
+        style: {
+          marginTop: 8
+        }
+      }, /*#__PURE__*/React.createElement("button", {
+        onClick: function onClick() {
+          return copyNext(p, ym);
+        },
+        style: {
+          background: "transparent",
+          border: "none",
+          color: BLUE,
+          fontSize: 13,
+          fontWeight: 600,
+          cursor: "pointer",
+          padding: "4px 0",
+          fontFamily: "inherit"
+        }
+      }, "\uD83D\uDCCB Skopiuj questy na ", monthName(ymAdd(ym, 1))))));
     }), /*#__PURE__*/React.createElement("div", {
       style: {
         marginTop: 10

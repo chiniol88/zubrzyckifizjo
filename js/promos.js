@@ -23,6 +23,15 @@
       const addMonth=p=>{const ks=Object.keys(p.months||{}).sort();const next=ks.length?ymAdd(ks[ks.length-1],1):curYM;updP(p.id,x=>({...x,months:{...(x.months||{}),[next]:[]}}));setOpenM(o=>({...o,[p.id+"|"+next]:true}));};
       const delMonth=(p,ym)=>{if(window.confirm("Usunąć miesiąc "+monthName(ym)+" z promocji „"+p.name+"” razem z questami?"))updP(p.id,x=>{const m={...(x.months||{})};delete m[ym];return {...x,months:m};});};
       const addQuest=(p,ym)=>{const k=p.id+"|"+ym,t=(qText[k]||"").trim();if(!t)return;updM(p.id,ym,l=>[...l,{id:uid("q"),text:t,done:null}]);setQText(o=>({...o,[k]:""}));};
+      // kopiuje questy miesiąca na kolejny miesiąc (bez odhaczeń); jeśli kolejny miesiąc już ma questy, dopisuje tylko te, których tam jeszcze nie ma
+      const copyNext=(p,ym)=>{
+        const src=(p.months||{})[ym]||[],next=ymAdd(ym,1),have=(p.months||{})[next]||[];
+        const add=src.filter(q=>!have.some(h=>h.text===q.text));
+        if(!add.length)return;
+        if(have.length&&!window.confirm("W miesiącu "+monthName(next)+" są już questy. Dopisać brakujące ("+add.length+")?"))return;
+        updM(p.id,next,l=>[...l,...add.map(q=>({id:uid("q"),text:q.text,done:null}))]);
+        setOpenM(o=>({...o,[p.id+"|"+next]:true}));
+      };
       const toggleQ=(p,ym,qid)=>updM(p.id,ym,l=>l.map(q=>q.id===qid?{...q,done:q.done?null:today}:q));
       const editQ=(p,ym,q)=>{const t=window.prompt("Treść questa:",q.text);if(t&&t.trim())updM(p.id,ym,l=>l.map(x=>x.id===q.id?{...x,text:t.trim()}:x));};
       const delQ=(p,ym,qid)=>updM(p.id,ym,l=>l.filter(q=>q.id!==qid));
@@ -80,6 +89,9 @@
                       <input value={qText[k]||""} onChange={e=>setQText(o=>({...o,[k]:e.target.value}))} onKeyDown={e=>{if(e.key==="Enter")addQuest(p,ym);}} placeholder="+ Nowy quest…" style={inp} aria-label="Nowy quest"/>
                       <button onClick={()=>addQuest(p,ym)} disabled={!(qText[k]||"").trim()} style={btn(!!(qText[k]||"").trim())}>Dodaj</button>
                     </div>
+                    {list.length>0&&<div style={{marginTop:8}}>
+                      <button onClick={()=>copyNext(p,ym)} style={{background:"transparent",border:"none",color:BLUE,fontSize:13,fontWeight:600,cursor:"pointer",padding:"4px 0",fontFamily:"inherit"}}>📋 Skopiuj questy na {monthName(ymAdd(ym,1))}</button>
+                    </div>}
                   </div>}
                 </div>;
               })}
