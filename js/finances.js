@@ -1420,7 +1420,7 @@
                 )}
               </div>
               <div style={{display:"flex",gap:6,flexShrink:0}}>
-                {[{k:"budget",l:"🏠",t:"Dom"},{k:"sprzet",l:"📊",t:"Statystyki"},{k:"wealth",l:"💼",t:"Majątek"},{k:"close",l:"✅",t:"Zamknięcie miesiąca"}].map(x=>
+                {[{k:"budget",l:"🏠",t:"Dom"},{k:"sprzet",l:"📊",t:"Statystyki"},{k:"wealth",l:"💼",t:"Majątek"},{k:"close",l:"✅",t:"Zamknięcie miesiąca"},{k:"promos",l:"🏦",t:"Promocje bankowe"}].map(x=>
                   <button key={x.k} onClick={()=>setViewMode(x.k)} title={x.t} style={{width:36,height:34,borderRadius:10,border:`1.5px solid ${viewMode===x.k?"#3E6FB0":border}`,cursor:"pointer",fontSize:16,background:viewMode===x.k?(dk?"#0A3030":"#E1E9F5"):dk?"#18202F":"#fff",color:viewMode===x.k?"#3E6FB0":sub,fontFamily:"inherit",display:"flex",alignItems:"center",justifyContent:"center"}}>{x.l}</button>
                 )}
               </div>
@@ -1445,13 +1445,14 @@
             {viewMode==="sprzet"&&<RentalStats rentals={rentals} stock={stock} setStock={setStock} finances={finances} setFinances={setFinances} budget={budget} setBudget={setBudget} machines={machines} setMachines={setMachines} nfzCases={nfzCases} goToRental={goToRental} goToWozki={goToWozki}/>}
             {viewMode==="wealth"&&<Wealth wealth={wealth} setWealth={setWealth}/>}
             {viewMode==="close"&&<MonthClose settings={settings} setSettings={setSettings}/>}
+            {viewMode==="promos"&&<Promos settings={settings} setSettings={setSettings}/>}
             {viewMode==="range"&&<div style={{display:"flex",alignItems:"center",gap:8,marginBottom:16,flexWrap:"wrap"}}>
               <input type="date" value={rangeFrom} onChange={e=>setRangeFrom(e.target.value)} style={{flex:1,minWidth:120,padding:"9px 12px",borderRadius:12,border:`1.5px solid ${border}`,background:dk?"#111826":"#FAFCFD",color:dk?"#E8F5F5":"#1C2B3A",fontSize:14,fontFamily:"inherit"}}/>
               <span style={{color:sub,fontWeight:600}}>—</span>
               <input type="date" value={rangeTo} onChange={e=>setRangeTo(e.target.value)} style={{flex:1,minWidth:120,padding:"9px 12px",borderRadius:12,border:`1.5px solid ${border}`,background:dk?"#111826":"#FAFCFD",color:dk?"#E8F5F5":"#1C2B3A",fontSize:14,fontFamily:"inherit"}}/>
             </div>}
 
-            {viewMode!=="budget"&&viewMode!=="sprzet"&&viewMode!=="wealth"&&viewMode!=="close"&&<>
+            {viewMode!=="budget"&&viewMode!=="sprzet"&&viewMode!=="wealth"&&viewMode!=="close"&&viewMode!=="promos"&&<>
               <div style={{background:bg2,borderRadius:16,padding:"16px",marginBottom:12,boxShadow:dk?"0 2px 14px rgba(0,0,0,.22)":"0 2px 14px rgba(16,40,40,.06)"}}>
                 <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:4}}>
                   <div>

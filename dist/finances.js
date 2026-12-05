@@ -4932,6 +4932,10 @@ function Finances(_ref16) {
     k: "close",
     l: "✅",
     t: "Zamknięcie miesiąca"
+  }, {
+    k: "promos",
+    l: "🏦",
+    t: "Promocje bankowe"
   }].map(function (x) {
     return /*#__PURE__*/React.createElement("button", {
       key: x.k,
@@ -5051,6 +5055,9 @@ function Finances(_ref16) {
   }), viewMode === "close" && /*#__PURE__*/React.createElement(MonthClose, {
     settings: settings,
     setSettings: setSettings
+  }), viewMode === "promos" && /*#__PURE__*/React.createElement(Promos, {
+    settings: settings,
+    setSettings: setSettings
   }), viewMode === "range" && /*#__PURE__*/React.createElement("div", {
     style: {
       display: "flex",
@@ -5098,7 +5105,7 @@ function Finances(_ref16) {
       fontSize: 14,
       fontFamily: "inherit"
     }
-  })), viewMode !== "budget" && viewMode !== "sprzet" && viewMode !== "wealth" && viewMode !== "close" && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+  })), viewMode !== "budget" && viewMode !== "sprzet" && viewMode !== "wealth" && viewMode !== "close" && viewMode !== "promos" && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
     style: {
       background: bg2,
       borderRadius: 16,
