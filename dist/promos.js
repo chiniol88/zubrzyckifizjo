@@ -17,7 +17,7 @@ function _unsupportedIterableToArray(r, a) { if (r) { if ("string" == typeof r) 
 function _arrayLikeToArray(r, a) { (null == a || a > r.length) && (a = r.length); for (var e = 0, n = Array(a); e < a; e++) n[e] = r[e]; return n; }
 function _iterableToArrayLimit(r, l) { var t = null == r ? null : "undefined" != typeof Symbol && r[Symbol.iterator] || r["@@iterator"]; if (null != t) { var e, n, i, u, a = [], f = !0, o = !1; try { if (i = (t = t.call(r)).next, 0 === l) { if (Object(t) !== t) return; f = !1; } else for (; !(f = (e = i.call(t)).done) && (a.push(e.value), a.length !== l); f = !0); } catch (r) { o = !0, n = r; } finally { try { if (!f && null != t["return"] && (u = t["return"](), Object(u) !== u)) return; } finally { if (o) throw n; } } return a; } }
 function _arrayWithHoles(r) { if (Array.isArray(r)) return r; }
-// ── PROMOCJE BANKOWE (Finanse → 🏦): tylko pilnowanie „questów” ──────────────────────────────────────────────────────
+// ── PROMOCJE BANKOWE (Finanse → 🏦): tylko pilnowanie zadań ──────────────────────────────────────────────────────
 // settings.promos = [{id,name,months:{"RRRR-MM":[{id,text,done:"RRRR-MM-DD"|null}]}}]. Bez kwot, nagród i danych logowania.
 // Zapis idzie do ustawień aplikacji (szyfrowane, wspólne na urządzeniach).
 function Promos(_ref) {
@@ -46,7 +46,7 @@ function Promos(_ref) {
   var _useState9 = useState({}),
     _useState0 = _slicedToArray(_useState9, 2),
     qText = _useState0[0],
-    setQText = _useState0[1]; // "idPromocji|miesiąc" → tekst nowego questa
+    setQText = _useState0[1]; // "idPromocji|miesiąc" → tekst nowego zadania
   var textC = dk ? "#E8F5F5" : "#1C2B3A",
     subC = dk ? "#93A9C4" : "#5E7288",
     borderC = dk ? "#2A3A56" : "#E4EAF3",
@@ -105,7 +105,7 @@ function Promos(_ref) {
     });
   };
   var delPromo = function delPromo(p) {
-    if (window.confirm("Usunąć promocję „" + p.name + "” razem ze wszystkimi miesiącami i questami? Tego nie da się cofnąć.")) upd(function (l) {
+    if (window.confirm("Usunąć promocję „" + p.name + "” razem ze wszystkimi miesiącami i zadaniami? Tego nie da się cofnąć.")) upd(function (l) {
       return l.filter(function (x) {
         return x.id !== p.id;
       });
@@ -124,7 +124,7 @@ function Promos(_ref) {
     });
   };
   var delMonth = function delMonth(p, ym) {
-    if (window.confirm("Usunąć miesiąc " + monthName(ym) + " z promocji „" + p.name + "” razem z questami?")) updP(p.id, function (x) {
+    if (window.confirm("Usunąć miesiąc " + monthName(ym) + " z promocji „" + p.name + "” razem z zadaniami?")) updP(p.id, function (x) {
       var m = _objectSpread({}, x.months || {});
       delete m[ym];
       return _objectSpread(_objectSpread({}, x), {}, {
@@ -147,7 +147,7 @@ function Promos(_ref) {
       return _objectSpread(_objectSpread({}, o), {}, _defineProperty({}, k, ""));
     });
   };
-  // kopiuje questy miesiąca na kolejny miesiąc (bez odhaczeń); jeśli kolejny miesiąc już ma questy, dopisuje tylko te, których tam jeszcze nie ma
+  // kopiuje zadania miesiąca na kolejny miesiąc (bez odhaczeń); jeśli kolejny miesiąc już ma zadania, dopisuje tylko te, których tam jeszcze nie ma
   var copyNext = function copyNext(p, ym) {
     var src = (p.months || {})[ym] || [],
       next = ymAdd(ym, 1),
@@ -158,7 +158,7 @@ function Promos(_ref) {
       });
     });
     if (!add.length) return;
-    if (have.length && !window.confirm("W miesiącu " + monthName(next) + " są już questy. Dopisać brakujące (" + add.length + ")?")) return;
+    if (have.length && !window.confirm("W miesiącu " + monthName(next) + " są już zadania. Dopisać brakujące (" + add.length + ")?")) return;
     updM(p.id, next, function (l) {
       return [].concat(_toConsumableArray(l), _toConsumableArray(add.map(function (q) {
         return {
@@ -182,7 +182,7 @@ function Promos(_ref) {
     });
   };
   var editQ = function editQ(p, ym, q) {
-    var t = window.prompt("Treść questa:", q.text);
+    var t = window.prompt("Treść zadania:", q.text);
     if (t && t.trim()) updM(p.id, ym, function (l) {
       return l.map(function (x) {
         return x.id === q.id ? _objectSpread(_objectSpread({}, x), {}, {
@@ -443,7 +443,7 @@ function Promos(_ref) {
           color: subC,
           padding: "8px 0 4px"
         }
-      }, "Brak quest\xF3w w tym miesi\u0105cu."), list.map(function (q, i) {
+      }, "Brak zada\u0144 w tym miesi\u0105cu."), list.map(function (q, i) {
         return /*#__PURE__*/React.createElement("div", {
           key: q.id,
           style: {
@@ -512,7 +512,7 @@ function Promos(_ref) {
           onClick: function onClick() {
             return editQ(p, ym, q);
           },
-          "aria-label": "Edytuj quest",
+          "aria-label": "Edytuj zadanie",
           style: _objectSpread(_objectSpread({}, small), {}, {
             width: 26,
             height: 26,
@@ -523,7 +523,7 @@ function Promos(_ref) {
           onClick: function onClick() {
             return delQ(p, ym, q.id);
           },
-          "aria-label": "Usu\u0144 quest",
+          "aria-label": "Usu\u0144 zadanie",
           style: _objectSpread(_objectSpread({}, small), {}, {
             width: 26,
             height: 26,
@@ -548,9 +548,9 @@ function Promos(_ref) {
         onKeyDown: function onKeyDown(e) {
           if (e.key === "Enter") addQuest(p, ym);
         },
-        placeholder: "+ Nowy quest\u2026",
+        placeholder: "+ Nowe zadanie\u2026",
         style: inp,
-        "aria-label": "Nowy quest"
+        "aria-label": "Nowe zadanie"
       }), /*#__PURE__*/React.createElement("button", {
         onClick: function onClick() {
           return addQuest(p, ym);
@@ -575,7 +575,7 @@ function Promos(_ref) {
           padding: "4px 0",
           fontFamily: "inherit"
         }
-      }, "\uD83D\uDCCB Skopiuj questy na ", monthName(ymAdd(ym, 1))))));
+      }, "\uD83D\uDCCB Skopiuj zadania na ", monthName(ymAdd(ym, 1))))));
     }), /*#__PURE__*/React.createElement("div", {
       style: {
         marginTop: 10
