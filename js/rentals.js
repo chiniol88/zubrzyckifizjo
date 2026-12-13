@@ -657,11 +657,24 @@
                   <div style={{fontSize:12,color:"#7A8FA6",marginBottom:6,fontWeight:600}}>Data zakończenia wypożyczenia</div>
                   <Inp label="" value={closeSet?closeDate:(r.plannedReturn||"")} onChange={v=>{setCloseSet(true);setCloseDate(v);}} type="date"/>
                 </div>}
-                {!r.renewable&&<div style={{marginBottom:10}}>
-                  <div style={{fontSize:12,color:"#7A8FA6",marginBottom:6,fontWeight:600}}>Data faktycznego zwrotu <span style={{fontWeight:400}}>(zostaw puste, jeśli zwrot w terminie{r.endDate?": "+r.endDate:""})</span></div>
-                  <Inp label="" value={closeSet?closeDate:""} onChange={v=>{setCloseSet(true);setCloseDate(v);}} type="date"/>
-                  {closeSet&&closeDate&&r.endDate&&closeDate!==r.endDate&&<div style={{fontSize:11,color:"#F4A261",marginTop:-6}}>Po kliknięciu „Sprzęt zwrócony — zakończ” data końca zmieni się z {r.endDate} na {closeDate} (tyle naprawdę trwało wypożyczenie).</div>}
-                </div>}
+                {!r.renewable&&(()=>{
+                  // Termin odbioru = data końca wypożyczenia: zapisuje się od razu (kalendarz, lista, Statystyki)
+                  const patch=p=>setRentals(rs=>rs.map(x=>x.id===r.id?{...x,...p}:x));
+                  const endAll=!!(r.endAllDay!==undefined?r.endAllDay:r.allDay);
+                  // stare wpisy mają jedno wspólne "allDay" — przy zmianie odbioru zachowujemy ustawienie dowozu
+                  const setAll=v=>patch({endAllDay:v,startAllDay:r.startAllDay!==undefined?r.startAllDay:!!r.allDay,allDay:undefined,...(v?{}:{endTime:r.endTime||"10:00"})});
+                  return <div style={{marginBottom:14,background:dk?"#0F2020":"#F0F9F5",borderRadius:12,padding:"12px 14px"}}>
+                    <div style={{fontSize:12,color:"#3DAA72",marginBottom:8,fontWeight:700,textTransform:"uppercase",letterSpacing:.5}}>📅 Termin odbioru</div>
+                    <Inp label="" value={r.endDate||""} onChange={v=>patch({endDate:v})} type="date"/>
+                    {r.endDate&&<>
+                      <div style={{display:"flex",gap:6,marginBottom:8}}>{[{v:false,l:"⏰ Konkretna godzina"},{v:true,l:"🗓 Całodniowy"}].map(o=><button key={String(o.v)} onClick={()=>setAll(o.v)} style={{flex:1,padding:"7px",borderRadius:10,border:`2px solid ${endAll===o.v?"#3E6FB0":"#D9E2F0"}`,background:endAll===o.v?"#E1E9F5":"#fff",color:endAll===o.v?"#3E6FB0":"#7A8FA6",fontWeight:600,fontSize:12,cursor:"pointer",fontFamily:"inherit"}}>{o.l}</button>)}</div>
+                      {!endAll&&<TimeRange kind="pickup" autofill={false} labelStart="Odbiór od godziny" labelEnd="do godziny" start={r.endTime||"10:00"} end={r.endUntil} onChange={(t,e)=>patch({endTime:t,endUntil:e})}/>}
+                    </>}
+                    {r.endDate&&r.startDate&&r.endDate<r.startDate
+                      ? <div style={{fontSize:11,color:"#E05C5C"}}>Termin jest wcześniejszy niż początek wypożyczenia.</div>
+                      : <div style={{fontSize:11,color:"#7A8FA6"}}>Zapisuje się od razu.{r.endDate>todayLocal()&&(!r.startDate||r.startDate<=todayLocal())?" Jeśli klikniesz „Sprzęt zwrócony” wcześniej, końcem będzie dzień kliknięcia.":""}</div>}
+                  </div>;
+                })()}
                 <Btn style={{width:"100%",justifyContent:"center",marginBottom:10}} onClick={()=>{
                   const extTotal=(r.extensions||[]).reduce((s,e)=>s+(+e.amountDue||0),0);
                   const totalAmount=(+r.amount||0)+extTotal;
@@ -670,8 +683,9 @@
                   const remaining=totalAmount-calcRentalPaid(r);
                   const effectiveCloseDate=closeSet?closeDate:(r.plannedReturn||"");
                   if(r.renewable&&!effectiveCloseDate){alert("Podaj datę zakończenia");return;}
-                  // jednorazowe: puste pole = zwrot w terminie ("Data do"; gdy jej nie ma, dziś), wpisana data = faktyczny zwrot
-                  const oneRet=r.renewable?null:(closeSet&&closeDate?closeDate:(r.endDate||todayLocal()));
+                  // jednorazowe: końcem jest "Termin odbioru"; bez niego, albo gdy sprzęt wraca przed terminem, dzisiejsza data
+                  const now=todayLocal();
+                  const oneRet=r.renewable?null:(!r.endDate||(r.endDate>now&&(!r.startDate||r.startDate<=now))?now:r.endDate);
                   if(oneRet&&r.startDate&&oneRet<r.startDate){alert("Data zwrotu jest wcześniejsza niż data rozpoczęcia — popraw datę.");return;}
                   if(remaining>0&&!window.confirm(`Pozostało ${remaining} zł do zapłaty. Zakończyć mimo to?`))return;
                   const endMonth=r.renewable&&effectiveCloseDate?effectiveCloseDate.slice(0,7):null;

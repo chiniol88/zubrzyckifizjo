@@ -2806,36 +2806,107 @@ function Rentals(_ref7) {
         setCloseDate(v);
       },
       type: "date"
-    })), !r.renewable && /*#__PURE__*/React.createElement("div", {
-      style: {
-        marginBottom: 10
-      }
-    }, /*#__PURE__*/React.createElement("div", {
-      style: {
-        fontSize: 12,
-        color: "#7A8FA6",
-        marginBottom: 6,
-        fontWeight: 600
-      }
-    }, "Data faktycznego zwrotu ", /*#__PURE__*/React.createElement("span", {
-      style: {
-        fontWeight: 400
-      }
-    }, "(zostaw puste, je\u015Bli zwrot w terminie", r.endDate ? ": " + r.endDate : "", ")")), /*#__PURE__*/React.createElement(Inp, {
-      label: "",
-      value: closeSet ? closeDate : "",
-      onChange: function onChange(v) {
-        setCloseSet(true);
-        setCloseDate(v);
-      },
-      type: "date"
-    }), closeSet && closeDate && r.endDate && closeDate !== r.endDate && /*#__PURE__*/React.createElement("div", {
-      style: {
-        fontSize: 11,
-        color: "#F4A261",
-        marginTop: -6
-      }
-    }, "Po klikni\u0119ciu \u201ESprz\u0119t zwr\xF3cony \u2014 zako\u0144cz\u201D data ko\u0144ca zmieni si\u0119 z ", r.endDate, " na ", closeDate, " (tyle naprawd\u0119 trwa\u0142o wypo\u017Cyczenie).")), /*#__PURE__*/React.createElement(Btn, {
+    })), !r.renewable && function () {
+      // Termin odbioru = data końca wypożyczenia: zapisuje się od razu (kalendarz, lista, Statystyki)
+      var patch = function patch(p) {
+        return setRentals(function (rs) {
+          return rs.map(function (x) {
+            return x.id === r.id ? _objectSpread(_objectSpread({}, x), p) : x;
+          });
+        });
+      };
+      var endAll = !!(r.endAllDay !== undefined ? r.endAllDay : r.allDay);
+      // stare wpisy mają jedno wspólne "allDay" — przy zmianie odbioru zachowujemy ustawienie dowozu
+      var setAll = function setAll(v) {
+        return patch(_objectSpread({
+          endAllDay: v,
+          startAllDay: r.startAllDay !== undefined ? r.startAllDay : !!r.allDay,
+          allDay: undefined
+        }, v ? {} : {
+          endTime: r.endTime || "10:00"
+        }));
+      };
+      return /*#__PURE__*/React.createElement("div", {
+        style: {
+          marginBottom: 14,
+          background: dk ? "#0F2020" : "#F0F9F5",
+          borderRadius: 12,
+          padding: "12px 14px"
+        }
+      }, /*#__PURE__*/React.createElement("div", {
+        style: {
+          fontSize: 12,
+          color: "#3DAA72",
+          marginBottom: 8,
+          fontWeight: 700,
+          textTransform: "uppercase",
+          letterSpacing: .5
+        }
+      }, "\uD83D\uDCC5 Termin odbioru"), /*#__PURE__*/React.createElement(Inp, {
+        label: "",
+        value: r.endDate || "",
+        onChange: function onChange(v) {
+          return patch({
+            endDate: v
+          });
+        },
+        type: "date"
+      }), r.endDate && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+        style: {
+          display: "flex",
+          gap: 6,
+          marginBottom: 8
+        }
+      }, [{
+        v: false,
+        l: "⏰ Konkretna godzina"
+      }, {
+        v: true,
+        l: "🗓 Całodniowy"
+      }].map(function (o) {
+        return /*#__PURE__*/React.createElement("button", {
+          key: String(o.v),
+          onClick: function onClick() {
+            return setAll(o.v);
+          },
+          style: {
+            flex: 1,
+            padding: "7px",
+            borderRadius: 10,
+            border: "2px solid ".concat(endAll === o.v ? "#3E6FB0" : "#D9E2F0"),
+            background: endAll === o.v ? "#E1E9F5" : "#fff",
+            color: endAll === o.v ? "#3E6FB0" : "#7A8FA6",
+            fontWeight: 600,
+            fontSize: 12,
+            cursor: "pointer",
+            fontFamily: "inherit"
+          }
+        }, o.l);
+      })), !endAll && /*#__PURE__*/React.createElement(TimeRange, {
+        kind: "pickup",
+        autofill: false,
+        labelStart: "Odbi\xF3r od godziny",
+        labelEnd: "do godziny",
+        start: r.endTime || "10:00",
+        end: r.endUntil,
+        onChange: function onChange(t, e) {
+          return patch({
+            endTime: t,
+            endUntil: e
+          });
+        }
+      })), r.endDate && r.startDate && r.endDate < r.startDate ? /*#__PURE__*/React.createElement("div", {
+        style: {
+          fontSize: 11,
+          color: "#E05C5C"
+        }
+      }, "Termin jest wcze\u015Bniejszy ni\u017C pocz\u0105tek wypo\u017Cyczenia.") : /*#__PURE__*/React.createElement("div", {
+        style: {
+          fontSize: 11,
+          color: "#7A8FA6"
+        }
+      }, "Zapisuje si\u0119 od razu.", r.endDate > todayLocal() && (!r.startDate || r.startDate <= todayLocal()) ? " Jeśli klikniesz „Sprzęt zwrócony” wcześniej, końcem będzie dzień kliknięcia." : ""));
+    }(), /*#__PURE__*/React.createElement(Btn, {
       style: {
         width: "100%",
         justifyContent: "center",
@@ -2858,8 +2929,9 @@ function Rentals(_ref7) {
           alert("Podaj datę zakończenia");
           return;
         }
-        // jednorazowe: puste pole = zwrot w terminie ("Data do"; gdy jej nie ma, dziś), wpisana data = faktyczny zwrot
-        var oneRet = r.renewable ? null : closeSet && closeDate ? closeDate : r.endDate || todayLocal();
+        // jednorazowe: końcem jest "Termin odbioru"; bez niego, albo gdy sprzęt wraca przed terminem, dzisiejsza data
+        var now = todayLocal();
+        var oneRet = r.renewable ? null : !r.endDate || r.endDate > now && (!r.startDate || r.startDate <= now) ? now : r.endDate;
         if (oneRet && r.startDate && oneRet < r.startDate) {
           alert("Data zwrotu jest wcześniejsza niż data rozpoczęcia — popraw datę.");
           return;
