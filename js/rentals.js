@@ -301,7 +301,7 @@
       const demo=useDemo();
       const mctx=useContext(MachinesCtx);
       const card=r.machineId&&mctx?(mctx.machines||[]).find(m=>m.id===r.machineId):null;
-      const today=todayLocal(),dl=r.endDate?dateDiff(today,r.endDate):null,ov=dl!==null&&dl<0;
+      const today=todayLocal(),dl=pickupDate(r)?dateDiff(today,pickupDate(r)):null,ov=dl!==null&&dl<0;
       const waitDays=r.reserved&&r.reservedAt?dateDiff(r.reservedAt,today):0;
       const startDl=r.reserved&&r.startDate?dateDiff(today,r.startDate):null;
       const unpaid=(r.cycles||[]).filter(c=>!c.paid&&!c.cancelled).length;
@@ -321,11 +321,11 @@
 
       return <Card onClick={onClick}>
         <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:8}}>
-          <div style={{flex:1}}><div style={{display:"flex",alignItems:"center",gap:8,marginBottom:2,flexWrap:"wrap"}}><div style={{fontWeight:700,fontSize:15}}>{r.equipment||"❓ Do ustalenia"}</div>{card&&card.code&&<Badge color="#7A8FA6">{card.code}</Badge>}{r.renewable&&<Badge color="#7C6AF4">🔄</Badge>}{r.reserved&&<Badge color="#7C6AF4">📋</Badge>}{r.reviewRequested&&<Badge color="#F4A261">⭐ opinia</Badge>}{r.plannedReturn&&<Badge color="#3DAA72">📅 {r.plannedReturn}</Badge>}{needsName&&<Badge color="#E05C5C">⚠️ brak nazwiska</Badge>}</div><div style={{fontSize:14}}>{demo?"Pacjent":r.patientName}</div></div>
+          <div style={{flex:1}}><div style={{display:"flex",alignItems:"center",gap:8,marginBottom:2,flexWrap:"wrap"}}><div style={{fontWeight:700,fontSize:15}}>{r.equipment||"❓ Do ustalenia"}</div>{card&&card.code&&<Badge color="#7A8FA6">{card.code}</Badge>}{r.renewable&&<Badge color="#7C6AF4">🔄</Badge>}{r.reserved&&<Badge color="#7C6AF4">📋</Badge>}{r.reviewRequested&&<Badge color="#F4A261">⭐ opinia</Badge>}{r.renewable&&r.plannedReturn&&<Badge color="#3DAA72">📅 {r.plannedReturn}</Badge>}{needsName&&<Badge color="#E05C5C">⚠️ brak nazwiska</Badge>}</div><div style={{fontSize:14}}>{demo?"Pacjent":r.patientName}</div></div>
           {r.status==="aktywne"&&(r.reserved?(startDl!==null?<Badge color={startDl<0?"#E05C5C":startDl===0?"#F4A261":"#7C6AF4"}>{startDl<0?Math.abs(startDl)+"d po term.":startDl===0?"Start dziś!":"za "+startDl+"d"}</Badge>:<Badge color="#F4A261">czeka {waitDays}d</Badge>):(r.renewable?<Badge color={unpaid>0?"#E05C5C":"#3DAA72"}>{unpaid>0?unpaid+" nieopłacone":"✓ opłacone"}</Badge>:dl!==null?<Badge color={ov?"#E05C5C":dl<7?"#F4A261":"#3DAA72"}>{ov?Math.abs(dl)+"d po term.":dl===0?"Dziś!":dl+"d"}</Badge>:<Badge color="#7A8FA6">brak terminu</Badge>))}
         </div>
         <div style={{display:"flex",flexWrap:"wrap",gap:"4px 16px",fontSize:12,color:"#7A8FA6"}}>
-          <span>📅 {r.startDate}{r.renewable?" → odnawialne":r.endDate?" → "+r.endDate:""}</span>
+          <span>📅 {r.startDate}{r.renewable?" → odnawialne":r.plannedReturn?" → odbiór "+r.plannedReturn:r.endDate?" → "+r.endDate:""}</span>
           {r.renewable&&r.status==="aktywne"&&!r.reserved&&(()=>{const e=renewableEnd(r,today);if(!e.date)return null;const dd=dateDiff(today,e.date);return <span style={{color:dd<=3?"#E05C5C":dd<=7?"#F4A261":"#7A8FA6",fontWeight:dd<=7?600:400}}>⏳ {e.planned?"odbiór":"koniec okresu"} {e.date} ({dd<0?Math.abs(dd)+" d temu":dd===0?"dziś":"za "+dd+" d"})</span>;})()}
           <span>💰 {maskAmt(demo,totalAmount)} zł{r.renewable?"/mies.":""}</span>
           {r.renewable?(unpaid>0?<span style={{color:"#E05C5C",fontWeight:600}}>⚠️ {unpaid} {unpaid===1?"miesiąc":"mies."} do opłacenia</span>:<span style={{color:"#3DAA72",fontWeight:600}}>✓ wszystko opłacone</span>):(totalAmount-totalPaid)>0?<span style={{color:"#E05C5C",fontWeight:600}}>⚠️ do zapłaty: {demo?"****":totalAmount-totalPaid} zł</span>:<span style={{color:"#3DAA72",fontWeight:600}}>✓ opłacone</span>}
@@ -390,7 +390,7 @@
       const cntZakCykl=rentals.filter(r=>r.status==="zakończone"&&r.renewable).length;
       const zakBase=rentals.filter(r=>r.status==="zakończone");
       const zakFiltered=zakSubView==="cykliczne"?zakBase.filter(r=>r.renewable):zakSubView==="okresowe"?zakBase.filter(r=>!r.renewable):zakBase;
-      const filt=view==="aktywne"?rentals.filter(r=>r.status==="aktywne"&&!r.renewable&&!r.reserved).sort((a,b)=>(a.endDate||"9999-99-99").localeCompare(b.endDate||"9999-99-99"))
+      const filt=view==="aktywne"?rentals.filter(r=>r.status==="aktywne"&&!r.renewable&&!r.reserved).sort((a,b)=>(pickupDate(a)||"9999-99-99").localeCompare(pickupDate(b)||"9999-99-99"))
       :view==="odnawialne"?rentals.filter(r=>r.status==="aktywne"&&r.renewable&&!r.reserved).map(r=>({r,e:renewableEnd(r,todayLocal()).date||"9999-99-99"})).sort((a,b)=>a.e.localeCompare(b.e)||String(a.r.patientName||"").localeCompare(String(b.r.patientName||""),"pl")).map(x=>x.r)
       :view==="oczekujace"?rentals.filter(r=>r.status==="aktywne"&&r.reserved).sort((a,b)=>(a.startDate||"9999").localeCompare(b.startDate||"9999"))
       :zakFiltered.slice().sort((a,b)=>(b.endDate||b.startDate||"").localeCompare(a.endDate||a.startDate||""));
@@ -398,7 +398,7 @@
       if(effectiveDetail!==null) {
         const r=rentals.find(x=>x.id===effectiveDetail);
         if(!r){setDetail(null);return null;}
-        const today=todayLocal(),dl=r.endDate?dateDiff(today,r.endDate):null,ov=dl!==null&&dl<0;
+        const today=todayLocal(),dl=pickupDate(r)?dateDiff(today,pickupDate(r)):null,ov=dl!==null&&dl<0;
         const maps=r.address?`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(r.address)}`:null;
         return <>
           <div>
@@ -438,7 +438,7 @@
                 <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12,marginBottom:12}}>
                   <div><div style={{fontSize:11,color:"#7A8FA6",marginBottom:3}}>Data od</div><div style={{fontWeight:600}}>{r.startDate}</div></div>
                   <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-end"}}>
-                    <div><div style={{fontSize:11,color:"#7A8FA6",marginBottom:3}}>{r.renewable?(r.status==="zakończone"?"Data zakończenia":"Odbiór"):"Data do (odbiór)"}</div><div style={{fontWeight:600}}>{(r.renewable&&r.status!=="zakończone"?r.plannedReturn:r.endDate)||"—"}</div>{!r.renewable&&r.endDate&&r.status==="aktywne"&&<div style={{fontSize:11,color:"#7A8FA6",marginTop:1}}>{(r.endAllDay||r.allDay)?"cały dzień":(r.endTime?r.endTime+(r.endUntil?"–"+r.endUntil:""):"")}</div>}</div>
+                    <div><div style={{fontSize:11,color:"#7A8FA6",marginBottom:3}}>{r.renewable?(r.status==="zakończone"?"Data zakończenia":"Odbiór"):r.plannedReturn?"Odbiór":"Data do (odbiór)"}</div><div style={{fontWeight:600}}>{(r.renewable?(r.status==="zakończone"?r.endDate:r.plannedReturn):pickupDate(r))||"—"}</div>{!r.renewable&&pickupDate(r)&&r.status==="aktywne"&&<div style={{fontSize:11,color:"#7A8FA6",marginTop:1}}>{(r.plannedReturn?r.plannedReturnAllDay!==false:(r.endAllDay||r.allDay))?"cały dzień":((t,u)=>t?t+(u?"–"+u:""):"")(r.plannedReturn?r.plannedReturnTime:r.endTime,r.plannedReturn?r.plannedReturnUntil:r.endUntil)}</div>}{!r.renewable&&r.plannedReturn&&r.endDate&&<div style={{fontSize:11,color:"#7A8FA6",marginTop:1}}>koniec wypożyczenia: {r.endDate}</div>}</div>
                     {r.status==="aktywne"&&!r.renewable&&r.endDate&&<button onClick={()=>{setExtForm({newEndDate:"",endTime:"10:00",amountDue:"",amountPaid:"",payDate:"",notes:"",editId:null});setShowExtend(true);}} style={{background:"#E1E9F5",border:"none",borderRadius:8,padding:"5px 10px",fontSize:12,fontWeight:600,color:"#3E6FB0",cursor:"pointer",fontFamily:"inherit"}}>+ Przedłuż</button>}
                   </div>
                   <div><div style={{fontSize:11,color:"#7A8FA6",marginBottom:3}}>Typ</div><div style={{fontWeight:600}}>{r.renewable?"Odnawialne":"Jednorazowe"}</div></div>
@@ -658,21 +658,30 @@
                   <Inp label="" value={closeSet?closeDate:(r.plannedReturn||"")} onChange={v=>{setCloseSet(true);setCloseDate(v);}} type="date"/>
                 </div>}
                 {!r.renewable&&(()=>{
-                  // Termin odbioru = data końca wypożyczenia: zapisuje się od razu (kalendarz, lista, Statystyki)
+                  // Termin odbioru NIE zmienia końca wypożyczenia (endDate): inny dzień zapisujemy osobno w plannedReturn
                   const patch=p=>setRentals(rs=>rs.map(x=>x.id===r.id?{...x,...p}:x));
-                  const endAll=!!(r.endAllDay!==undefined?r.endAllDay:r.allDay);
-                  // stare wpisy mają jedno wspólne "allDay" — przy zmianie odbioru zachowujemy ustawienie dowozu
-                  const setAll=v=>patch({endAllDay:v,startAllDay:r.startAllDay!==undefined?r.startAllDay:!!r.allDay,allDay:undefined,...(v?{}:{endTime:r.endTime||"10:00"})});
+                  const planned=!!r.plannedReturn,date=pickupDate(r);
+                  const allDay=planned?r.plannedReturnAllDay!==false:!!(r.endAllDay!==undefined?r.endAllDay:r.allDay);
+                  const time=(planned?r.plannedReturnTime:r.endTime)||"10:00",until=planned?r.plannedReturnUntil:r.endUntil;
+                  const noPlan={plannedReturn:null,plannedReturnAllDay:undefined,plannedReturnTime:undefined,plannedReturnUntil:undefined};
+                  const save=(d,all,t,u)=>{
+                    if(!d){patch(noPlan);return;}
+                    // w dniu końca wypożyczenia godziny należą do endDate (stare wpisy mają jedno "allDay" - zachowujemy ustawienie dowozu)
+                    if(d===r.endDate)patch({...noPlan,endAllDay:all,endTime:t,endUntil:u,startAllDay:r.startAllDay!==undefined?r.startAllDay:!!r.allDay,allDay:undefined});
+                    else patch({plannedReturn:d,plannedReturnAllDay:all,plannedReturnTime:t,plannedReturnUntil:u});
+                  };
+                  const bad=date&&r.startDate&&date<r.startDate;
                   return <div style={{marginBottom:14,background:dk?"#0F2020":"#F0F9F5",borderRadius:12,padding:"12px 14px"}}>
                     <div style={{fontSize:12,color:"#3DAA72",marginBottom:8,fontWeight:700,textTransform:"uppercase",letterSpacing:.5}}>📅 Termin odbioru</div>
-                    <Inp label="" value={r.endDate||""} onChange={v=>patch({endDate:v})} type="date"/>
-                    {r.endDate&&<>
-                      <div style={{display:"flex",gap:6,marginBottom:8}}>{[{v:false,l:"⏰ Konkretna godzina"},{v:true,l:"🗓 Całodniowy"}].map(o=><button key={String(o.v)} onClick={()=>setAll(o.v)} style={{flex:1,padding:"7px",borderRadius:10,border:`2px solid ${endAll===o.v?"#3E6FB0":"#D9E2F0"}`,background:endAll===o.v?"#E1E9F5":"#fff",color:endAll===o.v?"#3E6FB0":"#7A8FA6",fontWeight:600,fontSize:12,cursor:"pointer",fontFamily:"inherit"}}>{o.l}</button>)}</div>
-                      {!endAll&&<TimeRange kind="pickup" autofill={false} labelStart="Odbiór od godziny" labelEnd="do godziny" start={r.endTime||"10:00"} end={r.endUntil} onChange={(t,e)=>patch({endTime:t,endUntil:e})}/>}
+                    <Inp label="" value={date} onChange={v=>save(v,allDay,time,until)} type="date"/>
+                    {date&&<>
+                      <div style={{display:"flex",gap:6,marginBottom:8}}>{[{v:false,l:"⏰ Konkretna godzina"},{v:true,l:"🗓 Całodniowy"}].map(o=><button key={String(o.v)} onClick={()=>save(date,o.v,time,until)} style={{flex:1,padding:"7px",borderRadius:10,border:`2px solid ${allDay===o.v?"#3E6FB0":"#D9E2F0"}`,background:allDay===o.v?"#E1E9F5":"#fff",color:allDay===o.v?"#3E6FB0":"#7A8FA6",fontWeight:600,fontSize:12,cursor:"pointer",fontFamily:"inherit"}}>{o.l}</button>)}</div>
+                      {!allDay&&<TimeRange kind="pickup" autofill={false} labelStart="Odbiór od godziny" labelEnd="do godziny" start={time} end={until} onChange={(t,u)=>save(date,false,t,u)}/>}
                     </>}
-                    {r.endDate&&r.startDate&&r.endDate<r.startDate
-                      ? <div style={{fontSize:11,color:"#E05C5C"}}>Termin jest wcześniejszy niż początek wypożyczenia.</div>
-                      : <div style={{fontSize:11,color:"#7A8FA6"}}>Zapisuje się od razu.{r.endDate>todayLocal()&&(!r.startDate||r.startDate<=todayLocal())?" Jeśli klikniesz „Sprzęt zwrócony” wcześniej, końcem będzie dzień kliknięcia.":""}</div>}
+                    <div style={{fontSize:11,color:bad?"#E05C5C":"#7A8FA6"}}>{bad?"Termin jest wcześniejszy niż początek wypożyczenia."
+                      :r.plannedReturn&&r.endDate&&r.plannedReturn>r.endDate?"Koniec wypożyczenia zostaje "+r.endDate+" i to liczą Statystyki."
+                      :r.plannedReturn&&r.endDate&&r.plannedReturn<r.endDate?"Po kliknięciu „Sprzęt zwrócony” przed "+r.endDate+" koniec wypożyczenia skróci się do dnia kliknięcia."
+                      :"Zapisuje się od razu."}</div>
                   </div>;
                 })()}
                 <Btn style={{width:"100%",justifyContent:"center",marginBottom:10}} onClick={()=>{
@@ -683,13 +692,16 @@
                   const remaining=totalAmount-calcRentalPaid(r);
                   const effectiveCloseDate=closeSet?closeDate:(r.plannedReturn||"");
                   if(r.renewable&&!effectiveCloseDate){alert("Podaj datę zakończenia");return;}
-                  // jednorazowe: końcem jest "Termin odbioru"; bez niego, albo gdy sprzęt wraca przed terminem, dzisiejsza data
+                  // jednorazowe: zwrot przed końcem (albo brak końca) = dzisiejsza data; odbiór po końcu NIE wydłuża wypożyczenia
                   const now=todayLocal();
-                  const oneRet=r.renewable?null:(!r.endDate||(r.endDate>now&&(!r.startDate||r.startDate<=now))?now:r.endDate);
+                  const early=!r.renewable&&(!r.endDate||(r.endDate>now&&(!r.startDate||r.startDate<=now)));
+                  const oneRet=r.renewable?null:(early?now:r.endDate);
+                  // zapisany termin odbioru: przy wcześniejszym zwrocie znika, a przyszły (odebrane szybciej) staje się dzisiejszym
+                  const planFix=r.renewable||!r.plannedReturn?{}:early?{plannedReturn:null,plannedReturnAllDay:undefined,plannedReturnTime:undefined,plannedReturnUntil:undefined}:r.plannedReturn>now?{plannedReturn:now}:{};
                   if(oneRet&&r.startDate&&oneRet<r.startDate){alert("Data zwrotu jest wcześniejsza niż data rozpoczęcia — popraw datę.");return;}
                   if(remaining>0&&!window.confirm(`Pozostało ${remaining} zł do zapłaty. Zakończyć mimo to?`))return;
                   const endMonth=r.renewable&&effectiveCloseDate?effectiveCloseDate.slice(0,7):null;
-                  setRentals(rs=>rs.map(x=>x.id===r.id?{...x,status:"zakończone",endDate:r.renewable?effectiveCloseDate:(oneRet||x.endDate),
+                  setRentals(rs=>rs.map(x=>x.id===r.id?{...x,status:"zakończone",endDate:r.renewable?effectiveCloseDate:(oneRet||x.endDate),...planFix,
                     cycles:endMonth?((x.cycles||[]).filter(c=>c.paid||c.cancelled||c.month<=endMonth)):x.cycles
                   }:x));
                   if(endMonth){
@@ -741,8 +753,9 @@
               {[{v:false,l:"⏰ Konkretna godzina"},{v:true,l:"🗓 Całodniowy"}].map(o=>{const cur=ef.startAllDay!==undefined?ef.startAllDay:(ef.allDay||false);return <button key={String(o.v)} onClick={()=>setEf(f=>({...f,startAllDay:o.v,allDay:undefined}))} style={{flex:1,padding:"8px",borderRadius:10,border:`2px solid ${cur===o.v?"#3E6FB0":"#D9E2F0"}`,background:cur===o.v?"#E1E9F5":"#fff",color:cur===o.v?"#3E6FB0":"#7A8FA6",fontWeight:600,fontSize:12,cursor:"pointer",fontFamily:"inherit"}}>{o.l}</button>;})}
             </div>
             {!(ef.startAllDay!==undefined?ef.startAllDay:(ef.allDay||false))&&<TimeRange kind="delivery" labelStart="Dowóz od godziny" labelEnd="do godziny" start={ef.startTime||"10:00"} end={ef.startUntil} onChange={(t,e)=>setEf(f=>({...f,startTime:t,startUntil:e}))}/>}
-            {!ef.renewable&&<Inp label="Data do" value={ef.endDate||""} onChange={v=>setEf(f=>({...f,endDate:v}))} type="date"/>}
-            {!ef.renewable&&ef.endDate&&<><div style={{marginBottom:6,fontSize:12,fontWeight:600,color:"#7A8FA6",textTransform:"uppercase",letterSpacing:.5}}>Odbiór</div>
+            {!ef.renewable&&<Inp label="Data do (koniec wypożyczenia)" value={ef.endDate||""} onChange={v=>setEf(f=>({...f,endDate:v}))} type="date"/>}
+            {!ef.renewable&&ef.plannedReturn&&<div style={{fontSize:12,color:"#7A8FA6",marginBottom:14}}>Odbiór ustawiony osobno na {ef.plannedReturn} (zmienisz go w „Termin odbioru”).</div>}
+            {!ef.renewable&&ef.endDate&&!ef.plannedReturn&&<><div style={{marginBottom:6,fontSize:12,fontWeight:600,color:"#7A8FA6",textTransform:"uppercase",letterSpacing:.5}}>Odbiór</div>
             <div style={{display:"flex",gap:6,marginBottom:10}}>
               {[{v:false,l:"⏰ Konkretna godzina"},{v:true,l:"🗓 Całodniowy"}].map(o=>{const cur=ef.endAllDay!==undefined?ef.endAllDay:(ef.allDay||false);return <button key={String(o.v)} onClick={()=>setEf(f=>({...f,endAllDay:o.v,allDay:undefined}))} style={{flex:1,padding:"8px",borderRadius:10,border:`2px solid ${cur===o.v?"#3E6FB0":"#D9E2F0"}`,background:cur===o.v?"#E1E9F5":"#fff",color:cur===o.v?"#3E6FB0":"#7A8FA6",fontWeight:600,fontSize:12,cursor:"pointer",fontFamily:"inherit"}}>{o.l}</button>;})}
             </div>

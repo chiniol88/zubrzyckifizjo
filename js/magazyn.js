@@ -13,7 +13,7 @@
       const who=r=>demo?"klient":(r.patientName||"?");
       const issueN=id=>((((stock||{}).issues||{})[eq])||[]).filter(i=>!i.done&&i.machineId===id).length;
       const opts=[{value:"",label:info.legacy>0?"Starsza sztuka (bez karty)":"— jeszcze nie wybrano"},
-        ...info.cards.map(c=>{const b=info.busy[c.id];const n=issueN(c.id);return {value:String(c.id),label:c.code+(c.serialNo?" · "+c.serialNo:"")+" — "+(b?"zajęta ("+who(b)+(b.endDate?" do "+b.endDate:"")+")":"wolna")+(n>0?" · uwagi: "+n:"")};})];
+        ...info.cards.map(c=>{const b=info.busy[c.id];const n=issueN(c.id);return {value:String(c.id),label:c.code+(c.serialNo?" · "+c.serialNo:"")+" — "+(b?"zajęta ("+who(b)+(pickupDate(b)?" do "+pickupDate(b):"")+")":"wolna")+(n>0?" · uwagi: "+n:"")};})];
       const busyNow=value?info.busy[value]:null;
       return <>
         <Sel label="Która sztuka?" value={value?String(value):""} onChange={v=>onChange(v?+v:null)} options={opts}/>

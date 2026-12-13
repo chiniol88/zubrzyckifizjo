@@ -84,7 +84,7 @@ function MiniCalendar({visits,rentals,today,onEditVisit,onAddVisit,onGoToRental,
     const add=(dateStr,ev)=>{if(!m[dateStr])m[dateStr]=[];m[dateStr].push(ev);};
     const visibleMonths=needMonths;
     rentals.forEach(r=>{
-      if(r.status==="zakończone"&&!visibleMonths.some(ms=>(r.startDate||"").startsWith(ms))&&!visibleMonths.some(ms=>(r.endDate||"").startsWith(ms)))return;
+      if(r.status==="zakończone"&&!visibleMonths.some(ms=>(r.startDate||"").startsWith(ms))&&!visibleMonths.some(ms=>(r.endDate||"").startsWith(ms))&&!visibleMonths.some(ms=>(r.plannedReturn||"").startsWith(ms)))return;
       if(!r.renewable){
         if(visibleMonths.some(ms=>(r.startDate||"").startsWith(ms)))add(r.startDate,{type:"start",r});
         if(!r.plannedReturn&&visibleMonths.some(ms=>(r.endDate||"").startsWith(ms)))add(r.endDate,{type:"end",r});
@@ -421,7 +421,7 @@ function MiniCalendar({visits,rentals,today,onEditVisit,onAddVisit,onGoToRental,
         </div>
         <div style={{background:dk?"#1A2840":"#F7FAFC",borderRadius:12,padding:"12px 14px",marginBottom:12,display:"flex",flexDirection:"column",gap:8}}>
           <div style={{display:"flex",gap:8,alignItems:"center"}}><span style={{fontSize:15}}>📦</span><span style={{fontWeight:600,color:dk?"#E8F5F5":"#1C2B3A"}}>{r.equipment||"❓ Do ustalenia"}</span></div>
-          <div style={{display:"flex",gap:8,alignItems:"center"}}><span style={{fontSize:13}}>📅</span><span style={{fontSize:13,color:"#7A8FA6"}}>{r.startDate||"—"} → {r.endDate||"—"}</span></div>
+          <div style={{display:"flex",gap:8,alignItems:"center"}}><span style={{fontSize:13}}>📅</span><span style={{fontSize:13,color:"#7A8FA6"}}>{r.startDate||"—"} → {r.plannedReturn?"odbiór "+r.plannedReturn:r.endDate||"—"}</span></div>
           {r.address&&<div style={{display:"flex",gap:8,alignItems:"center"}}><span style={{fontSize:13}}>📍</span><a href={demo?undefined:"https://maps.google.com/?q="+encodeURIComponent(r.address)} target="_blank" rel="noreferrer" style={{fontSize:13,color:"#3E6FB0",textDecoration:"none"}}>{maskAddr(demo,r.address)}</a></div>}
           {r.phone&&<div style={{display:"flex",gap:8,alignItems:"center"}}><span style={{fontSize:13}}>📞</span><a href={demo?undefined:"tel:"+r.phone} style={{fontSize:13,color:"#3E6FB0",textDecoration:"none",fontWeight:600}}>{maskPhone(demo,r.phone)}</a></div>}
         </div>

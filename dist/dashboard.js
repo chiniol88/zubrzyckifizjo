@@ -327,6 +327,8 @@ function MiniCalendar(_ref) {
         return (r.startDate || "").startsWith(ms);
       }) && !visibleMonths.some(function (ms) {
         return (r.endDate || "").startsWith(ms);
+      }) && !visibleMonths.some(function (ms) {
+        return (r.plannedReturn || "").startsWith(ms);
       })) return;
       if (!r.renewable) {
         if (visibleMonths.some(function (ms) {
@@ -1641,7 +1643,7 @@ function MiniCalendar(_ref) {
         fontSize: 13,
         color: "#7A8FA6"
       }
-    }, r.startDate || "—", " \u2192 ", r.endDate || "—")), r.address && /*#__PURE__*/React.createElement("div", {
+    }, r.startDate || "—", " \u2192 ", r.plannedReturn ? "odbiór " + r.plannedReturn : r.endDate || "—")), r.address && /*#__PURE__*/React.createElement("div", {
       style: {
         display: "flex",
         gap: 8,

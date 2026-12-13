@@ -51,7 +51,7 @@ function CardPicker(_ref) {
     var n = issueN(c.id);
     return {
       value: String(c.id),
-      label: c.code + (c.serialNo ? " · " + c.serialNo : "") + " — " + (b ? "zajęta (" + who(b) + (b.endDate ? " do " + b.endDate : "") + ")" : "wolna") + (n > 0 ? " · uwagi: " + n : "")
+      label: c.code + (c.serialNo ? " · " + c.serialNo : "") + " — " + (b ? "zajęta (" + who(b) + (pickupDate(b) ? " do " + pickupDate(b) : "") + ")" : "wolna") + (n > 0 ? " · uwagi: " + n : "")
     };
   })));
   var busyNow = value ? info.busy[value] : null;
