@@ -20,6 +20,14 @@ function _toPrimitive(t, e) { if ("object" != _typeof(t) || !t) return t; var r;
 // ── ZAMKNIĘCIE MIESIĄCA (Finanse → ✅): własna lista powtarzalnych spraw do ogarnięcia po każdym miesiącu ──────────────
 // Wzór listy (settings.monthClose.items) tworzy użytkownik; dla każdego miesiąca ta sama lista jest odhaczana osobno
 // (settings.monthClose.done["RRRR-MM"][idPunktu] = data odhaczenia). Zapis idzie do ustawień aplikacji (wspólne na urządzeniach).
+var MC_NOTE_S10 = "Koniec wypożyczenia zostaje taki, jak ustawiony (także przy wcześniejszym zwrocie). Faktyczny dzień odbioru to „Termin odbioru”.";
+// dawna podpowiedź kazała skracać datę końca - w zapisanych listach pokazujemy już nową
+var mcFix = function mcFix(x) {
+  return x && x.id === "s10" && String(x.note || "").startsWith("Wypożyczenia zwrócone wcześniej mają skrócić") ? _objectSpread(_objectSpread({}, x), {}, {
+    text: "Sprawdzić, czy terminy odbioru szyn są aktualne",
+    note: MC_NOTE_S10
+  }) : x;
+};
 var MC_SEED = [{
   id: "s1",
   text: "Wpisać koszty reklamy z Google Ads (szyny / wózki / balkoniki, z VAT)",
@@ -58,8 +66,8 @@ var MC_SEED = [{
   note: ""
 }, {
   id: "s10",
-  text: "Sprawdzić, czy daty zwrotów szyn są aktualne",
-  note: "Wypożyczenia zwrócone wcześniej mają skrócić datę końca (inaczej obłożenie jest zawyżone)."
+  text: "Sprawdzić, czy terminy odbioru szyn są aktualne",
+  note: MC_NOTE_S10
 }, {
   id: "s11",
   text: "Dodać migawkę majątku (Finanse → 💼)",
@@ -102,7 +110,7 @@ function MonthClose(_ref) {
     });
   };
   var listOf = function listOf(b, m) {
-    return b.lists[m] || deriveList(b, m);
+    return (b.lists[m] || deriveList(b, m)).map(mcFix);
   };
   var mcB = normB(settings && settings.monthClose);
   var done = mcB.done;

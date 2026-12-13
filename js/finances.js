@@ -32,7 +32,8 @@
         const merged=[];
         spans.forEach(x=>{const l=merged[merged.length-1];if(l&&x[0]<=addDays(l[1],1)){if(x[1]>l[1])l[1]=x[1];}else merged.push([x[0],x[1]]);});
         merged.forEach(([s,e])=>{
-          spanList.push({id:r.id,name:r.patientName,s,e,open:r.status==="aktywne"});
+          const back=r.status!=="aktywne"&&!r.renewable&&r.plannedReturn&&r.plannedReturn<e?r.plannedReturn:e;   // dzień, w którym sprzęt naprawdę wrócił
+          spanList.push({id:r.id,name:r.patientName,s,e,back,open:r.status==="aktywne"});
           const cs=s>lo?s:lo,ce=e<hi?e:hi;
           if(cs>ce)return;
           diff[Math.round((ts(cs)-ts(lo))/DAY)]++;
@@ -52,9 +53,9 @@
         const d=fmtD(ts(lo)+i*DAY),rec=capAt(d);
         if(c>rec){
           // dzień przekazania (jedno wypożyczenie kończy się, drugie zaczyna tego samego dnia) NIE jest nakładaniem
-          const act=spanList.filter(sp=>sp.s<=d&&sp.e>=d);
-          const ends=act.filter(sp=>!sp.open&&sp.e===d).length;
-          if(!(ends>0&&act.length-ends<=rec)){
+          const act=spanList.filter(sp=>sp.s<=d&&sp.back>=d);
+          const ends=act.filter(sp=>!sp.open&&sp.back===d).length;
+          if(act.length>rec&&!(ends>0&&act.length-ends<=rec)){
             out.overlapDays++;
             act.forEach(sp=>{let o=out.overlapInfo.find(x=>x.id===sp.id);if(!o){o={id:sp.id,name:sp.name,s:sp.s,e:sp.e,from:d,to:d};out.overlapInfo.push(o);}o.to=d;});
           }

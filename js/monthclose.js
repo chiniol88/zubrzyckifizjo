@@ -1,6 +1,9 @@
     // ── ZAMKNIĘCIE MIESIĄCA (Finanse → ✅): własna lista powtarzalnych spraw do ogarnięcia po każdym miesiącu ──────────────
     // Wzór listy (settings.monthClose.items) tworzy użytkownik; dla każdego miesiąca ta sama lista jest odhaczana osobno
     // (settings.monthClose.done["RRRR-MM"][idPunktu] = data odhaczenia). Zapis idzie do ustawień aplikacji (wspólne na urządzeniach).
+    const MC_NOTE_S10="Koniec wypożyczenia zostaje taki, jak ustawiony (także przy wcześniejszym zwrocie). Faktyczny dzień odbioru to „Termin odbioru”.";
+    // dawna podpowiedź kazała skracać datę końca - w zapisanych listach pokazujemy już nową
+    const mcFix=x=>x&&x.id==="s10"&&String(x.note||"").startsWith("Wypożyczenia zwrócone wcześniej mają skrócić")?{...x,text:"Sprawdzić, czy terminy odbioru szyn są aktualne",note:MC_NOTE_S10}:x;
     const MC_SEED=[
       {id:"s1",text:"Wpisać koszty reklamy z Google Ads (szyny / wózki / balkoniki, z VAT)",note:"Budżet → Firma → Marketing szyny / wózki / balkoniki. Przycisk × 1,23 doda VAT do kwoty netto."},
       {id:"s2",text:"Sprawdzić i przypisać faktury kosztowe",note:""},
@@ -11,7 +14,7 @@
       {id:"s7",text:"Wysłać dokumenty księgowej",note:""},
       {id:"s8",text:"Sprawdzić nieopłacone wypożyczenia i zaległe okresy cykliczne",note:""},
       {id:"s9",text:"Sprawdzić przeglądy i uwagi do szyn w Magazynie",note:""},
-      {id:"s10",text:"Sprawdzić, czy daty zwrotów szyn są aktualne",note:"Wypożyczenia zwrócone wcześniej mają skrócić datę końca (inaczej obłożenie jest zawyżone)."},
+      {id:"s10",text:"Sprawdzić, czy terminy odbioru szyn są aktualne",note:MC_NOTE_S10},
       {id:"s11",text:"Dodać migawkę majątku (Finanse → 💼)",note:""},
       {id:"s12",text:"Przejrzeć Statystyki: wynik, koszt klienta, czy reklamę włączyć lub wyłączyć",note:""},
       {id:"s13",text:"Pobrać kopię zapasową (Ustawienia → Dane)",note:""}
@@ -32,7 +35,7 @@
         const src=prev.length?b.lists[prev[prev.length-1]]:(b.items||MC_SEED);
         return src.map(x=>({...x}));
       };
-      const listOf=(b,m)=>b.lists[m]||deriveList(b,m);
+      const listOf=(b,m)=>(b.lists[m]||deriveList(b,m)).map(mcFix);
       const mcB=normB(settings&&settings.monthClose);
       const done=mcB.done;
       const [ym,setYm]=useState(()=>{const p=ymAdd(curYM,-1);return p<MC_FIRST?MC_FIRST:p;});   // miesiąc do zamknięcia, ale nie wcześniej niż pierwszy miesiąc listy

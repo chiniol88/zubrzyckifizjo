@@ -679,8 +679,7 @@
                       {!allDay&&<TimeRange kind="pickup" autofill={false} labelStart="Odbiór od godziny" labelEnd="do godziny" start={time} end={until} onChange={(t,u)=>save(date,false,t,u)}/>}
                     </>}
                     <div style={{fontSize:11,color:bad?"#E05C5C":"#7A8FA6"}}>{bad?"Termin jest wcześniejszy niż początek wypożyczenia."
-                      :r.plannedReturn&&r.endDate&&r.plannedReturn>r.endDate?"Koniec wypożyczenia zostaje "+r.endDate+" i to liczą Statystyki."
-                      :r.plannedReturn&&r.endDate&&r.plannedReturn<r.endDate?"Po kliknięciu „Sprzęt zwrócony” przed "+r.endDate+" koniec wypożyczenia skróci się do dnia kliknięcia."
+                      :r.plannedReturn&&r.endDate&&r.plannedReturn!==r.endDate?"Koniec wypożyczenia zostaje "+r.endDate+" i to liczą Statystyki."
                       :"Zapisuje się od razu."}</div>
                   </div>;
                 })()}
@@ -692,12 +691,11 @@
                   const remaining=totalAmount-calcRentalPaid(r);
                   const effectiveCloseDate=closeSet?closeDate:(r.plannedReturn||"");
                   if(r.renewable&&!effectiveCloseDate){alert("Podaj datę zakończenia");return;}
-                  // jednorazowe: zwrot przed końcem (albo brak końca) = dzisiejsza data; odbiór po końcu NIE wydłuża wypożyczenia
+                  // jednorazowe: koniec wypożyczenia zostaje pierwotny, także przy wcześniejszym zwrocie (klient zapłacił za cały okres); bez daty końca = dziś
                   const now=todayLocal();
-                  const early=!r.renewable&&(!r.endDate||(r.endDate>now&&(!r.startDate||r.startDate<=now)));
-                  const oneRet=r.renewable?null:(early?now:r.endDate);
-                  // zapisany termin odbioru: przy wcześniejszym zwrocie znika, a przyszły (odebrane szybciej) staje się dzisiejszym
-                  const planFix=r.renewable||!r.plannedReturn?{}:early?{plannedReturn:null,plannedReturnAllDay:undefined,plannedReturnTime:undefined,plannedReturnUntil:undefined}:r.plannedReturn>now?{plannedReturn:now}:{};
+                  const oneRet=r.renewable?null:(r.endDate||now);
+                  // sprzęt wrócił przed zapisanym terminem (albo przed końcem): faktyczny dzień idzie do "Termin odbioru"
+                  const planFix=!r.renewable&&pickupDate(r)>now&&(!r.startDate||r.startDate<=now)?{plannedReturn:now,plannedReturnAllDay:true,plannedReturnTime:undefined,plannedReturnUntil:undefined}:{};
                   if(oneRet&&r.startDate&&oneRet<r.startDate){alert("Data zwrotu jest wcześniejsza niż data rozpoczęcia — popraw datę.");return;}
                   if(remaining>0&&!window.confirm(`Pozostało ${remaining} zł do zapłaty. Zakończyć mimo to?`))return;
                   const endMonth=r.renewable&&effectiveCloseDate?effectiveCloseDate.slice(0,7):null;

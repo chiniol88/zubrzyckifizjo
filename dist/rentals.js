@@ -2923,7 +2923,7 @@ function Rentals(_ref7) {
           fontSize: 11,
           color: bad ? "#E05C5C" : "#7A8FA6"
         }
-      }, bad ? "Termin jest wcześniejszy niż początek wypożyczenia." : r.plannedReturn && r.endDate && r.plannedReturn > r.endDate ? "Koniec wypożyczenia zostaje " + r.endDate + " i to liczą Statystyki." : r.plannedReturn && r.endDate && r.plannedReturn < r.endDate ? "Po kliknięciu „Sprzęt zwrócony” przed " + r.endDate + " koniec wypożyczenia skróci się do dnia kliknięcia." : "Zapisuje się od razu."));
+      }, bad ? "Termin jest wcześniejszy niż początek wypożyczenia." : r.plannedReturn && r.endDate && r.plannedReturn !== r.endDate ? "Koniec wypożyczenia zostaje " + r.endDate + " i to liczą Statystyki." : "Zapisuje się od razu."));
     }(), /*#__PURE__*/React.createElement(Btn, {
       style: {
         width: "100%",
@@ -2947,18 +2947,15 @@ function Rentals(_ref7) {
           alert("Podaj datę zakończenia");
           return;
         }
-        // jednorazowe: zwrot przed końcem (albo brak końca) = dzisiejsza data; odbiór po końcu NIE wydłuża wypożyczenia
+        // jednorazowe: koniec wypożyczenia zostaje pierwotny, także przy wcześniejszym zwrocie (klient zapłacił za cały okres); bez daty końca = dziś
         var now = todayLocal();
-        var early = !r.renewable && (!r.endDate || r.endDate > now && (!r.startDate || r.startDate <= now));
-        var oneRet = r.renewable ? null : early ? now : r.endDate;
-        // zapisany termin odbioru: przy wcześniejszym zwrocie znika, a przyszły (odebrane szybciej) staje się dzisiejszym
-        var planFix = r.renewable || !r.plannedReturn ? {} : early ? {
-          plannedReturn: null,
-          plannedReturnAllDay: undefined,
+        var oneRet = r.renewable ? null : r.endDate || now;
+        // sprzęt wrócił przed zapisanym terminem (albo przed końcem): faktyczny dzień idzie do "Termin odbioru"
+        var planFix = !r.renewable && pickupDate(r) > now && (!r.startDate || r.startDate <= now) ? {
+          plannedReturn: now,
+          plannedReturnAllDay: true,
           plannedReturnTime: undefined,
           plannedReturnUntil: undefined
-        } : r.plannedReturn > now ? {
-          plannedReturn: now
         } : {};
         if (oneRet && r.startDate && oneRet < r.startDate) {
           alert("Data zwrotu jest wcześniejsza niż data rozpoczęcia — popraw datę.");

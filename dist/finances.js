@@ -96,11 +96,13 @@ function occupancyForEq(eq, rentals, stock, from, to, today) {
       var _ref2 = _slicedToArray(_ref, 2),
         s = _ref2[0],
         e = _ref2[1];
+      var back = r.status !== "aktywne" && !r.renewable && r.plannedReturn && r.plannedReturn < e ? r.plannedReturn : e; // dzień, w którym sprzęt naprawdę wrócił
       spanList.push({
         id: r.id,
         name: r.patientName,
         s: s,
         e: e,
+        back: back,
         open: r.status === "aktywne"
       });
       var cs = s > lo ? s : lo,
@@ -132,12 +134,12 @@ function occupancyForEq(eq, rentals, stock, from, to, today) {
     if (c > rec) {
       // dzień przekazania (jedno wypożyczenie kończy się, drugie zaczyna tego samego dnia) NIE jest nakładaniem
       var act = spanList.filter(function (sp) {
-        return sp.s <= d && sp.e >= d;
+        return sp.s <= d && sp.back >= d;
       });
       var ends = act.filter(function (sp) {
-        return !sp.open && sp.e === d;
+        return !sp.open && sp.back === d;
       }).length;
-      if (!(ends > 0 && act.length - ends <= rec)) {
+      if (act.length > rec && !(ends > 0 && act.length - ends <= rec)) {
         out.overlapDays++;
         act.forEach(function (sp) {
           var o = out.overlapInfo.find(function (x) {
