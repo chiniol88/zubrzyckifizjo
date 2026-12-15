@@ -497,26 +497,32 @@ function Dashboard({visits,setVisits,rentals,setRentals,finances,setFinances,pat
     return [...planned,...szyny,...cykle].sort((a,b)=>a.date.localeCompare(b.date)).slice(0,10);
   },[rentals,today]);
 
-  const overdueCycles = useMemo(()=>{
-    const list=[];
-    rentals.forEach(r=>{
-      if(r.status!=="aktywne"||!r.renewable||r.reserved)return;
-      (r.cycles||[]).forEach(c=>{
-        if(c.paid||c.cancelled)return;
-        const due=c.dueDate||c.month+"-01";
-        if(due<today)list.push({r,c,amount:+c.amount||0});
-      });
-    });
-    return list;
-  },[rentals,today]);
-  // to samo pogrupowane wg wypożyczenia: kto, za co (które okresy) i ile; najstarszy dług na górze
-  const owedGroups = useMemo(()=>{
+  // KTO MI WISI: zaległe opłaty cykliczne + niedopłaty w jednorazowych (też zakończonych) + nieopłacony transport, pogrupowane wg wypożyczenia
+  // "overdue" = po terminie (cykl po dacie opłaty, jednorazowe po końcu albo zakończone, transport po dowozie); reszta to należność jeszcze w terminie
+  const owed = useMemo(()=>{
     const m=new Map();
-    overdueCycles.forEach(x=>{const g=m.get(x.r.id)||{r:x.r,items:[],sum:0};g.items.push({due:x.c.dueDate||x.c.month+"-01",amount:x.amount});g.sum+=x.amount;m.set(x.r.id,g);});
-    const arr=[...m.values()];
-    arr.forEach(g=>g.items.sort((a,b)=>a.due.localeCompare(b.due)));
-    return arr.sort((a,b)=>a.items[0].due.localeCompare(b.items[0].due));
-  },[overdueCycles]);
+    const add=(r,it)=>{if(!(it.amount>0))return;const g=m.get(r.id)||{r,items:[]};g.items.push(it);m.set(r.id,g);};
+    rentals.forEach(r=>{
+      if(r.reserved||(r.status!=="aktywne"&&r.status!=="zakończone"))return;
+      if(r.renewable){
+        if(r.status==="aktywne")(r.cycles||[]).forEach(c=>{
+          if(c.paid||c.cancelled)return;
+          const due=c.dueDate||c.month+"-01";
+          if(due<today)add(r,{kind:"cykl",since:due,amount:+c.amount||0,overdue:true});
+        });
+      } else {
+        const total=(+r.amount||0)+(r.extensions||[]).reduce((x,e)=>x+(+e.amountDue||+e.amount||0),0);
+        const paid=calcRentalPaid(r);
+        add(r,{kind:"jednorazowe",since:r.endDate||r.startDate||"",amount:total-paid,paid,total,overdue:r.status==="zakończone"||!!(r.endDate&&r.endDate<today)});
+      }
+      if(+r.transport>0&&!r.transportPaid)add(r,{kind:"transport",since:r.startDate||"",amount:+r.transport,overdue:r.status==="zakończone"||!!(r.startDate&&r.startDate<today)});
+    });
+    const groups=[...m.values()];
+    groups.forEach(g=>{g.items.sort((x,y)=>x.since.localeCompare(y.since));g.sum=g.items.reduce((x,i)=>x+i.amount,0);g.overdue=g.items.some(i=>i.overdue);});
+    groups.sort((x,y)=>(y.overdue-x.overdue)||x.items[0].since.localeCompare(y.items[0].since));
+    const all=groups.flatMap(g=>g.items),od=all.filter(i=>i.overdue);
+    return {groups,total:all.reduce((x,i)=>x+i.amount,0),overdueN:od.length,overdueSum:od.reduce((x,i)=>x+i.amount,0)};
+  },[rentals,today]);
 
   const wózkiReminders = useMemo(()=>{
     if(!nfzCases) return [];
@@ -703,31 +709,52 @@ function Dashboard({visits,setVisits,rentals,setRentals,finances,setFinances,pat
             </div>
           </Card>;
         })()}
-        {overdueCycles.length>0&&<Card onClick={()=>setShowOwed(true)} style={{padding:"12px 16px",marginBottom:12,background:"#FEE2E2",border:"1.5px solid #E05C5C30"}}>
+        {owed.overdueN>0&&<Card onClick={()=>setShowOwed(true)} style={{padding:"12px 16px",marginBottom:12,background:"#FEE2E2",border:"1.5px solid #E05C5C30"}}>
           <div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}>
-            <div style={{fontWeight:700,fontSize:14,color:"#E05C5C"}}>⚠️ Zaległe opłaty cykliczne: {overdueCycles.length}</div>
-            <div style={{fontWeight:700,fontSize:14,color:"#E05C5C"}}>{demo?"****":overdueCycles.reduce((s,x)=>s+x.amount,0)+" zł"} ›</div>
+            <div style={{fontWeight:700,fontSize:14,color:"#E05C5C"}}>⚠️ Zaległe opłaty: {owed.overdueN}</div>
+            <div style={{fontWeight:700,fontSize:14,color:"#E05C5C"}}>{demo?"****":owed.overdueSum+" zł"} ›</div>
           </div>
         </Card>}
         {showOwed&&<Modal title="Kto mi wisi" onClose={()=>setShowOwed(false)}>
-          <div style={{display:"flex",justifyContent:"space-between",alignItems:"baseline",marginBottom:12}}>
-            <div style={{fontSize:13,color:"#7A8FA6"}}>{owedGroups.length} {owedGroups.length===1?"osoba":"osób"} · {overdueCycles.length} {overdueCycles.length===1?"zaległa opłata":"zaległych opłat"}</div>
-            <div style={{fontFamily:"'Syne',sans-serif",fontWeight:800,fontSize:18,color:"#E05C5C"}}>{demo?"****":overdueCycles.reduce((s,x)=>s+x.amount,0)+" zł"}</div>
-          </div>
-          {owedGroups.map((g,gi)=><div key={g.r.id} onClick={()=>{setShowOwed(false);goToRental(g.r.id);}} style={{padding:"12px 14px",marginBottom:8,borderRadius:12,border:`1.5px solid ${dk?"#2A3A56":"#E4EAF3"}`,background:dk?"#18202F":"#fff",cursor:"pointer"}}>
-            <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:8,marginBottom:6}}>
-              <div style={{minWidth:0}}>
-                <div style={{fontWeight:700,fontSize:15}}>{maskName(demo,g.r.patientName||"—",gi)}</div>
-                <div style={{fontSize:12,color:"#7A8FA6"}}>{g.r.equipment||"❓ Do ustalenia"}</div>
+          {(()=>{
+            const dayTxt=n=>n+" "+(n===1?"dzień":"dni");
+            const card=(g,gi)=><div key={g.r.id} onClick={()=>{setShowOwed(false);goToRental(g.r.id);}} style={{padding:"12px 14px",marginBottom:8,borderRadius:12,border:`1.5px solid ${dk?"#2A3A56":"#E4EAF3"}`,background:dk?"#18202F":"#fff",cursor:"pointer"}}>
+              <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:8,marginBottom:6}}>
+                <div style={{minWidth:0}}>
+                  <div style={{fontWeight:700,fontSize:15}}>{maskName(demo,g.r.patientName||"—",gi)}</div>
+                  <div style={{fontSize:12,color:"#7A8FA6"}}>{g.r.equipment||"❓ Do ustalenia"}{g.r.renewable?" · cykliczne":""}</div>
+                </div>
+                <div style={{fontWeight:800,fontSize:15,color:g.overdue?"#E05C5C":"#F4A261",whiteSpace:"nowrap"}}>{demo?"****":g.sum+" zł"}</div>
               </div>
-              <div style={{fontWeight:800,fontSize:15,color:"#E05C5C",whiteSpace:"nowrap"}}>{demo?"****":g.sum+" zł"}</div>
-            </div>
-            {g.items.map((it,i)=>{const dd=dateDiff(it.due,today);return <div key={i} style={{display:"flex",justifyContent:"space-between",fontSize:13,padding:"3px 0",borderTop:i===0?`1px solid ${dk?"#2A3A56":"#EFF3FA"}`:"none"}}>
-              <span style={{color:dk?"#E8F5F5":"#1C2B3A"}}>opłata z {cpmDate(it.due)} <span style={{color:"#7A8FA6"}}>· {dd} {dd===1?"dzień":"dni"} po terminie</span></span>
-              <span style={{fontWeight:600}}>{maskAmt(demo,it.amount)} zł</span>
-            </div>;})}
-            {g.r.phone&&!demo&&<a href={"tel:"+g.r.phone.replace(/\s/g,"")} onClick={e=>e.stopPropagation()} style={{display:"inline-block",marginTop:8,fontSize:13,fontWeight:600,color:"#3E6FB0",textDecoration:"none"}}>📞 {g.r.phone}</a>}
-          </div>)}
+              {g.items.map((it,i)=>{
+                const dd=it.since?dateDiff(it.since,today):0;
+                let what="",when="";
+                if(it.kind==="cykl"){what="opłata cykliczna z "+cpmDate(it.since);when=dayTxt(dd)+" po terminie";}
+                else if(it.kind==="transport"){what="transport (dowóz "+cpmDate(it.since)+")";}
+                else{
+                  what=g.r.status==="zakończone"?"wypożyczenie zakończone "+cpmDate(g.r.endDate||g.r.startDate):g.r.endDate?"wypożyczenie do "+cpmDate(g.r.endDate):"wypożyczenie";
+                  when=g.r.status==="zakończone"||it.overdue?(g.r.endDate?dayTxt(dd)+(g.r.status==="zakończone"?" temu":" po terminie"):""):"jeszcze trwa";
+                  if(it.paid>0)when=(when?when+" · ":"")+"wpłacono "+maskAmt(demo,it.paid)+" z "+maskAmt(demo,it.total)+" zł";
+                }
+                return <div key={i} style={{display:"flex",justifyContent:"space-between",gap:8,fontSize:13,padding:"3px 0",borderTop:i===0?`1px solid ${dk?"#2A3A56":"#EFF3FA"}`:"none"}}>
+                  <span style={{color:dk?"#E8F5F5":"#1C2B3A"}}>{what}{when&&<span style={{color:"#7A8FA6"}}> · {when}</span>}</span>
+                  <span style={{fontWeight:600,whiteSpace:"nowrap"}}>{maskAmt(demo,it.amount)} zł</span>
+                </div>;
+              })}
+              {g.r.phone&&!demo&&<a href={"tel:"+g.r.phone.replace(/\s/g,"")} onClick={e=>e.stopPropagation()} style={{display:"inline-block",marginTop:8,fontSize:13,fontWeight:600,color:"#3E6FB0",textDecoration:"none"}}>📞 {g.r.phone}</a>}
+            </div>;
+            const late=owed.groups.filter(g=>g.overdue),soon=owed.groups.filter(g=>!g.overdue);
+            const head=t=><div style={{fontSize:11,fontWeight:700,color:"#7A8FA6",textTransform:"uppercase",letterSpacing:.5,margin:"4px 0 8px"}}>{t}</div>;
+            return <>
+              <div style={{display:"flex",justifyContent:"space-between",alignItems:"baseline",marginBottom:owed.total!==owed.overdueSum?4:12}}>
+                <div style={{fontSize:13,color:"#7A8FA6"}}>{owed.groups.length} {owed.groups.length===1?"osoba":"osób"} · razem</div>
+                <div style={{fontFamily:"'Syne',sans-serif",fontWeight:800,fontSize:18,color:"#E05C5C"}}>{demo?"****":owed.total+" zł"}</div>
+              </div>
+              {owed.total!==owed.overdueSum&&<div style={{fontSize:12,color:"#7A8FA6",textAlign:"right",marginBottom:12}}>w tym po terminie: {demo?"****":owed.overdueSum+" zł"}</div>}
+              {late.length>0&&<>{head("Po terminie")}{late.map((g,i)=>card(g,i))}</>}
+              {soon.length>0&&<>{head("Jeszcze w terminie")}{soon.map((g,i)=>card(g,late.length+i))}</>}
+            </>;
+          })()}
         </Modal>}
         <MiniCalendar visits={visits} rentals={rentals} today={today} events={events} setEvents={setEvents} patients={patients}
           onEditVisit={v=>setEditV({...v,price:String(v.price)})}

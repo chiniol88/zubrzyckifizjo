@@ -2187,48 +2187,86 @@ function Dashboard(_ref3) {
       return a.date.localeCompare(b.date);
     }).slice(0, 10);
   }, [rentals, today]);
-  var overdueCycles = useMemo(function () {
-    var list = [];
-    rentals.forEach(function (r) {
-      if (r.status !== "aktywne" || !r.renewable || r.reserved) return;
-      (r.cycles || []).forEach(function (c) {
-        if (c.paid || c.cancelled) return;
-        var due = c.dueDate || c.month + "-01";
-        if (due < today) list.push({
-          r: r,
-          c: c,
-          amount: +c.amount || 0
-        });
-      });
-    });
-    return list;
-  }, [rentals, today]);
-  // to samo pogrupowane wg wypożyczenia: kto, za co (które okresy) i ile; najstarszy dług na górze
-  var owedGroups = useMemo(function () {
+
+  // KTO MI WISI: zaległe opłaty cykliczne + niedopłaty w jednorazowych (też zakończonych) + nieopłacony transport, pogrupowane wg wypożyczenia
+  // "overdue" = po terminie (cykl po dacie opłaty, jednorazowe po końcu albo zakończone, transport po dowozie); reszta to należność jeszcze w terminie
+  var owed = useMemo(function () {
     var m = new Map();
-    overdueCycles.forEach(function (x) {
-      var g = m.get(x.r.id) || {
-        r: x.r,
-        items: [],
-        sum: 0
+    var add = function add(r, it) {
+      if (!(it.amount > 0)) return;
+      var g = m.get(r.id) || {
+        r: r,
+        items: []
       };
-      g.items.push({
-        due: x.c.dueDate || x.c.month + "-01",
-        amount: x.amount
+      g.items.push(it);
+      m.set(r.id, g);
+    };
+    rentals.forEach(function (r) {
+      if (r.reserved || r.status !== "aktywne" && r.status !== "zakończone") return;
+      if (r.renewable) {
+        if (r.status === "aktywne") (r.cycles || []).forEach(function (c) {
+          if (c.paid || c.cancelled) return;
+          var due = c.dueDate || c.month + "-01";
+          if (due < today) add(r, {
+            kind: "cykl",
+            since: due,
+            amount: +c.amount || 0,
+            overdue: true
+          });
+        });
+      } else {
+        var total = (+r.amount || 0) + (r.extensions || []).reduce(function (x, e) {
+          return x + (+e.amountDue || +e.amount || 0);
+        }, 0);
+        var paid = calcRentalPaid(r);
+        add(r, {
+          kind: "jednorazowe",
+          since: r.endDate || r.startDate || "",
+          amount: total - paid,
+          paid: paid,
+          total: total,
+          overdue: r.status === "zakończone" || !!(r.endDate && r.endDate < today)
+        });
+      }
+      if (+r.transport > 0 && !r.transportPaid) add(r, {
+        kind: "transport",
+        since: r.startDate || "",
+        amount: +r.transport,
+        overdue: r.status === "zakończone" || !!(r.startDate && r.startDate < today)
       });
-      g.sum += x.amount;
-      m.set(x.r.id, g);
     });
-    var arr = _toConsumableArray(m.values());
-    arr.forEach(function (g) {
-      return g.items.sort(function (a, b) {
-        return a.due.localeCompare(b.due);
+    var groups = _toConsumableArray(m.values());
+    groups.forEach(function (g) {
+      g.items.sort(function (x, y) {
+        return x.since.localeCompare(y.since);
+      });
+      g.sum = g.items.reduce(function (x, i) {
+        return x + i.amount;
+      }, 0);
+      g.overdue = g.items.some(function (i) {
+        return i.overdue;
       });
     });
-    return arr.sort(function (a, b) {
-      return a.items[0].due.localeCompare(b.items[0].due);
+    groups.sort(function (x, y) {
+      return y.overdue - x.overdue || x.items[0].since.localeCompare(y.items[0].since);
     });
-  }, [overdueCycles]);
+    var all = groups.flatMap(function (g) {
+        return g.items;
+      }),
+      od = all.filter(function (i) {
+        return i.overdue;
+      });
+    return {
+      groups: groups,
+      total: all.reduce(function (x, i) {
+        return x + i.amount;
+      }, 0),
+      overdueN: od.length,
+      overdueSum: od.reduce(function (x, i) {
+        return x + i.amount;
+      }, 0)
+    };
+  }, [rentals, today]);
   var wózkiReminders = useMemo(function () {
     if (!nfzCases) return [];
     return nfzCases.filter(function (cas) {
@@ -2869,7 +2907,7 @@ function Dashboard(_ref3) {
         whiteSpace: "nowrap"
       }
     }, "Magazyn \u203A")));
-  }(), overdueCycles.length > 0 && /*#__PURE__*/React.createElement(Card, {
+  }(), owed.overdueN > 0 && /*#__PURE__*/React.createElement(Card, {
     onClick: function onClick() {
       return setShowOwed(true);
     },
@@ -2891,123 +2929,168 @@ function Dashboard(_ref3) {
       fontSize: 14,
       color: "#E05C5C"
     }
-  }, "\u26A0\uFE0F Zaleg\u0142e op\u0142aty cykliczne: ", overdueCycles.length), /*#__PURE__*/React.createElement("div", {
+  }, "\u26A0\uFE0F Zaleg\u0142e op\u0142aty: ", owed.overdueN), /*#__PURE__*/React.createElement("div", {
     style: {
       fontWeight: 700,
       fontSize: 14,
       color: "#E05C5C"
     }
-  }, demo ? "****" : overdueCycles.reduce(function (s, x) {
-    return s + x.amount;
-  }, 0) + " zł", " \u203A"))), showOwed && /*#__PURE__*/React.createElement(Modal, {
+  }, demo ? "****" : owed.overdueSum + " zł", " \u203A"))), showOwed && /*#__PURE__*/React.createElement(Modal, {
     title: "Kto mi wisi",
     onClose: function onClose() {
       return setShowOwed(false);
     }
-  }, /*#__PURE__*/React.createElement("div", {
-    style: {
-      display: "flex",
-      justifyContent: "space-between",
-      alignItems: "baseline",
-      marginBottom: 12
-    }
-  }, /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: 13,
-      color: "#7A8FA6"
-    }
-  }, owedGroups.length, " ", owedGroups.length === 1 ? "osoba" : "osób", " \xB7 ", overdueCycles.length, " ", overdueCycles.length === 1 ? "zaległa opłata" : "zaległych opłat"), /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontFamily: "'Syne',sans-serif",
-      fontWeight: 800,
-      fontSize: 18,
-      color: "#E05C5C"
-    }
-  }, demo ? "****" : overdueCycles.reduce(function (s, x) {
-    return s + x.amount;
-  }, 0) + " zł")), owedGroups.map(function (g, gi) {
-    return /*#__PURE__*/React.createElement("div", {
-      key: g.r.id,
-      onClick: function onClick() {
-        setShowOwed(false);
-        goToRental(g.r.id);
-      },
-      style: {
-        padding: "12px 14px",
-        marginBottom: 8,
-        borderRadius: 12,
-        border: "1.5px solid ".concat(dk ? "#2A3A56" : "#E4EAF3"),
-        background: dk ? "#18202F" : "#fff",
-        cursor: "pointer"
-      }
-    }, /*#__PURE__*/React.createElement("div", {
-      style: {
-        display: "flex",
-        justifyContent: "space-between",
-        alignItems: "flex-start",
-        gap: 8,
-        marginBottom: 6
-      }
-    }, /*#__PURE__*/React.createElement("div", {
-      style: {
-        minWidth: 0
-      }
-    }, /*#__PURE__*/React.createElement("div", {
-      style: {
-        fontWeight: 700,
-        fontSize: 15
-      }
-    }, maskName(demo, g.r.patientName || "—", gi)), /*#__PURE__*/React.createElement("div", {
-      style: {
-        fontSize: 12,
-        color: "#7A8FA6"
-      }
-    }, g.r.equipment || "❓ Do ustalenia")), /*#__PURE__*/React.createElement("div", {
-      style: {
-        fontWeight: 800,
-        fontSize: 15,
-        color: "#E05C5C",
-        whiteSpace: "nowrap"
-      }
-    }, demo ? "****" : g.sum + " zł")), g.items.map(function (it, i) {
-      var dd = dateDiff(it.due, today);
+  }, function () {
+    var dayTxt = function dayTxt(n) {
+      return n + " " + (n === 1 ? "dzień" : "dni");
+    };
+    var card = function card(g, gi) {
       return /*#__PURE__*/React.createElement("div", {
-        key: i,
+        key: g.r.id,
+        onClick: function onClick() {
+          setShowOwed(false);
+          goToRental(g.r.id);
+        },
+        style: {
+          padding: "12px 14px",
+          marginBottom: 8,
+          borderRadius: 12,
+          border: "1.5px solid ".concat(dk ? "#2A3A56" : "#E4EAF3"),
+          background: dk ? "#18202F" : "#fff",
+          cursor: "pointer"
+        }
+      }, /*#__PURE__*/React.createElement("div", {
         style: {
           display: "flex",
           justifyContent: "space-between",
-          fontSize: 13,
-          padding: "3px 0",
-          borderTop: i === 0 ? "1px solid ".concat(dk ? "#2A3A56" : "#EFF3FA") : "none"
+          alignItems: "flex-start",
+          gap: 8,
+          marginBottom: 6
         }
-      }, /*#__PURE__*/React.createElement("span", {
+      }, /*#__PURE__*/React.createElement("div", {
         style: {
-          color: dk ? "#E8F5F5" : "#1C2B3A"
+          minWidth: 0
         }
-      }, "op\u0142ata z ", cpmDate(it.due), " ", /*#__PURE__*/React.createElement("span", {
+      }, /*#__PURE__*/React.createElement("div", {
         style: {
+          fontWeight: 700,
+          fontSize: 15
+        }
+      }, maskName(demo, g.r.patientName || "—", gi)), /*#__PURE__*/React.createElement("div", {
+        style: {
+          fontSize: 12,
           color: "#7A8FA6"
         }
-      }, "\xB7 ", dd, " ", dd === 1 ? "dzień" : "dni", " po terminie")), /*#__PURE__*/React.createElement("span", {
+      }, g.r.equipment || "❓ Do ustalenia", g.r.renewable ? " · cykliczne" : "")), /*#__PURE__*/React.createElement("div", {
         style: {
-          fontWeight: 600
+          fontWeight: 800,
+          fontSize: 15,
+          color: g.overdue ? "#E05C5C" : "#F4A261",
+          whiteSpace: "nowrap"
         }
-      }, maskAmt(demo, it.amount), " z\u0142"));
-    }), g.r.phone && !demo && /*#__PURE__*/React.createElement("a", {
-      href: "tel:" + g.r.phone.replace(/\s/g, ""),
-      onClick: function onClick(e) {
-        return e.stopPropagation();
-      },
+      }, demo ? "****" : g.sum + " zł")), g.items.map(function (it, i) {
+        var dd = it.since ? dateDiff(it.since, today) : 0;
+        var what = "",
+          when = "";
+        if (it.kind === "cykl") {
+          what = "opłata cykliczna z " + cpmDate(it.since);
+          when = dayTxt(dd) + " po terminie";
+        } else if (it.kind === "transport") {
+          what = "transport (dowóz " + cpmDate(it.since) + ")";
+        } else {
+          what = g.r.status === "zakończone" ? "wypożyczenie zakończone " + cpmDate(g.r.endDate || g.r.startDate) : g.r.endDate ? "wypożyczenie do " + cpmDate(g.r.endDate) : "wypożyczenie";
+          when = g.r.status === "zakończone" || it.overdue ? g.r.endDate ? dayTxt(dd) + (g.r.status === "zakończone" ? " temu" : " po terminie") : "" : "jeszcze trwa";
+          if (it.paid > 0) when = (when ? when + " · " : "") + "wpłacono " + maskAmt(demo, it.paid) + " z " + maskAmt(demo, it.total) + " zł";
+        }
+        return /*#__PURE__*/React.createElement("div", {
+          key: i,
+          style: {
+            display: "flex",
+            justifyContent: "space-between",
+            gap: 8,
+            fontSize: 13,
+            padding: "3px 0",
+            borderTop: i === 0 ? "1px solid ".concat(dk ? "#2A3A56" : "#EFF3FA") : "none"
+          }
+        }, /*#__PURE__*/React.createElement("span", {
+          style: {
+            color: dk ? "#E8F5F5" : "#1C2B3A"
+          }
+        }, what, when && /*#__PURE__*/React.createElement("span", {
+          style: {
+            color: "#7A8FA6"
+          }
+        }, " \xB7 ", when)), /*#__PURE__*/React.createElement("span", {
+          style: {
+            fontWeight: 600,
+            whiteSpace: "nowrap"
+          }
+        }, maskAmt(demo, it.amount), " z\u0142"));
+      }), g.r.phone && !demo && /*#__PURE__*/React.createElement("a", {
+        href: "tel:" + g.r.phone.replace(/\s/g, ""),
+        onClick: function onClick(e) {
+          return e.stopPropagation();
+        },
+        style: {
+          display: "inline-block",
+          marginTop: 8,
+          fontSize: 13,
+          fontWeight: 600,
+          color: "#3E6FB0",
+          textDecoration: "none"
+        }
+      }, "\uD83D\uDCDE ", g.r.phone));
+    };
+    var late = owed.groups.filter(function (g) {
+        return g.overdue;
+      }),
+      soon = owed.groups.filter(function (g) {
+        return !g.overdue;
+      });
+    var head = function head(t) {
+      return /*#__PURE__*/React.createElement("div", {
+        style: {
+          fontSize: 11,
+          fontWeight: 700,
+          color: "#7A8FA6",
+          textTransform: "uppercase",
+          letterSpacing: .5,
+          margin: "4px 0 8px"
+        }
+      }, t);
+    };
+    return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
       style: {
-        display: "inline-block",
-        marginTop: 8,
-        fontSize: 13,
-        fontWeight: 600,
-        color: "#3E6FB0",
-        textDecoration: "none"
+        display: "flex",
+        justifyContent: "space-between",
+        alignItems: "baseline",
+        marginBottom: owed.total !== owed.overdueSum ? 4 : 12
       }
-    }, "\uD83D\uDCDE ", g.r.phone));
-  })), /*#__PURE__*/React.createElement(MiniCalendar, {
+    }, /*#__PURE__*/React.createElement("div", {
+      style: {
+        fontSize: 13,
+        color: "#7A8FA6"
+      }
+    }, owed.groups.length, " ", owed.groups.length === 1 ? "osoba" : "osób", " \xB7 razem"), /*#__PURE__*/React.createElement("div", {
+      style: {
+        fontFamily: "'Syne',sans-serif",
+        fontWeight: 800,
+        fontSize: 18,
+        color: "#E05C5C"
+      }
+    }, demo ? "****" : owed.total + " zł")), owed.total !== owed.overdueSum && /*#__PURE__*/React.createElement("div", {
+      style: {
+        fontSize: 12,
+        color: "#7A8FA6",
+        textAlign: "right",
+        marginBottom: 12
+      }
+    }, "w tym po terminie: ", demo ? "****" : owed.overdueSum + " zł"), late.length > 0 && /*#__PURE__*/React.createElement(React.Fragment, null, head("Po terminie"), late.map(function (g, i) {
+      return card(g, i);
+    })), soon.length > 0 && /*#__PURE__*/React.createElement(React.Fragment, null, head("Jeszcze w terminie"), soon.map(function (g, i) {
+      return card(g, late.length + i);
+    })));
+  }()), /*#__PURE__*/React.createElement(MiniCalendar, {
     visits: visits,
     rentals: rentals,
     today: today,
