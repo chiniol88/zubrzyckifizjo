@@ -482,6 +482,7 @@ function Dashboard({visits,setVisits,rentals,setRentals,finances,setFinances,pat
   const today = todayLocal();
   const dk=useContext(DarkCtx);
   const [showAdd,setShowAdd]=useState(false);
+  const [showOwed,setShowOwed]=useState(false);   // lista "kto mi wisi" po kliknięciu w zaległe opłaty
   const [vf,setVf]=useState(emptyVisit);
   const [editV,setEditV]=useState(null);
   const [confirmDel,setConfirmDel]=useState(null);
@@ -508,6 +509,14 @@ function Dashboard({visits,setVisits,rentals,setRentals,finances,setFinances,pat
     });
     return list;
   },[rentals,today]);
+  // to samo pogrupowane wg wypożyczenia: kto, za co (które okresy) i ile; najstarszy dług na górze
+  const owedGroups = useMemo(()=>{
+    const m=new Map();
+    overdueCycles.forEach(x=>{const g=m.get(x.r.id)||{r:x.r,items:[],sum:0};g.items.push({due:x.c.dueDate||x.c.month+"-01",amount:x.amount});g.sum+=x.amount;m.set(x.r.id,g);});
+    const arr=[...m.values()];
+    arr.forEach(g=>g.items.sort((a,b)=>a.due.localeCompare(b.due)));
+    return arr.sort((a,b)=>a.items[0].due.localeCompare(b.items[0].due));
+  },[overdueCycles]);
 
   const wózkiReminders = useMemo(()=>{
     if(!nfzCases) return [];
@@ -694,12 +703,32 @@ function Dashboard({visits,setVisits,rentals,setRentals,finances,setFinances,pat
             </div>
           </Card>;
         })()}
-        {overdueCycles.length>0&&<Card onClick={()=>goToRental(overdueCycles[0].r.id)} style={{padding:"12px 16px",marginBottom:12,background:"#FEE2E2",border:"1.5px solid #E05C5C30"}}>
+        {overdueCycles.length>0&&<Card onClick={()=>setShowOwed(true)} style={{padding:"12px 16px",marginBottom:12,background:"#FEE2E2",border:"1.5px solid #E05C5C30"}}>
           <div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}>
             <div style={{fontWeight:700,fontSize:14,color:"#E05C5C"}}>⚠️ Zaległe opłaty cykliczne: {overdueCycles.length}</div>
-            <div style={{fontWeight:700,fontSize:14,color:"#E05C5C"}}>{demo?"****":overdueCycles.reduce((s,x)=>s+x.amount,0)+" zł"}</div>
+            <div style={{fontWeight:700,fontSize:14,color:"#E05C5C"}}>{demo?"****":overdueCycles.reduce((s,x)=>s+x.amount,0)+" zł"} ›</div>
           </div>
         </Card>}
+        {showOwed&&<Modal title="Kto mi wisi" onClose={()=>setShowOwed(false)}>
+          <div style={{display:"flex",justifyContent:"space-between",alignItems:"baseline",marginBottom:12}}>
+            <div style={{fontSize:13,color:"#7A8FA6"}}>{owedGroups.length} {owedGroups.length===1?"osoba":"osób"} · {overdueCycles.length} {overdueCycles.length===1?"zaległa opłata":"zaległych opłat"}</div>
+            <div style={{fontFamily:"'Syne',sans-serif",fontWeight:800,fontSize:18,color:"#E05C5C"}}>{demo?"****":overdueCycles.reduce((s,x)=>s+x.amount,0)+" zł"}</div>
+          </div>
+          {owedGroups.map((g,gi)=><div key={g.r.id} onClick={()=>{setShowOwed(false);goToRental(g.r.id);}} style={{padding:"12px 14px",marginBottom:8,borderRadius:12,border:`1.5px solid ${dk?"#2A3A56":"#E4EAF3"}`,background:dk?"#18202F":"#fff",cursor:"pointer"}}>
+            <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:8,marginBottom:6}}>
+              <div style={{minWidth:0}}>
+                <div style={{fontWeight:700,fontSize:15}}>{maskName(demo,g.r.patientName||"—",gi)}</div>
+                <div style={{fontSize:12,color:"#7A8FA6"}}>{g.r.equipment||"❓ Do ustalenia"}</div>
+              </div>
+              <div style={{fontWeight:800,fontSize:15,color:"#E05C5C",whiteSpace:"nowrap"}}>{demo?"****":g.sum+" zł"}</div>
+            </div>
+            {g.items.map((it,i)=>{const dd=dateDiff(it.due,today);return <div key={i} style={{display:"flex",justifyContent:"space-between",fontSize:13,padding:"3px 0",borderTop:i===0?`1px solid ${dk?"#2A3A56":"#EFF3FA"}`:"none"}}>
+              <span style={{color:dk?"#E8F5F5":"#1C2B3A"}}>opłata z {cpmDate(it.due)} <span style={{color:"#7A8FA6"}}>· {dd} {dd===1?"dzień":"dni"} po terminie</span></span>
+              <span style={{fontWeight:600}}>{maskAmt(demo,it.amount)} zł</span>
+            </div>;})}
+            {g.r.phone&&!demo&&<a href={"tel:"+g.r.phone.replace(/\s/g,"")} onClick={e=>e.stopPropagation()} style={{display:"inline-block",marginTop:8,fontSize:13,fontWeight:600,color:"#3E6FB0",textDecoration:"none"}}>📞 {g.r.phone}</a>}
+          </div>)}
+        </Modal>}
         <MiniCalendar visits={visits} rentals={rentals} today={today} events={events} setEvents={setEvents} patients={patients}
           onEditVisit={v=>setEditV({...v,price:String(v.price)})}
           onAddVisit={date=>{ setVf({...emptyVisit(),date}); setShowAdd(true); }}

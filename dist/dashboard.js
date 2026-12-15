@@ -2123,22 +2123,26 @@ function Dashboard(_ref3) {
     _useState22 = _slicedToArray(_useState21, 2),
     showAdd = _useState22[0],
     setShowAdd = _useState22[1];
-  var _useState23 = useState(emptyVisit),
+  var _useState23 = useState(false),
     _useState24 = _slicedToArray(_useState23, 2),
-    vf = _useState24[0],
-    setVf = _useState24[1];
-  var _useState25 = useState(null),
+    showOwed = _useState24[0],
+    setShowOwed = _useState24[1]; // lista "kto mi wisi" po kliknięciu w zaległe opłaty
+  var _useState25 = useState(emptyVisit),
     _useState26 = _slicedToArray(_useState25, 2),
-    editV = _useState26[0],
-    setEditV = _useState26[1];
+    vf = _useState26[0],
+    setVf = _useState26[1];
   var _useState27 = useState(null),
     _useState28 = _slicedToArray(_useState27, 2),
-    confirmDel = _useState28[0],
-    setConfirmDel = _useState28[1];
+    editV = _useState28[0],
+    setEditV = _useState28[1];
   var _useState29 = useState(null),
     _useState30 = _slicedToArray(_useState29, 2),
-    toast = _useState30[0],
-    setToast = _useState30[1];
+    confirmDel = _useState30[0],
+    setConfirmDel = _useState30[1];
+  var _useState31 = useState(null),
+    _useState32 = _slicedToArray(_useState31, 2),
+    toast = _useState32[0],
+    setToast = _useState32[1];
   var todayV = visits.filter(function (v) {
     return v.date === today;
   }).sort(function (a, b) {
@@ -2199,6 +2203,32 @@ function Dashboard(_ref3) {
     });
     return list;
   }, [rentals, today]);
+  // to samo pogrupowane wg wypożyczenia: kto, za co (które okresy) i ile; najstarszy dług na górze
+  var owedGroups = useMemo(function () {
+    var m = new Map();
+    overdueCycles.forEach(function (x) {
+      var g = m.get(x.r.id) || {
+        r: x.r,
+        items: [],
+        sum: 0
+      };
+      g.items.push({
+        due: x.c.dueDate || x.c.month + "-01",
+        amount: x.amount
+      });
+      g.sum += x.amount;
+      m.set(x.r.id, g);
+    });
+    var arr = _toConsumableArray(m.values());
+    arr.forEach(function (g) {
+      return g.items.sort(function (a, b) {
+        return a.due.localeCompare(b.due);
+      });
+    });
+    return arr.sort(function (a, b) {
+      return a.items[0].due.localeCompare(b.items[0].due);
+    });
+  }, [overdueCycles]);
   var wózkiReminders = useMemo(function () {
     if (!nfzCases) return [];
     return nfzCases.filter(function (cas) {
@@ -2340,10 +2370,10 @@ function Dashboard(_ref3) {
     setConfirmDel(null);
     setEditV(null);
   };
-  var _useState31 = useState(""),
-    _useState32 = _slicedToArray(_useState31, 2),
-    searchQ = _useState32[0],
-    setSearchQ = _useState32[1];
+  var _useState33 = useState(""),
+    _useState34 = _slicedToArray(_useState33, 2),
+    searchQ = _useState34[0],
+    setSearchQ = _useState34[1];
   var searchResults = useMemo(function () {
     var q = (searchQ || "").trim().toLowerCase();
     if (q.length < 2) return null;
@@ -2403,22 +2433,22 @@ function Dashboard(_ref3) {
     });
     return res;
   }, [searchQ, visits, rentals, patients, events, demo]);
-  var _useState33 = useState(""),
-    _useState34 = _slicedToArray(_useState33, 2),
-    todoInput = _useState34[0],
-    setTodoInput = _useState34[1];
-  var _useState35 = useState(false),
+  var _useState35 = useState(""),
     _useState36 = _slicedToArray(_useState35, 2),
-    todoOpen = _useState36[0],
-    setTodoOpen = _useState36[1];
-  var _useState37 = useState(null),
+    todoInput = _useState36[0],
+    setTodoInput = _useState36[1];
+  var _useState37 = useState(false),
     _useState38 = _slicedToArray(_useState37, 2),
-    editTodoId = _useState38[0],
-    setEditTodoId = _useState38[1];
-  var _useState39 = useState(""),
+    todoOpen = _useState38[0],
+    setTodoOpen = _useState38[1];
+  var _useState39 = useState(null),
     _useState40 = _slicedToArray(_useState39, 2),
-    editTodoText = _useState40[0],
-    setEditTodoText = _useState40[1];
+    editTodoId = _useState40[0],
+    setEditTodoId = _useState40[1];
+  var _useState41 = useState(""),
+    _useState42 = _slicedToArray(_useState41, 2),
+    editTodoText = _useState42[0],
+    setEditTodoText = _useState42[1];
   return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
     style: {
       padding: "28px 20px 18px"
@@ -2841,7 +2871,7 @@ function Dashboard(_ref3) {
     }, "Magazyn \u203A")));
   }(), overdueCycles.length > 0 && /*#__PURE__*/React.createElement(Card, {
     onClick: function onClick() {
-      return goToRental(overdueCycles[0].r.id);
+      return setShowOwed(true);
     },
     style: {
       padding: "12px 16px",
@@ -2869,7 +2899,115 @@ function Dashboard(_ref3) {
     }
   }, demo ? "****" : overdueCycles.reduce(function (s, x) {
     return s + x.amount;
-  }, 0) + " zł"))), /*#__PURE__*/React.createElement(MiniCalendar, {
+  }, 0) + " zł", " \u203A"))), showOwed && /*#__PURE__*/React.createElement(Modal, {
+    title: "Kto mi wisi",
+    onClose: function onClose() {
+      return setShowOwed(false);
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      justifyContent: "space-between",
+      alignItems: "baseline",
+      marginBottom: 12
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 13,
+      color: "#7A8FA6"
+    }
+  }, owedGroups.length, " ", owedGroups.length === 1 ? "osoba" : "osób", " \xB7 ", overdueCycles.length, " ", overdueCycles.length === 1 ? "zaległa opłata" : "zaległych opłat"), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontFamily: "'Syne',sans-serif",
+      fontWeight: 800,
+      fontSize: 18,
+      color: "#E05C5C"
+    }
+  }, demo ? "****" : overdueCycles.reduce(function (s, x) {
+    return s + x.amount;
+  }, 0) + " zł")), owedGroups.map(function (g, gi) {
+    return /*#__PURE__*/React.createElement("div", {
+      key: g.r.id,
+      onClick: function onClick() {
+        setShowOwed(false);
+        goToRental(g.r.id);
+      },
+      style: {
+        padding: "12px 14px",
+        marginBottom: 8,
+        borderRadius: 12,
+        border: "1.5px solid ".concat(dk ? "#2A3A56" : "#E4EAF3"),
+        background: dk ? "#18202F" : "#fff",
+        cursor: "pointer"
+      }
+    }, /*#__PURE__*/React.createElement("div", {
+      style: {
+        display: "flex",
+        justifyContent: "space-between",
+        alignItems: "flex-start",
+        gap: 8,
+        marginBottom: 6
+      }
+    }, /*#__PURE__*/React.createElement("div", {
+      style: {
+        minWidth: 0
+      }
+    }, /*#__PURE__*/React.createElement("div", {
+      style: {
+        fontWeight: 700,
+        fontSize: 15
+      }
+    }, maskName(demo, g.r.patientName || "—", gi)), /*#__PURE__*/React.createElement("div", {
+      style: {
+        fontSize: 12,
+        color: "#7A8FA6"
+      }
+    }, g.r.equipment || "❓ Do ustalenia")), /*#__PURE__*/React.createElement("div", {
+      style: {
+        fontWeight: 800,
+        fontSize: 15,
+        color: "#E05C5C",
+        whiteSpace: "nowrap"
+      }
+    }, demo ? "****" : g.sum + " zł")), g.items.map(function (it, i) {
+      var dd = dateDiff(it.due, today);
+      return /*#__PURE__*/React.createElement("div", {
+        key: i,
+        style: {
+          display: "flex",
+          justifyContent: "space-between",
+          fontSize: 13,
+          padding: "3px 0",
+          borderTop: i === 0 ? "1px solid ".concat(dk ? "#2A3A56" : "#EFF3FA") : "none"
+        }
+      }, /*#__PURE__*/React.createElement("span", {
+        style: {
+          color: dk ? "#E8F5F5" : "#1C2B3A"
+        }
+      }, "op\u0142ata z ", cpmDate(it.due), " ", /*#__PURE__*/React.createElement("span", {
+        style: {
+          color: "#7A8FA6"
+        }
+      }, "\xB7 ", dd, " ", dd === 1 ? "dzień" : "dni", " po terminie")), /*#__PURE__*/React.createElement("span", {
+        style: {
+          fontWeight: 600
+        }
+      }, maskAmt(demo, it.amount), " z\u0142"));
+    }), g.r.phone && !demo && /*#__PURE__*/React.createElement("a", {
+      href: "tel:" + g.r.phone.replace(/\s/g, ""),
+      onClick: function onClick(e) {
+        return e.stopPropagation();
+      },
+      style: {
+        display: "inline-block",
+        marginTop: 8,
+        fontSize: 13,
+        fontWeight: 600,
+        color: "#3E6FB0",
+        textDecoration: "none"
+      }
+    }, "\uD83D\uDCDE ", g.r.phone));
+  })), /*#__PURE__*/React.createElement(MiniCalendar, {
     visits: visits,
     rentals: rentals,
     today: today,
