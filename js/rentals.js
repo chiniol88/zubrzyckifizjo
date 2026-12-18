@@ -313,8 +313,10 @@
       const allDocs=new Set([
         ...(r.payments||[]).map(p=>p.doc).filter(Boolean),
         ...(r.extensions||[]).map(e=>e.doc).filter(Boolean),
-        ...(r.cycles||[]).map(c=>c.doc).filter(Boolean)
+        ...(r.cycles||[]).map(c=>c.doc).filter(Boolean),
+        ...(r.transportDoc?[r.transportDoc]:[])
       ]);
+      const trC=transportCharge(r),trD=transportDue(r);
       const hasReceipt=allDocs.has("receipt");
       const hasInvoice=allDocs.has("invoice");
       const needsName=r.patientName&&r.address&&r.patientName.trim()===r.address.trim();
@@ -327,8 +329,8 @@
         <div style={{display:"flex",flexWrap:"wrap",gap:"4px 16px",fontSize:12,color:"#7A8FA6"}}>
           <span>📅 {r.startDate}{r.renewable?" → odnawialne":r.plannedReturn?" → odbiór "+r.plannedReturn:r.endDate?" → "+r.endDate:""}</span>
           {r.renewable&&r.status==="aktywne"&&!r.reserved&&(()=>{const e=renewableEnd(r,today);if(!e.date)return null;const dd=dateDiff(today,e.date);return <span style={{color:dd<=3?"#E05C5C":dd<=7?"#F4A261":"#7A8FA6",fontWeight:dd<=7?600:400}}>⏳ {e.planned?"odbiór":"koniec okresu"} {e.date} ({dd<0?Math.abs(dd)+" d temu":dd===0?"dziś":"za "+dd+" d"})</span>;})()}
-          <span>💰 {maskAmt(demo,totalAmount)} zł{r.renewable?"/mies.":""}</span>
-          {r.renewable?(unpaid>0?<span style={{color:"#E05C5C",fontWeight:600}}>⚠️ {unpaid} {unpaid===1?"miesiąc":"mies."} do opłacenia</span>:<span style={{color:"#3DAA72",fontWeight:600}}>✓ wszystko opłacone</span>):(totalAmount-totalPaid)>0?<span style={{color:"#E05C5C",fontWeight:600}}>⚠️ do zapłaty: {demo?"****":totalAmount-totalPaid} zł</span>:<span style={{color:"#3DAA72",fontWeight:600}}>✓ opłacone</span>}
+          <span>💰 {maskAmt(demo,totalAmount)} zł{r.renewable?"/mies.":""}{trC>0&&<span style={{color:"#F4A261",fontWeight:600}}> + transport {maskAmt(demo,trC)} zł</span>}</span>
+          {r.renewable?(unpaid>0?<span style={{color:"#E05C5C",fontWeight:600}}>⚠️ {unpaid} {unpaid===1?"miesiąc":"mies."} do opłacenia{trD>0?" + transport":""}</span>:trD>0?<span style={{color:"#E05C5C",fontWeight:600}}>⚠️ transport do zapłaty: {demo?"****":trD} zł</span>:<span style={{color:"#3DAA72",fontWeight:600}}>✓ wszystko opłacone</span>):(totalAmount-totalPaid+trD)>0?<span style={{color:"#E05C5C",fontWeight:600}}>⚠️ do zapłaty: {demo?"****":totalAmount-totalPaid+trD} zł</span>:<span style={{color:"#3DAA72",fontWeight:600}}>✓ opłacone</span>}
           {!demo&&r.address&&<span>📍 {r.address}</span>}
         </div>
         {(r.notes||hasReceipt||hasInvoice)&&<div style={{marginTop:8,paddingTop:8,borderTop:"1px solid #EFF3FA",display:"flex",flexDirection:"column",gap:4}}>
@@ -446,13 +448,23 @@
                 </div>
                 {r.transport>0&&<div style={{marginBottom:12,paddingBottom:12,borderBottom:"1px solid #D9E2F0"}}>
                   <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:8}}>
-                    <div style={{fontSize:13,color:"#7A8FA6"}}>{r.transportPaid?"Transport opłacony "+r.transportPaidDate+(demo?"":" ("+r.transport+" zł)"):"Transport jeszcze nieopłacony"}</div>
-                    {r.transportPaid
+                    <div style={{fontSize:13,color:"#7A8FA6"}}>{r.transportPaid?"Transport opłacony "+r.transportPaidDate+(demo?"":" ("+r.transport+" zł)"):transportCharge(r)===0?"Transport wliczony w kwotę (wypożyczenie sprzed 9.11.2026)":"Transport jeszcze nieopłacony"}</div>
+                    {transportCharge(r)===0?null:r.transportPaid
                       ? <button onClick={()=>{setRentals(rs=>rs.map(x=>x.id===r.id?{...x,transportPaid:false,transportPaidDate:null}:x));setFinances(fs=>fs.filter(f=>f.sourceId!=="transport-"+r.id));}} style={{background:"#FEE2E2",border:"none",borderRadius:8,padding:"6px 12px",fontSize:12,fontWeight:600,color:"#E05C5C",cursor:"pointer",fontFamily:"inherit",flexShrink:0}}>Anuluj</button>
                       : <button onClick={()=>{const pd=transportPayDate||todayLocal();setRentals(rs=>rs.map(x=>x.id===r.id?{...x,transportPaid:true,transportPaidDate:pd}:x));setFinances(fs=>[{id:Date.now()+Math.random(),sourceId:"transport-"+r.id,date:pd,type:"przychód",category:"Wypożyczalnia",amount:+r.transport,description:"Transport – "+r.patientName+" ("+(r.equipment||"Do ustalenia")+")"},...fs]);}} style={{background:"#3E6FB0",color:"#fff",border:"none",borderRadius:8,padding:"6px 14px",fontSize:12,fontWeight:600,cursor:"pointer",fontFamily:"inherit",flexShrink:0}}>✓ Opłacono</button>
                     }
                   </div>
-                  {!r.transportPaid&&<input type="date" value={transportPayDate} onChange={e=>setTransportPayDate(e.target.value)} style={{marginTop:6,width:"100%",padding:"7px 10px",border:"1.5px solid #D9E2F0",borderRadius:10,fontSize:13,outline:"none",background:"#FAFCFD",fontFamily:"inherit",boxSizing:"border-box"}}/>}
+                  {transportCharge(r)>0&&(()=>{
+                    const pd=[...(r.payments||[]),...(r.extensions||[]),...(r.cycles||[])].map(x=>x.doc).filter(Boolean);
+                    const lbl={receipt:"🧾 Paragon",invoice:"📄 Faktura"};
+                    if(pd.length>0)return <div style={{marginTop:8,fontSize:12,color:"#7A8FA6"}}>Dokument na całość (z wpłaty za wypożyczenie): <b>{[...new Set(pd)].map(k=>lbl[k]).join(" + ")}</b></div>;
+                    return <div style={{marginTop:8}}>
+                      <div style={{fontSize:11,color:"#7A8FA6",marginBottom:4}}>Dokument na całość (wypożyczenie + transport)</div>
+                      <div style={{display:"flex",gap:8}}>{[{k:"receipt",l:"🧾 Paragon"},{k:"invoice",l:"📄 Faktura"}].map(opt=>{const ac=r.transportDoc===opt.k;
+                        return <button key={opt.k} onClick={()=>setRentals(rs=>rs.map(x=>x.id===r.id?{...x,transportDoc:ac?null:opt.k}:x))} style={{flex:1,padding:"7px 8px",borderRadius:10,fontFamily:"inherit",fontSize:12,fontWeight:600,cursor:"pointer",border:`1.5px solid ${ac?"#3E6FB0":"#D9E2F0"}`,background:ac?"#E1E9F5":"#fff",color:ac?"#3E6FB0":"#7A8FA6",display:"flex",alignItems:"center",justifyContent:"center",gap:4}}>{ac&&<span style={{fontSize:10}}>✓</span>}{opt.l}</button>;})}</div>
+                    </div>;
+                  })()}
+                  {!r.transportPaid&&transportCharge(r)>0&&<input type="date" value={transportPayDate} onChange={e=>setTransportPayDate(e.target.value)} style={{marginTop:6,width:"100%",padding:"7px 10px",border:"1.5px solid #D9E2F0",borderRadius:10,fontSize:13,outline:"none",background:"#FAFCFD",fontFamily:"inherit",boxSizing:"border-box"}}/>}
                 </div>}
                 {(r.extensions||[]).length>0&&<div style={{marginBottom:12,paddingBottom:12,borderBottom:"1px solid #D9E2F0"}}>
                   <SectionLabel style={{marginBottom:8}}>Historia przedłużeń</SectionLabel>
@@ -549,13 +561,14 @@
                     return <>
                       <SectionLabel>Płatność</SectionLabel>
                       <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:8,marginBottom:12}}>
-                        {[{l:"Łącznie",v:demo?"****":totalAmount+" zł",c:"#1C2B3A"},{l:"Zapłacono",v:demo?"****":totalPaid+" zł",c:"#3DAA72"},{l:"Pozostało",v:demo?"****":remaining+" zł",c:remaining>0?"#E05C5C":"#3DAA72"}].map((x,i)=>(
+                        {[{l:"Łącznie",v:demo?"****":(totalAmount+transportCharge(r))+" zł",c:"#1C2B3A"},{l:"Zapłacono",v:demo?"****":(totalPaid+calcTransportPaid(r))+" zł",c:"#3DAA72"},{l:"Pozostało",v:demo?"****":(remaining+transportDue(r))+" zł",c:(remaining+transportDue(r))>0?"#E05C5C":"#3DAA72"}].map((x,i)=>(
                           <div key={i} style={{background:x.c==="#1C2B3A"?"#EFF3FA":x.c+"14",borderRadius:12,padding:"10px 8px",textAlign:"center",border:`1.5px solid ${x.c==="#1C2B3A"?"#D9E2F0":x.c+"30"}`}}>
                             <div style={{fontFamily:"'Syne',sans-serif",fontWeight:800,fontSize:14,color:x.c}}>{x.v}</div>
                             <div style={{fontSize:11,color:"#7A8FA6",marginTop:2}}>{x.l}</div>
                           </div>
                         ))}
                       </div>
+                      {transportCharge(r)>0&&<div style={{fontSize:12,color:"#7A8FA6",margin:"-4px 0 12px",textAlign:"center"}}>wypożyczenie {demo?"****":totalAmount} zł + transport {demo?"****":transportCharge(r)} zł</div>}
                       <PaymentForm rentalId={r.id} rentalAmount={totalAmount} amountPaid={totalPaid} patientName={r.patientName} equipment={r.equipment} setRentals={setRentals} setFinances={setFinances}/>
                       {allPayments.length>0&&<div style={{marginTop:14,paddingTop:12,borderTop:"1px solid #D9E2F0"}}>
                         <SectionLabel style={{marginBottom:8}}>Historia wpłat</SectionLabel>
@@ -688,7 +701,7 @@
                   const totalAmount=(+r.amount||0)+extTotal;
                   const paymentsPaid=(r.payments||[]).reduce((s,p)=>s+p.amount,0);
                   const extPaid=(r.extensions||[]).reduce((s,e)=>s+(+e.amountPaid||0),0);
-                  const remaining=totalAmount-calcRentalPaid(r);
+                  const remaining=totalAmount-calcRentalPaid(r)+transportDue(r);
                   const effectiveCloseDate=closeSet?closeDate:(r.plannedReturn||"");
                   if(r.renewable&&!effectiveCloseDate){alert("Podaj datę zakończenia");return;}
                   // jednorazowe: koniec wypożyczenia zostaje pierwotny, także przy wcześniejszym zwrocie (klient zapłacił za cały okres); bez daty końca = dziś
@@ -941,7 +954,7 @@
           <Inp label="Kwota (zł)" value={form.amount} onChange={v=>setForm(f=>({...f,amount:v}))} type="number" placeholder="400"/>
           {!form.renewable&&<div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}>
             <Inp label="Zapłacono (zł)" value={form.amountPaid} onChange={v=>setForm(f=>({...f,amountPaid:v}))} type="number" placeholder="0"/>
-            <div style={{marginBottom:14}}><div style={{fontSize:12,fontWeight:600,color:"#7A8FA6",marginBottom:5,textTransform:"uppercase",letterSpacing:.5}}>Pozostało</div><div style={{padding:"11px 14px",border:"1.5px solid #D9E2F0",borderRadius:12,fontSize:15,background:"#EFF3FA",color:(+form.amount-(+form.amountPaid||0))>0?"#E05C5C":"#3DAA72",fontWeight:700}}>{form.amount?(+form.amount-(+form.amountPaid||0))+" zł":"—"}</div></div>
+            <div style={{marginBottom:14}}><div style={{fontSize:12,fontWeight:600,color:"#7A8FA6",marginBottom:5,textTransform:"uppercase",letterSpacing:.5}}>Pozostało</div><div style={{padding:"11px 14px",border:"1.5px solid #D9E2F0",borderRadius:12,fontSize:15,background:"#EFF3FA",color:(+form.amount-(+form.amountPaid||0)+(+form.transport||0))>0?"#E05C5C":"#3DAA72",fontWeight:700}}>{form.amount?(+form.amount-(+form.amountPaid||0)+(+form.transport||0))+" zł":"—"}{form.amount&&+form.transport>0&&<span style={{fontSize:11,fontWeight:400,color:"#7A8FA6"}}> (z transportem)</span>}</div></div>
           </div>}
           <Inp label="Transport (zł) – osobno od kwoty" value={form.transport||""} onChange={v=>setForm(f=>({...f,transport:v}))} type="number" placeholder="0"/>
           <Txa label="Notatki" value={form.notes} onChange={v=>setForm(f=>({...f,notes:v}))} rows={2}/>

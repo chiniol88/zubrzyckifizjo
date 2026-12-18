@@ -1317,7 +1317,9 @@ function RCard(_ref6) {
     return e.doc;
   }).filter(Boolean)), _toConsumableArray((r.cycles || []).map(function (c) {
     return c.doc;
-  }).filter(Boolean))));
+  }).filter(Boolean)), _toConsumableArray(r.transportDoc ? [r.transportDoc] : [])));
+  var trC = transportCharge(r),
+    trD = transportDue(r);
   var hasReceipt = allDocs.has("receipt");
   var hasInvoice = allDocs.has("invoice");
   var needsName = r.patientName && r.address && r.patientName.trim() === r.address.trim();
@@ -1391,22 +1393,32 @@ function RCard(_ref6) {
         fontWeight: dd <= 7 ? 600 : 400
       }
     }, "\u23F3 ", e.planned ? "odbiór" : "koniec okresu", " ", e.date, " (", dd < 0 ? Math.abs(dd) + " d temu" : dd === 0 ? "dziś" : "za " + dd + " d", ")");
-  }(), /*#__PURE__*/React.createElement("span", null, "\uD83D\uDCB0 ", maskAmt(demo, totalAmount), " z\u0142", r.renewable ? "/mies." : ""), r.renewable ? unpaid > 0 ? /*#__PURE__*/React.createElement("span", {
+  }(), /*#__PURE__*/React.createElement("span", null, "\uD83D\uDCB0 ", maskAmt(demo, totalAmount), " z\u0142", r.renewable ? "/mies." : "", trC > 0 && /*#__PURE__*/React.createElement("span", {
+    style: {
+      color: "#F4A261",
+      fontWeight: 600
+    }
+  }, " + transport ", maskAmt(demo, trC), " z\u0142")), r.renewable ? unpaid > 0 ? /*#__PURE__*/React.createElement("span", {
     style: {
       color: "#E05C5C",
       fontWeight: 600
     }
-  }, "\u26A0\uFE0F ", unpaid, " ", unpaid === 1 ? "miesiąc" : "mies.", " do op\u0142acenia") : /*#__PURE__*/React.createElement("span", {
+  }, "\u26A0\uFE0F ", unpaid, " ", unpaid === 1 ? "miesiąc" : "mies.", " do op\u0142acenia", trD > 0 ? " + transport" : "") : trD > 0 ? /*#__PURE__*/React.createElement("span", {
+    style: {
+      color: "#E05C5C",
+      fontWeight: 600
+    }
+  }, "\u26A0\uFE0F transport do zap\u0142aty: ", demo ? "****" : trD, " z\u0142") : /*#__PURE__*/React.createElement("span", {
     style: {
       color: "#3DAA72",
       fontWeight: 600
     }
-  }, "\u2713 wszystko op\u0142acone") : totalAmount - totalPaid > 0 ? /*#__PURE__*/React.createElement("span", {
+  }, "\u2713 wszystko op\u0142acone") : totalAmount - totalPaid + trD > 0 ? /*#__PURE__*/React.createElement("span", {
     style: {
       color: "#E05C5C",
       fontWeight: 600
     }
-  }, "\u26A0\uFE0F do zap\u0142aty: ", demo ? "****" : totalAmount - totalPaid, " z\u0142") : /*#__PURE__*/React.createElement("span", {
+  }, "\u26A0\uFE0F do zap\u0142aty: ", demo ? "****" : totalAmount - totalPaid + trD, " z\u0142") : /*#__PURE__*/React.createElement("span", {
     style: {
       color: "#3DAA72",
       fontWeight: 600
@@ -1921,7 +1933,7 @@ function Rentals(_ref7) {
         fontSize: 13,
         color: "#7A8FA6"
       }
-    }, r.transportPaid ? "Transport opłacony " + r.transportPaidDate + (demo ? "" : " (" + r.transport + " zł)") : "Transport jeszcze nieopłacony"), r.transportPaid ? /*#__PURE__*/React.createElement("button", {
+    }, r.transportPaid ? "Transport opłacony " + r.transportPaidDate + (demo ? "" : " (" + r.transport + " zł)") : transportCharge(r) === 0 ? "Transport wliczony w kwotę (wypożyczenie sprzed 9.11.2026)" : "Transport jeszcze nieopłacony"), transportCharge(r) === 0 ? null : r.transportPaid ? /*#__PURE__*/React.createElement("button", {
       onClick: function onClick() {
         setRentals(function (rs) {
           return rs.map(function (x) {
@@ -1984,7 +1996,80 @@ function Rentals(_ref7) {
         fontFamily: "inherit",
         flexShrink: 0
       }
-    }, "\u2713 Op\u0142acono")), !r.transportPaid && /*#__PURE__*/React.createElement("input", {
+    }, "\u2713 Op\u0142acono")), transportCharge(r) > 0 && function () {
+      var pd = [].concat(_toConsumableArray(r.payments || []), _toConsumableArray(r.extensions || []), _toConsumableArray(r.cycles || [])).map(function (x) {
+        return x.doc;
+      }).filter(Boolean);
+      var lbl = {
+        receipt: "🧾 Paragon",
+        invoice: "📄 Faktura"
+      };
+      if (pd.length > 0) return /*#__PURE__*/React.createElement("div", {
+        style: {
+          marginTop: 8,
+          fontSize: 12,
+          color: "#7A8FA6"
+        }
+      }, "Dokument na ca\u0142o\u015B\u0107 (z wp\u0142aty za wypo\u017Cyczenie): ", /*#__PURE__*/React.createElement("b", null, _toConsumableArray(new Set(pd)).map(function (k) {
+        return lbl[k];
+      }).join(" + ")));
+      return /*#__PURE__*/React.createElement("div", {
+        style: {
+          marginTop: 8
+        }
+      }, /*#__PURE__*/React.createElement("div", {
+        style: {
+          fontSize: 11,
+          color: "#7A8FA6",
+          marginBottom: 4
+        }
+      }, "Dokument na ca\u0142o\u015B\u0107 (wypo\u017Cyczenie + transport)"), /*#__PURE__*/React.createElement("div", {
+        style: {
+          display: "flex",
+          gap: 8
+        }
+      }, [{
+        k: "receipt",
+        l: "🧾 Paragon"
+      }, {
+        k: "invoice",
+        l: "📄 Faktura"
+      }].map(function (opt) {
+        var ac = r.transportDoc === opt.k;
+        return /*#__PURE__*/React.createElement("button", {
+          key: opt.k,
+          onClick: function onClick() {
+            return setRentals(function (rs) {
+              return rs.map(function (x) {
+                return x.id === r.id ? _objectSpread(_objectSpread({}, x), {}, {
+                  transportDoc: ac ? null : opt.k
+                }) : x;
+              });
+            });
+          },
+          style: {
+            flex: 1,
+            padding: "7px 8px",
+            borderRadius: 10,
+            fontFamily: "inherit",
+            fontSize: 12,
+            fontWeight: 600,
+            cursor: "pointer",
+            border: "1.5px solid ".concat(ac ? "#3E6FB0" : "#D9E2F0"),
+            background: ac ? "#E1E9F5" : "#fff",
+            color: ac ? "#3E6FB0" : "#7A8FA6",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: 4
+          }
+        }, ac && /*#__PURE__*/React.createElement("span", {
+          style: {
+            fontSize: 10
+          }
+        }, "\u2713"), opt.l);
+      })));
+    }(), !r.transportPaid && transportCharge(r) > 0 && /*#__PURE__*/React.createElement("input", {
       type: "date",
       value: transportPayDate,
       onChange: function onChange(e) {
@@ -2315,16 +2400,16 @@ function Rentals(_ref7) {
         }
       }, [{
         l: "Łącznie",
-        v: demo ? "****" : totalAmount + " zł",
+        v: demo ? "****" : totalAmount + transportCharge(r) + " zł",
         c: "#1C2B3A"
       }, {
         l: "Zapłacono",
-        v: demo ? "****" : totalPaid + " zł",
+        v: demo ? "****" : totalPaid + calcTransportPaid(r) + " zł",
         c: "#3DAA72"
       }, {
         l: "Pozostało",
-        v: demo ? "****" : remaining + " zł",
-        c: remaining > 0 ? "#E05C5C" : "#3DAA72"
+        v: demo ? "****" : remaining + transportDue(r) + " zł",
+        c: remaining + transportDue(r) > 0 ? "#E05C5C" : "#3DAA72"
       }].map(function (x, i) {
         return /*#__PURE__*/React.createElement("div", {
           key: i,
@@ -2349,7 +2434,14 @@ function Rentals(_ref7) {
             marginTop: 2
           }
         }, x.l));
-      })), /*#__PURE__*/React.createElement(PaymentForm, {
+      })), transportCharge(r) > 0 && /*#__PURE__*/React.createElement("div", {
+        style: {
+          fontSize: 12,
+          color: "#7A8FA6",
+          margin: "-4px 0 12px",
+          textAlign: "center"
+        }
+      }, "wypo\u017Cyczenie ", demo ? "****" : totalAmount, " z\u0142 + transport ", demo ? "****" : transportCharge(r), " z\u0142"), /*#__PURE__*/React.createElement(PaymentForm, {
         rentalId: r.id,
         rentalAmount: totalAmount,
         amountPaid: totalPaid,
@@ -2941,7 +3033,7 @@ function Rentals(_ref7) {
         var extPaid = (r.extensions || []).reduce(function (s, e) {
           return s + (+e.amountPaid || 0);
         }, 0);
-        var remaining = totalAmount - calcRentalPaid(r);
+        var remaining = totalAmount - calcRentalPaid(r) + transportDue(r);
         var effectiveCloseDate = closeSet ? closeDate : r.plannedReturn || "";
         if (r.renewable && !effectiveCloseDate) {
           alert("Podaj datę zakończenia");
@@ -4569,10 +4661,16 @@ function Rentals(_ref7) {
       borderRadius: 12,
       fontSize: 15,
       background: "#EFF3FA",
-      color: +form.amount - (+form.amountPaid || 0) > 0 ? "#E05C5C" : "#3DAA72",
+      color: +form.amount - (+form.amountPaid || 0) + (+form.transport || 0) > 0 ? "#E05C5C" : "#3DAA72",
       fontWeight: 700
     }
-  }, form.amount ? +form.amount - (+form.amountPaid || 0) + " zł" : "—"))), /*#__PURE__*/React.createElement(Inp, {
+  }, form.amount ? +form.amount - (+form.amountPaid || 0) + (+form.transport || 0) + " zł" : "—", form.amount && +form.transport > 0 && /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontSize: 11,
+      fontWeight: 400,
+      color: "#7A8FA6"
+    }
+  }, " (z transportem)")))), /*#__PURE__*/React.createElement(Inp, {
     label: "Transport (z\u0142) \u2013 osobno od kwoty",
     value: form.transport || "",
     onChange: function onChange(v) {

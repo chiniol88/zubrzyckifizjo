@@ -620,6 +620,11 @@ const marketingSpendForMonth = (budget, stock, ym) => {
 // Transport opłacony (osobna wpłata "transport-<id>"). W wypożyczeniach jednorazowych jest OSOBNO od kwoty (nie wchodzi do Łącznie/Zapłacono/Pozostało),
 // w cyklicznych dolicza się do zapłaconego tak jak dotąd.
 const calcTransportPaid = r => (r&&r.transportPaid)?(+r.transport||0):0;
+// Transport w sumach (Łącznie / Pozostało / "do zapłaty"): doliczany jako osobna pozycja do wypożyczenia.
+// Stare wypożyczenia (start przed 9.11.2026), w których transport był wpisany jeszcze w Kwotę i nie został "Opłacony", traktujemy jako wliczone w kwotę - nie doliczamy.
+const TRANSPORT_OWN_FROM = "2026-11-09";
+const transportCharge = r => { const t=+(r&&r.transport)||0; if(t<=0)return 0; if(r.transportPaid)return t; return (r.startDate&&r.startDate<TRANSPORT_OWN_FROM)?0:t; };
+const transportDue = r => (r&&r.transportPaid)?0:transportCharge(r);
 const calcRentalPaid = r => {
   const tp=r.renewable?calcTransportPaid(r):0;
   if(r.renewable) return tp+(r.cycles||[]).filter(c=>c.paid&&!c.cancelled).reduce((s,c)=>s+(+c.amount||0),0);

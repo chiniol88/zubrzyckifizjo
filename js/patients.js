@@ -363,7 +363,7 @@
                         <span style={{color:mo.paid>=mo.total&&mo.total>0?"#3DAA72":"#1C2B3A"}}>wpłacono {maskAmt(demo,mo.paid)} z {maskAmt(demo,mo.total)} zł</span>
                       </div>
                     </div>}
-                    {!item.renewable&&calcTransportPaid(item)>0&&<div style={{display:"flex",justifyContent:"space-between",gap:8,fontSize:12,marginTop:8,paddingTop:8,borderTop:"1px solid #E3DDFB"}}><span style={{color:"#7A8FA6"}}>🚚 transport</span><span style={{fontWeight:600,color:"#3DAA72"}}>wpłacono {maskAmt(demo,calcTransportPaid(item))} zł</span></div>}
+                    {!item.renewable&&transportCharge(item)>0&&<div style={{display:"flex",justifyContent:"space-between",gap:8,fontSize:12,marginTop:8,paddingTop:8,borderTop:"1px solid #E3DDFB"}}><span style={{color:"#7A8FA6"}}>🚚 transport</span><span style={{fontWeight:600,color:item.transportPaid?"#3DAA72":"#E05C5C"}}>{item.transportPaid?"wpłacono "+maskAmt(demo,calcTransportPaid(item))+" zł":"do zapłaty "+maskAmt(demo,transportCharge(item))+" zł"}</span></div>}
                     {cpmHas(item.cpm)&&<div style={{fontSize:12,color:"#7C6AF4",marginTop:8,paddingTop:8,borderTop:"1px solid #E3DDFB",fontWeight:600}}>🦿 {item.cpm.brand||cpmBrandOf(item.equipment)||"Szyna"} · {cpmText({thigh:cpmInt(item.cpm.thigh),shank:cpmInt(item.cpm.shank)},demo)}</div>}
                   </Card>;})()
                 : <Card key={"w"+item.id} style={{background:"#FFF7ED"}}>

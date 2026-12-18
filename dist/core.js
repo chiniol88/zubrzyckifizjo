@@ -1471,6 +1471,18 @@ var marketingSpendForMonth = function marketingSpendForMonth(budget, stock, ym) 
 var calcTransportPaid = function calcTransportPaid(r) {
   return r && r.transportPaid ? +r.transport || 0 : 0;
 };
+// Transport w sumach (Łącznie / Pozostało / "do zapłaty"): doliczany jako osobna pozycja do wypożyczenia.
+// Stare wypożyczenia (start przed 9.11.2026), w których transport był wpisany jeszcze w Kwotę i nie został "Opłacony", traktujemy jako wliczone w kwotę - nie doliczamy.
+var TRANSPORT_OWN_FROM = "2026-11-09";
+var transportCharge = function transportCharge(r) {
+  var t = +(r && r.transport) || 0;
+  if (t <= 0) return 0;
+  if (r.transportPaid) return t;
+  return r.startDate && r.startDate < TRANSPORT_OWN_FROM ? 0 : t;
+};
+var transportDue = function transportDue(r) {
+  return r && r.transportPaid ? 0 : transportCharge(r);
+};
 var calcRentalPaid = function calcRentalPaid(r) {
   var tp = r.renewable ? calcTransportPaid(r) : 0;
   if (r.renewable) return tp + (r.cycles || []).filter(function (c) {

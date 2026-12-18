@@ -1308,10 +1308,11 @@ function MiniCalendar(_ref) {
       }, 0);
       var totalAmt2 = (+ev.r.amount || 0) + extDue2;
       var totalPaid2 = calcRentalPaid(ev.r);
-      var remaining2 = totalAmt2 - totalPaid2;
+      var trC2 = transportCharge(ev.r),
+        remaining2 = totalAmt2 - totalPaid2 + transportDue(ev.r);
       var isEndType = ev.type === "end" || ev.type === "plannedReturn";
       var isPaidEnd = isEndType && remaining2 <= 0;
-      var adSub = ev.r.renewable ? null : isEndType ? remaining2 > 0 ? "do zap\u0142aty: ".concat(maskAmt(demo, remaining2), " z\u0142") : "\u2705 Op\u0142acono: ".concat(maskAmt(demo, totalAmt2), " z\u0142") : ev.type === "start" ? maskAmt(demo, totalAmt2) + " zł" : null;
+      var adSub = ev.r.renewable ? null : isEndType ? remaining2 > 0 ? "do zap\u0142aty: ".concat(maskAmt(demo, remaining2), " z\u0142") : "\u2705 Op\u0142acono: ".concat(maskAmt(demo, totalAmt2 + trC2), " z\u0142") : ev.type === "start" ? maskAmt(demo, totalAmt2) + " zł" + (trC2 > 0 ? " + transport " + maskAmt(demo, trC2) + " zł" : "") : null;
       return /*#__PURE__*/React.createElement("div", {
         key: "ad-r" + idx,
         onClick: function onClick() {
@@ -1447,13 +1448,14 @@ function MiniCalendar(_ref) {
       }, 0);
       var totalAmt = (+ev.r.amount || 0) + extDue;
       var totalPaid = calcRentalPaid(ev.r);
-      var remaining = totalAmt - totalPaid;
+      var trC = transportCharge(ev.r),
+        remaining = totalAmt - totalPaid + transportDue(ev.r);
       var isPaidEnd2 = isEndType2 && remaining <= 0;
       // Okres cykliczny, którego termin jeszcze nie nadszedł, nie jest "zaległy" — nie ma co go pokazywać na czerwono
       var cycleFuture = ev.type === "cycle" && !ev.c.paid && !ev.c.cancelled && (ev.c.dueDate || ev.c.month + "-01") > today;
       var color = isPaidEnd2 ? "#3DAA72" : isEndType2 ? "#F4A261" : ev.type === "cycle" ? ev.c.cancelled ? "#7A8FA6" : ev.c.paid ? "#3DAA72" : cycleFuture ? "#7C6AF4" : "#E05C5C" : ev.type === "cyclePreview" ? "#7A8FA6" : "#7C6AF4";
-      var endSub = remaining > 0 ? "do zap\u0142aty: ".concat(maskAmt(demo, remaining), " z\u0142") : "\u2705 Op\u0142acono: ".concat(maskAmt(demo, totalAmt), " z\u0142");
-      var sub = ev.type === "cycle" ? ev.c.cancelled ? "anulowany" : ev.c.paid ? "op\u0142acono ".concat(maskAmt(demo, ev.c.amount), " z\u0142") : cycleFuture ? "zaplanowane: ".concat(maskAmt(demo, ev.c.amount), " z\u0142") : "do op\u0142acenia ".concat(maskAmt(demo, ev.c.amount), " z\u0142") : ev.type === "cyclePreview" ? "~".concat(maskAmt(demo, ev.r.amount || 0), " z\u0142") : isEndType2 ? endSub : maskAmt(demo, totalAmt) + " zł";
+      var endSub = remaining > 0 ? "do zap\u0142aty: ".concat(maskAmt(demo, remaining), " z\u0142") : "\u2705 Op\u0142acono: ".concat(maskAmt(demo, totalAmt + trC), " z\u0142");
+      var sub = ev.type === "cycle" ? ev.c.cancelled ? "anulowany" : ev.c.paid ? "op\u0142acono ".concat(maskAmt(demo, ev.c.amount), " z\u0142") : cycleFuture ? "zaplanowane: ".concat(maskAmt(demo, ev.c.amount), " z\u0142") : "do op\u0142acenia ".concat(maskAmt(demo, ev.c.amount), " z\u0142") : ev.type === "cyclePreview" ? "~".concat(maskAmt(demo, ev.r.amount || 0), " z\u0142") : isEndType2 ? endSub : maskAmt(demo, totalAmt) + " zł" + (trC > 0 ? " + transport " + maskAmt(demo, trC) + " zł" : "");
       var timeLabel = ev.type === "start" ? calRange(durs, "delivery", ev.r.startTime, ev.r.startUntil) : ev.type === "end" ? calRange(durs, "pickup", ev.r.endTime, ev.r.endUntil) : ev.type === "plannedReturn" ? ev.r.plannedReturnAllDay === false ? calRange(durs, "pickup", ev.r.plannedReturnTime || "10:00", ev.r.plannedReturnUntil) : "" : "";
       var icsStart = ev.type === "start" ? ev.r.startDate + "T" + (ev.r.startTime || "10:00") : ev.type === "plannedReturn" ? ev.r.plannedReturn + "T" + (ev.r.plannedReturnTime || "10:00") : ev.r.endDate + "T" + (ev.r.endTime || "10:00");
       var icsEnd = ev.type === "start" ? ev.r.startDate + "T" + (ev.r.startTime || "10:00") : ev.type === "plannedReturn" ? ev.r.plannedReturn + "T" + (ev.r.plannedReturnTime || "10:00") : ev.r.endDate + "T" + (ev.r.endTime || "10:00");
@@ -1581,7 +1583,9 @@ function MiniCalendar(_ref) {
     }, 0);
     var totalAmt = r.renewable ? +r.amount || 0 : (+r.amount || 0) + extDue;
     var totalPaid = calcRentalPaid(r);
-    var remaining = totalAmt - totalPaid;
+    var trC = transportCharge(r),
+      trPaid = calcTransportPaid(r),
+      remaining = totalAmt - totalPaid + transportDue(r);
     var statusColor = r.status === "aktywne" ? "#3DAA72" : r.status === "zakończone" ? "#7A8FA6" : "#F4A261";
     return /*#__PURE__*/React.createElement(Modal, {
       title: "Podgl\u0105d wypo\u017Cyczenia",
@@ -1703,7 +1707,23 @@ function MiniCalendar(_ref) {
         fontWeight: 700,
         color: dk ? "#E8F5F5" : "#1C2B3A"
       }
-    }, maskAmt(demo, totalAmt), " z\u0142")), /*#__PURE__*/React.createElement("div", {
+    }, maskAmt(demo, totalAmt), " z\u0142")), trC > 0 && /*#__PURE__*/React.createElement("div", {
+      style: {
+        display: "flex",
+        justifyContent: "space-between",
+        marginBottom: 6
+      }
+    }, /*#__PURE__*/React.createElement("span", {
+      style: {
+        fontSize: 13,
+        color: "#7A8FA6"
+      }
+    }, "\uD83D\uDE9A Transport", r.transportPaid ? " (opłacony)" : ""), /*#__PURE__*/React.createElement("span", {
+      style: {
+        fontWeight: 700,
+        color: "#F4A261"
+      }
+    }, maskAmt(demo, trC), " z\u0142")), /*#__PURE__*/React.createElement("div", {
       style: {
         display: "flex",
         justifyContent: "space-between",
@@ -1719,7 +1739,7 @@ function MiniCalendar(_ref) {
         fontWeight: 700,
         color: "#3DAA72"
       }
-    }, maskAmt(demo, totalPaid), " z\u0142")), !r.renewable && (remaining > 0 ? /*#__PURE__*/React.createElement("div", {
+    }, maskAmt(demo, totalPaid + (r.renewable ? 0 : trPaid)), " z\u0142")), !r.renewable && (remaining > 0 ? /*#__PURE__*/React.createElement("div", {
       style: {
         display: "flex",
         justifyContent: "space-between"
@@ -2228,10 +2248,10 @@ function Dashboard(_ref3) {
           overdue: r.status === "zakończone" || !!(r.endDate && r.endDate < today)
         });
       }
-      if (+r.transport > 0 && !r.transportPaid) add(r, {
+      if (transportDue(r) > 0) add(r, {
         kind: "transport",
         since: r.startDate || "",
-        amount: +r.transport,
+        amount: transportDue(r),
         overdue: r.status === "zakończone" || !!(r.startDate && r.startDate < today)
       });
     });
@@ -3200,11 +3220,11 @@ function Dashboard(_ref3) {
     }, 0);
     var totalAmt = (+r.amount || 0) + extDue;
     var totalPaid = calcRentalPaid(r);
-    var remaining = r.renewable ? (r.cycles || []).filter(function (c) {
+    var remaining = (r.renewable ? (r.cycles || []).filter(function (c) {
       return !c.paid && !c.cancelled;
     }).reduce(function (s, c) {
       return s + (+c.amount || 0);
-    }, 0) : totalAmt - totalPaid;
+    }, 0) : totalAmt - totalPaid) + transportDue(r);
     var icon = kind === "return" ? "🔙 " : kind === "cykl" ? "🔁 " : "";
     return /*#__PURE__*/React.createElement(Card, {
       key: kind + "-" + r.id,

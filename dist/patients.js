@@ -1568,7 +1568,7 @@ function Patients(_ref6) {
           style: {
             color: mo.paid >= mo.total && mo.total > 0 ? "#3DAA72" : "#1C2B3A"
           }
-        }, "wp\u0142acono ", maskAmt(demo, mo.paid), " z ", maskAmt(demo, mo.total), " z\u0142"))), !item.renewable && calcTransportPaid(item) > 0 && /*#__PURE__*/React.createElement("div", {
+        }, "wp\u0142acono ", maskAmt(demo, mo.paid), " z ", maskAmt(demo, mo.total), " z\u0142"))), !item.renewable && transportCharge(item) > 0 && /*#__PURE__*/React.createElement("div", {
           style: {
             display: "flex",
             justifyContent: "space-between",
@@ -1585,9 +1585,9 @@ function Patients(_ref6) {
         }, "\uD83D\uDE9A transport"), /*#__PURE__*/React.createElement("span", {
           style: {
             fontWeight: 600,
-            color: "#3DAA72"
+            color: item.transportPaid ? "#3DAA72" : "#E05C5C"
           }
-        }, "wp\u0142acono ", maskAmt(demo, calcTransportPaid(item)), " z\u0142")), cpmHas(item.cpm) && /*#__PURE__*/React.createElement("div", {
+        }, item.transportPaid ? "wpłacono " + maskAmt(demo, calcTransportPaid(item)) + " zł" : "do zapłaty " + maskAmt(demo, transportCharge(item)) + " zł")), cpmHas(item.cpm) && /*#__PURE__*/React.createElement("div", {
           style: {
             fontSize: 12,
             color: "#7C6AF4",

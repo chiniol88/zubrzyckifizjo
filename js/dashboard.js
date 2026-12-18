@@ -337,10 +337,10 @@ function MiniCalendar({visits,rentals,today,onEditVisit,onAddVisit,onGoToRental,
           const extDue2=(ev.r.extensions||[]).reduce((s,e)=>s+(+e.amountDue||0),0);
           const totalAmt2=(+ev.r.amount||0)+extDue2;
           const totalPaid2=calcRentalPaid(ev.r);
-          const remaining2=totalAmt2-totalPaid2;
+          const trC2=transportCharge(ev.r),remaining2=totalAmt2-totalPaid2+transportDue(ev.r);
           const isEndType=ev.type==="end"||ev.type==="plannedReturn";
           const isPaidEnd=isEndType&&remaining2<=0;
-          const adSub=ev.r.renewable?null:isEndType?(remaining2>0?`do zapłaty: ${maskAmt(demo,remaining2)} zł`:`✅ Opłacono: ${maskAmt(demo,totalAmt2)} zł`):ev.type==="start"?maskAmt(demo,totalAmt2)+" zł":null;
+          const adSub=ev.r.renewable?null:isEndType?(remaining2>0?`do zapłaty: ${maskAmt(demo,remaining2)} zł`:`✅ Opłacono: ${maskAmt(demo,totalAmt2+trC2)} zł`):ev.type==="start"?maskAmt(demo,totalAmt2)+" zł"+(trC2>0?" + transport "+maskAmt(demo,trC2)+" zł":""):null;
           return <div key={"ad-r"+idx} onClick={()=>setQuickRental(ev.r)} style={{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"9px 0",borderBottom:`1px solid ${dk?"#2A3A56":"#EFF3FA"}`,cursor:"pointer"}}>
           <div style={{display:"flex",alignItems:"center",gap:10,flex:1}}>
             <div style={{width:6,height:6,borderRadius:2,background:"#7C6AF4",flexShrink:0}}/>
@@ -371,13 +371,13 @@ function MiniCalendar({visits,rentals,today,onEditVisit,onAddVisit,onGoToRental,
           const extDue=(ev.r.extensions||[]).reduce((s,e)=>s+(+e.amountDue||0),0);
           const totalAmt=(+ev.r.amount||0)+extDue;
           const totalPaid=calcRentalPaid(ev.r);
-          const remaining=totalAmt-totalPaid;
+          const trC=transportCharge(ev.r),remaining=totalAmt-totalPaid+transportDue(ev.r);
           const isPaidEnd2=isEndType2&&remaining<=0;
           // Okres cykliczny, którego termin jeszcze nie nadszedł, nie jest "zaległy" — nie ma co go pokazywać na czerwono
           const cycleFuture=ev.type==="cycle"&&!ev.c.paid&&!ev.c.cancelled&&(ev.c.dueDate||ev.c.month+"-01")>today;
           const color=isPaidEnd2?"#3DAA72":isEndType2?"#F4A261":ev.type==="cycle"?(ev.c.cancelled?"#7A8FA6":ev.c.paid?"#3DAA72":cycleFuture?"#7C6AF4":"#E05C5C"):ev.type==="cyclePreview"?"#7A8FA6":"#7C6AF4";
-          const endSub=remaining>0?`do zapłaty: ${maskAmt(demo,remaining)} zł`:`✅ Opłacono: ${maskAmt(demo,totalAmt)} zł`;
-          const sub=ev.type==="cycle"?(ev.c.cancelled?"anulowany":ev.c.paid?`opłacono ${maskAmt(demo,ev.c.amount)} zł`:cycleFuture?`zaplanowane: ${maskAmt(demo,ev.c.amount)} zł`:`do opłacenia ${maskAmt(demo,ev.c.amount)} zł`):ev.type==="cyclePreview"?`~${maskAmt(demo,ev.r.amount||0)} zł`:isEndType2?endSub:maskAmt(demo,totalAmt)+" zł";
+          const endSub=remaining>0?`do zapłaty: ${maskAmt(demo,remaining)} zł`:`✅ Opłacono: ${maskAmt(demo,totalAmt+trC)} zł`;
+          const sub=ev.type==="cycle"?(ev.c.cancelled?"anulowany":ev.c.paid?`opłacono ${maskAmt(demo,ev.c.amount)} zł`:cycleFuture?`zaplanowane: ${maskAmt(demo,ev.c.amount)} zł`:`do opłacenia ${maskAmt(demo,ev.c.amount)} zł`):ev.type==="cyclePreview"?`~${maskAmt(demo,ev.r.amount||0)} zł`:isEndType2?endSub:maskAmt(demo,totalAmt)+" zł"+(trC>0?" + transport "+maskAmt(demo,trC)+" zł":"");
           const timeLabel=ev.type==="start"?calRange(durs,"delivery",ev.r.startTime,ev.r.startUntil):ev.type==="end"?calRange(durs,"pickup",ev.r.endTime,ev.r.endUntil):ev.type==="plannedReturn"?(ev.r.plannedReturnAllDay===false?calRange(durs,"pickup",ev.r.plannedReturnTime||"10:00",ev.r.plannedReturnUntil):""):"";
 
           const icsStart=ev.type==="start"?ev.r.startDate+"T"+(ev.r.startTime||"10:00"):ev.type==="plannedReturn"?ev.r.plannedReturn+"T"+(ev.r.plannedReturnTime||"10:00"):ev.r.endDate+"T"+(ev.r.endTime||"10:00");
@@ -412,7 +412,7 @@ function MiniCalendar({visits,rentals,today,onEditVisit,onAddVisit,onGoToRental,
       const extDue=(r.extensions||[]).reduce((s,e)=>s+(+e.amountDue||0),0);
       const totalAmt=r.renewable?(+r.amount||0):(+r.amount||0)+extDue;
       const totalPaid=calcRentalPaid(r);
-      const remaining=totalAmt-totalPaid;
+      const trC=transportCharge(r),trPaid=calcTransportPaid(r),remaining=totalAmt-totalPaid+transportDue(r);
       const statusColor=r.status==="aktywne"?"#3DAA72":r.status==="zakończone"?"#7A8FA6":"#F4A261";
       return <Modal title="Podgląd wypożyczenia" onClose={()=>setQuickRental(null)}>
         <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:14}}>
@@ -427,7 +427,8 @@ function MiniCalendar({visits,rentals,today,onEditVisit,onAddVisit,onGoToRental,
         </div>
         <div style={{background:dk?"#0F2020":"#EFF6FF",borderRadius:12,padding:"12px 14px",marginBottom:12}}>
           <div style={{display:"flex",justifyContent:"space-between",marginBottom:6}}><span style={{fontSize:13,color:"#7A8FA6"}}>{r.renewable?"Stawka / mies.":"Kwota całkowita"}</span><span style={{fontWeight:700,color:dk?"#E8F5F5":"#1C2B3A"}}>{maskAmt(demo,totalAmt)} zł</span></div>
-          <div style={{display:"flex",justifyContent:"space-between",marginBottom:6}}><span style={{fontSize:13,color:"#7A8FA6"}}>Wpłacono</span><span style={{fontWeight:700,color:"#3DAA72"}}>{maskAmt(demo,totalPaid)} zł</span></div>
+          {trC>0&&<div style={{display:"flex",justifyContent:"space-between",marginBottom:6}}><span style={{fontSize:13,color:"#7A8FA6"}}>🚚 Transport{r.transportPaid?" (opłacony)":""}</span><span style={{fontWeight:700,color:"#F4A261"}}>{maskAmt(demo,trC)} zł</span></div>}
+          <div style={{display:"flex",justifyContent:"space-between",marginBottom:6}}><span style={{fontSize:13,color:"#7A8FA6"}}>Wpłacono</span><span style={{fontWeight:700,color:"#3DAA72"}}>{maskAmt(demo,totalPaid+(r.renewable?0:trPaid))} zł</span></div>
           {!r.renewable&&(remaining>0?<div style={{display:"flex",justifyContent:"space-between"}}><span style={{fontSize:13,color:"#7A8FA6"}}>Pozostało</span><span style={{fontWeight:700,color:"#E05C5C"}}>{maskAmt(demo,remaining)} zł</span></div>:<div style={{display:"flex",justifyContent:"space-between"}}><span style={{fontSize:13,color:"#7A8FA6"}}>Status</span><span style={{fontWeight:700,color:"#3DAA72"}}>✅ Opłacono w całości</span></div>)}
         </div>
         {r.notes&&<div style={{fontSize:13,color:"#7A8FA6",marginBottom:12,padding:"8px 12px",background:dk?"#1A2840":"#F7FAFC",borderRadius:10,whiteSpace:"pre-wrap"}}>📝 {maskText(demo,r.notes)}</div>}
@@ -515,7 +516,7 @@ function Dashboard({visits,setVisits,rentals,setRentals,finances,setFinances,pat
         const paid=calcRentalPaid(r);
         add(r,{kind:"jednorazowe",since:r.endDate||r.startDate||"",amount:total-paid,paid,total,overdue:r.status==="zakończone"||!!(r.endDate&&r.endDate<today)});
       }
-      if(+r.transport>0&&!r.transportPaid)add(r,{kind:"transport",since:r.startDate||"",amount:+r.transport,overdue:r.status==="zakończone"||!!(r.startDate&&r.startDate<today)});
+      if(transportDue(r)>0)add(r,{kind:"transport",since:r.startDate||"",amount:transportDue(r),overdue:r.status==="zakończone"||!!(r.startDate&&r.startDate<today)});
     });
     const groups=[...m.values()];
     groups.forEach(g=>{g.items.sort((x,y)=>x.since.localeCompare(y.since));g.sum=g.items.reduce((x,i)=>x+i.amount,0);g.overdue=g.items.some(i=>i.overdue);});
@@ -792,7 +793,7 @@ function Dashboard({visits,setVisits,rentals,setRentals,finances,setFinances,pat
             const extDue=(r.extensions||[]).reduce((s,e)=>s+(+e.amountDue||0),0);
             const totalAmt=(+r.amount||0)+extDue;
             const totalPaid=calcRentalPaid(r);
-            const remaining=r.renewable?(r.cycles||[]).filter(c=>!c.paid&&!c.cancelled).reduce((s,c)=>s+(+c.amount||0),0):totalAmt-totalPaid;
+            const remaining=(r.renewable?(r.cycles||[]).filter(c=>!c.paid&&!c.cancelled).reduce((s,c)=>s+(+c.amount||0),0):totalAmt-totalPaid)+transportDue(r);
             const icon=kind==="return"?"🔙 ":kind==="cykl"?"🔁 ":"";
             return(
             <Card key={kind+"-"+r.id} onClick={()=>goToRental(r.id)} style={{padding:"9px 14px",marginBottom:6,...(kind!=="szyny"?{borderLeft:"3px solid #7C6AF4"}:{})}}>
