@@ -904,7 +904,7 @@ var emptyRental = function emptyRental() {
     startAllDay: false,
     endDate: "",
     endTime: "10:00",
-    endAllDay: false,
+    endAllDay: true,
     renewable: false,
     amount: "",
     amountPaid: "",

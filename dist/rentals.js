@@ -4477,11 +4477,11 @@ function Rentals(_ref7) {
       marginBottom: 10
     }
   }, [{
-    v: false,
-    l: "⏰ Konkretna godzina"
-  }, {
     v: true,
     l: "🗓 Całodniowy"
+  }, {
+    v: false,
+    l: "⏰ Konkretna godzina"
   }].map(function (o) {
     return /*#__PURE__*/React.createElement("button", {
       key: String(o.v),
