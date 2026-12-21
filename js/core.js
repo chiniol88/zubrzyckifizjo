@@ -31,17 +31,17 @@ const demoText=()=>"••••••";
 const maskText=(demo,t)=>demo&&t?demoText():t;
 
 const SUPA_URL = "https://xqjrlzsdfyjeajfkathx.supabase.co";
-const SUPA_ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhxanJsenNkZnlqZWFqZmthdGh4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzI1NjUzMzgsImV4cCI6MjA4ODE0MTMzOH0.sFWfnIV0tpNnwB65du9dNYTMSelrlEpMXxWf4Mcww4g";
+const SUPA_ANON = "sb_publishable_6Q2bmq1SJzctGwY401UloQ_KMEJUMBC";   // klucz publiczny (nie JWT): tylko w nagłówku apikey, Bearer wyłącznie z tokenem zalogowanego użytkownika
 
 // Token sesji — ustawiany po zalogowaniu przez Supabase Auth
 let _supaToken = null;
 let _lastAuthTs = 0;       // kiedy token był ostatnio odnowiony/pobrany (0 = nieznane, odnowimy wkrótce po starcie)
 let _refreshPromise = null;
-const getHeaders = () => ({
-  "apikey": SUPA_ANON,
-  "Authorization": `Bearer ${_supaToken || SUPA_ANON}`,
-  "Content-Type": "application/json"
-});
+const getHeaders = () => {
+  const h = {"apikey": SUPA_ANON, "Content-Type": "application/json"};
+  if(_supaToken) h["Authorization"] = `Bearer ${_supaToken}`;   // nowy klucz publishable nie jest JWT: bez tokenu użytkownika nagłówka Authorization nie wysyłamy
+  return h;
+};
 
 // Supabase Auth
 async function supaSignIn(email, password) {
