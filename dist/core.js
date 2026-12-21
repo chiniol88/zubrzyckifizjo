@@ -97,19 +97,18 @@ var maskText = function maskText(demo, t) {
   return demo && t ? demoText() : t;
 };
 var SUPA_URL = "https://xqjrlzsdfyjeajfkathx.supabase.co";
-var SUPA_ANON = "sb_publishable_6Q2bmq1SJzctGwY401UloQ_KMEJUMBC"; // klucz publiczny (nie JWT): tylko w nagłówku apikey, Bearer wyłącznie z tokenem zalogowanego użytkownika
+var SUPA_ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhxanJsenNkZnlqZWFqZmthdGh4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzI1NjUzMzgsImV4cCI6MjA4ODE0MTMzOH0.sFWfnIV0tpNnwB65du9dNYTMSelrlEpMXxWf4Mcww4g";
 
 // Token sesji — ustawiany po zalogowaniu przez Supabase Auth
 var _supaToken = null;
 var _lastAuthTs = 0; // kiedy token był ostatnio odnowiony/pobrany (0 = nieznane, odnowimy wkrótce po starcie)
 var _refreshPromise = null;
 var getHeaders = function getHeaders() {
-  var h = {
+  return {
     "apikey": SUPA_ANON,
+    "Authorization": "Bearer ".concat(_supaToken || SUPA_ANON),
     "Content-Type": "application/json"
   };
-  if (_supaToken) h["Authorization"] = "Bearer ".concat(_supaToken); // nowy klucz publishable nie jest JWT: bez tokenu użytkownika nagłówka Authorization nie wysyłamy
-  return h;
 };
 
 // Supabase Auth
