@@ -73,6 +73,18 @@
       if(short)return s&&t?"siedz. "+s+" / całk. "+t:s?"siedz. "+s:t?"całk. "+t:"";
       return [s?"siedzisko "+s+" cm":"",t?"całk. "+t+" cm":""].filter(Boolean).join(" · ");
     }
+    // Cechy wózka, odhaczane na każdej karcie osobno (zaznaczone = ma). Kolejne cechy: dopisać tu; id nie zmieniać.
+    const WOZEK_FEATURES=[
+      {id:"brakes",label:"Hamulce dla prowadzącego",short:"hamulce prow."},
+      {id:"antitip",label:"Kółka antywywrotne",short:"antywywrotne"}
+    ];
+    const whFeatures=card=>WOZEK_FEATURES.filter(x=>!!((card&&card.features)||{})[x.id]);   // tylko te, które wózek ma
+    const whSetFeature=(machines,id,key,on)=>(machines||[]).map(m=>{
+      if(m.id!==id)return m;
+      const f={...(m.features||{})};
+      if(on)f[key]=true;else delete f[key];
+      return {...m,features:f};
+    });
     function whMakeCard(machines,eq,f,today){
       return {id:whNewId(machines),type:eq,code:String(f.code||"").trim(),serialNo:String(f.serialNo||"").trim(),
         purchaseDate:f.purchaseDate||"",price:+f.price||0,lastServiceDate:"",servicePeriodDays:365,serviceLog:[],

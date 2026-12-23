@@ -141,6 +141,31 @@ function whWidthText(c, _short) {
   if (_short) return s && t ? "siedz. " + s + " / całk. " + t : s ? "siedz. " + s : t ? "całk. " + t : "";
   return [s ? "siedzisko " + s + " cm" : "", t ? "całk. " + t + " cm" : ""].filter(Boolean).join(" · ");
 }
+// Cechy wózka, odhaczane na każdej karcie osobno (zaznaczone = ma). Kolejne cechy: dopisać tu; id nie zmieniać.
+var WOZEK_FEATURES = [{
+  id: "brakes",
+  label: "Hamulce dla prowadzącego",
+  "short": "hamulce prow."
+}, {
+  id: "antitip",
+  label: "Kółka antywywrotne",
+  "short": "antywywrotne"
+}];
+var whFeatures = function whFeatures(card) {
+  return WOZEK_FEATURES.filter(function (x) {
+    return !!(card && card.features || {})[x.id];
+  });
+}; // tylko te, które wózek ma
+var whSetFeature = function whSetFeature(machines, id, key, on) {
+  return (machines || []).map(function (m) {
+    if (m.id !== id) return m;
+    var f = _objectSpread({}, m.features || {});
+    if (on) f[key] = true;else delete f[key];
+    return _objectSpread(_objectSpread({}, m), {}, {
+      features: f
+    });
+  });
+};
 function whMakeCard(machines, eq, f, today) {
   return _objectSpread({
     id: whNewId(machines),

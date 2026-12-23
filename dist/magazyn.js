@@ -50,9 +50,12 @@ function CardPicker(_ref) {
     var b = info.busy[c.id];
     var n = issueN(c.id);
     var w = whWidthText(c, true);
+    var ft = whFeatures(c).map(function (x) {
+      return x["short"];
+    }).join(", ");
     return {
       value: String(c.id),
-      label: c.code + (w ? " · " + w : "") + (c.serialNo ? " · " + c.serialNo : "") + " — " + (b ? "zajęta (" + who(b) + (pickupDate(b) ? " do " + pickupDate(b) : "") + ")" : "wolna") + (n > 0 ? " · uwagi: " + n : "")
+      label: c.code + (w ? " · " + w : "") + (ft ? " · " + ft : "") + (c.serialNo ? " · " + c.serialNo : "") + " — " + (b ? "zajęta (" + who(b) + (pickupDate(b) ? " do " + pickupDate(b) : "") + ")" : "wolna") + (n > 0 ? " · uwagi: " + n : "")
     };
   })));
   var busyNow = value ? info.busy[value] : null;
@@ -1264,7 +1267,26 @@ function Magazyn(_ref4) {
         color: "#D9822B",
         marginLeft: 6
       }
-    }, "uwagi: ", openIss.length))), /*#__PURE__*/React.createElement("div", {
+    }, "uwagi: ", openIss.length)), !isSel && categoryOf(c.type) === "wozki" && whFeatures(c).length > 0 && /*#__PURE__*/React.createElement("div", {
+      style: {
+        display: "flex",
+        gap: 6,
+        flexWrap: "wrap",
+        marginTop: 5
+      }
+    }, "   ", whFeatures(c).map(function (x) {
+      return /*#__PURE__*/React.createElement("span", {
+        key: x.id,
+        style: {
+          fontSize: 11,
+          fontWeight: 600,
+          borderRadius: 6,
+          padding: "2px 7px",
+          background: dk ? "#12301F" : "#E6F5EC",
+          color: "#2F8F5B"
+        }
+      }, "\u2713 ", x.label);
+    }))), /*#__PURE__*/React.createElement("div", {
       style: {
         textAlign: "right",
         flexShrink: 0
@@ -1300,7 +1322,59 @@ function Magazyn(_ref4) {
         lineHeight: 1.7,
         marginBottom: 10
       }
-    }, c.purchaseDate && /*#__PURE__*/React.createElement("div", null, "W obiegu od: ", /*#__PURE__*/React.createElement("b", null, c.purchaseDate)), c.price > 0 && /*#__PURE__*/React.createElement("div", null, "Cena zakupu: ", /*#__PURE__*/React.createElement("b", null, demo ? "****" : c.price + " zł")), c.notes && /*#__PURE__*/React.createElement("div", null, c.notes)), /*#__PURE__*/React.createElement(SectionLabel, {
+    }, c.purchaseDate && /*#__PURE__*/React.createElement("div", null, "W obiegu od: ", /*#__PURE__*/React.createElement("b", null, c.purchaseDate)), c.price > 0 && /*#__PURE__*/React.createElement("div", null, "Cena zakupu: ", /*#__PURE__*/React.createElement("b", null, demo ? "****" : c.price + " zł")), c.notes && /*#__PURE__*/React.createElement("div", null, c.notes)), categoryOf(c.type) === "wozki" && /*#__PURE__*/React.createElement("div", {
+      style: {
+        marginBottom: 12
+      }
+    }, /*#__PURE__*/React.createElement(SectionLabel, {
+      style: {
+        marginBottom: 2
+      }
+    }, "Cechy"), WOZEK_FEATURES.map(function (x) {
+      var on = !!(c.features || {})[x.id];
+      return /*#__PURE__*/React.createElement("button", {
+        key: x.id,
+        type: "button",
+        role: "checkbox",
+        "aria-checked": on,
+        onClick: function onClick() {
+          return setMachines(function (ms) {
+            return whSetFeature(ms, c.id, x.id, !on);
+          });
+        },
+        style: {
+          display: "flex",
+          alignItems: "center",
+          gap: 10,
+          width: "100%",
+          textAlign: "left",
+          background: "none",
+          border: "none",
+          padding: "8px 0",
+          cursor: "pointer",
+          fontFamily: "inherit",
+          fontSize: 14,
+          color: "inherit"
+        }
+      }, /*#__PURE__*/React.createElement("span", {
+        style: {
+          width: 22,
+          height: 22,
+          borderRadius: 7,
+          border: "2px solid ".concat(on ? "#3DAA72" : dk ? "#4A5C7A" : "#B9C6D6"),
+          background: on ? "#3DAA72" : "transparent",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          flexShrink: 0
+        }
+      }, on && /*#__PURE__*/React.createElement("span", {
+        style: {
+          color: "#fff",
+          fontSize: 13
+        }
+      }, "\u2713")), x.label);
+    })), /*#__PURE__*/React.createElement(SectionLabel, {
       style: {
         marginBottom: 6
       }

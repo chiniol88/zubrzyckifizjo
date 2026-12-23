@@ -13,7 +13,7 @@
       const who=r=>demo?"klient":(r.patientName||"?");
       const issueN=id=>((((stock||{}).issues||{})[eq])||[]).filter(i=>!i.done&&i.machineId===id).length;
       const opts=[{value:"",label:info.legacy>0?"Starsza sztuka (bez karty)":"— jeszcze nie wybrano"},
-        ...info.cards.map(c=>{const b=info.busy[c.id];const n=issueN(c.id);const w=whWidthText(c,true);return {value:String(c.id),label:c.code+(w?" · "+w:"")+(c.serialNo?" · "+c.serialNo:"")+" — "+(b?"zajęta ("+who(b)+(pickupDate(b)?" do "+pickupDate(b):"")+")":"wolna")+(n>0?" · uwagi: "+n:"")};})];
+        ...info.cards.map(c=>{const b=info.busy[c.id];const n=issueN(c.id);const w=whWidthText(c,true);const ft=whFeatures(c).map(x=>x.short).join(", ");return {value:String(c.id),label:c.code+(w?" · "+w:"")+(ft?" · "+ft:"")+(c.serialNo?" · "+c.serialNo:"")+" — "+(b?"zajęta ("+who(b)+(pickupDate(b)?" do "+pickupDate(b):"")+")":"wolna")+(n>0?" · uwagi: "+n:"")};})];
       const busyNow=value?info.busy[value]:null;
       return <>
         <Sel label="Która sztuka?" value={value?String(value):""} onChange={v=>onChange(v?+v:null)} options={opts}/>
@@ -338,6 +338,9 @@
             <div style={{flex:1,minWidth:0}}>
               <div style={{fontWeight:800,fontSize:14,letterSpacing:.3}}>{c.code||"(uzupełnij kod)"}</div>
               <div style={{fontSize:11,color:subC,marginTop:1}}>{categoryOf(c.type)==="wozki"?(whWidthText(c)||"bez wymiarów")+(c.serialNo?" · nr fabryczny "+c.serialNo:""):c.serialNo?"nr fabryczny "+c.serialNo:"bez numeru fabrycznego"}{openIss.length>0&&<span style={{color:"#D9822B",marginLeft:6}}>uwagi: {openIss.length}</span>}</div>
+              {!isSel&&categoryOf(c.type)==="wozki"&&whFeatures(c).length>0&&<div style={{display:"flex",gap:6,flexWrap:"wrap",marginTop:5}}>   {/* w rozwiniętej karcie stan widać w kwadracikach; znaczki nad nimi przesuwałyby je przy klikaniu */}
+                {whFeatures(c).map(x=><span key={x.id} style={{fontSize:11,fontWeight:600,borderRadius:6,padding:"2px 7px",background:dk?"#12301F":"#E6F5EC",color:"#2F8F5B"}}>✓ {x.label}</span>)}
+              </div>}
             </div>
             <div style={{textAlign:"right",flexShrink:0}}>
               <Badge color={st.kind==="free"?"#3DAA72":"#3E6FB0"}>{st.kind==="free"?"Wolna":st.kind==="out"?"U klienta":"Zarezerwowana"}</Badge>
@@ -351,6 +354,16 @@
               {c.price>0&&<div>Cena zakupu: <b>{demo?"****":c.price+" zł"}</b></div>}
               {c.notes&&<div>{c.notes}</div>}
             </div>
+            {categoryOf(c.type)==="wozki"&&<div style={{marginBottom:12}}>
+              <SectionLabel style={{marginBottom:2}}>Cechy</SectionLabel>
+              {WOZEK_FEATURES.map(x=>{
+                const on=!!(c.features||{})[x.id];
+                return <button key={x.id} type="button" role="checkbox" aria-checked={on} onClick={()=>setMachines(ms=>whSetFeature(ms,c.id,x.id,!on))} style={{display:"flex",alignItems:"center",gap:10,width:"100%",textAlign:"left",background:"none",border:"none",padding:"8px 0",cursor:"pointer",fontFamily:"inherit",fontSize:14,color:"inherit"}}>
+                  <span style={{width:22,height:22,borderRadius:7,border:`2px solid ${on?"#3DAA72":(dk?"#4A5C7A":"#B9C6D6")}`,background:on?"#3DAA72":"transparent",display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}>{on&&<span style={{color:"#fff",fontSize:13}}>✓</span>}</span>
+                  {x.label}
+                </button>;
+              })}
+            </div>}
             <SectionLabel style={{marginBottom:6}}>Serwis (co {c.servicePeriodDays||365} dni)</SectionLabel>
             {c.lastServiceDate&&<div style={{fontSize:12,color:subC,marginBottom:6}}>Ostatni serwis: {c.lastServiceDate}</div>}
             {renderEntries(c.type,cardEntries)}
