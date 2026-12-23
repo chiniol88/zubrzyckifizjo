@@ -125,6 +125,10 @@ function whNewId(machines) {
   })) id++;
   return id;
 }
+// Litera numeru sztuki wg grupy: wózki W, balkoniki B, ambonki A; szyny numerowane ręcznie (bez podpowiedzi)
+var whCodePrefix = function whCodePrefix(category, name) {
+  return category === "wozki" ? "W" : category === "balkoniki" ? /ambon/i.test(name || "") ? "A" : "B" : "";
+};
 // Kolejny numer po najwyższym użytym (W-01, W-02…). Liczone też karty z archiwum: numer wycofanej sztuki nie wraca.
 function whNextCode(machines, prefix) {
   var re = new RegExp("^" + prefix + "[\\s-]?(\\d+)$", "i");

@@ -119,16 +119,16 @@
       const issuesOf=eq=>((((stock||{}).issues||{})[eq])||[]);
 
       const flash=msg=>setToast(msg);
-      const makeLabel=(eq,c)=>flash((c&&c.code?"Etykieta "+c.code+": wzór":"Wzór etykiety")+" jeszcze niewybrany");   // c = karta sztuki (kod, wymiary), bez niej sprzęt liczony ilościowo; tu dojdzie generowanie etykiet, gdy będzie wybrany wzór
+      const makeLabel=c=>flash("Etykieta "+(c.code||"(bez kodu)")+": wzór jeszcze niewybrany");   // c = karta sztuki (kod, wymiary); tu dojdzie generowanie etykiety, gdy będzie wybrany wzór
       const who=r=>demo?"[klient]":(r.patientName||"?");
 
       // ── karty (sztuki z kodem) ──
       // cena i data z typu sprzętu (Statystyki → Opłacalność / "Dodano do magazynu") podstawiają się do formularza, do poprawienia
       const typePrice=eq=>{const p=demo?0:+((costs[eq]||{}).purchase||0);return p>0?String(p):"";};
       // wózki: numer W-01, W-02… podpowiada się sam (można zmienić); szyny numeruje ręcznie, jak dotąd
-      const autoCode=category=>category==="wozki"?whNextCode(machines,"W"):"";
-      const openNewCard=eq=>{setFormError("");setCardForm({mode:"new",eq,code:autoCode(categoryOf(eq)),serialNo:"",purchaseDate:today,price:typePrice(eq),notes:"",period:"365",where:"",seatWidth:"",totalWidth:""});};
-      const openConvert=eq=>{setFormError("");setCardForm({mode:"convert",eq,code:autoCode(categoryOf(eq)),serialNo:"",purchaseDate:addedDate[eq]||"",price:typePrice(eq),notes:"",period:"365",where:"",seatWidth:"",totalWidth:""});};
+      const autoCode=(category,name)=>{const p=whCodePrefix(category,name);return p?whNextCode(machines,p):"";};
+      const openNewCard=eq=>{setFormError("");setCardForm({mode:"new",eq,code:autoCode(categoryOf(eq),eq),serialNo:"",purchaseDate:today,price:typePrice(eq),notes:"",period:"365",where:"",seatWidth:"",totalWidth:""});};
+      const openConvert=eq=>{setFormError("");setCardForm({mode:"convert",eq,code:autoCode(categoryOf(eq),eq),serialNo:"",purchaseDate:addedDate[eq]||"",price:typePrice(eq),notes:"",period:"365",where:"",seatWidth:"",totalWidth:""});};
       const openEditCard=c=>{setFormError("");setCardForm({mode:"edit",eq:c.type,id:c.id,code:c.code||"",serialNo:c.serialNo||"",purchaseDate:c.purchaseDate||"",price:c.price?String(c.price):"",notes:c.notes||"",period:String(c.servicePeriodDays||365),where:"",seatWidth:c.seatWidth||"",totalWidth:c.totalWidth||""});};
       const saveCard=()=>{
         const f=cardForm;
@@ -365,7 +365,7 @@
             {history.length>8&&<div style={{fontSize:11,color:subC,marginTop:4}}>…i {history.length-8} wcześniejszych</div>}
             <div style={{display:"flex",gap:8,marginTop:12,flexWrap:"wrap"}}>
               <Btn small variant="secondary" onClick={()=>openEditCard(c)}>Edytuj</Btn>
-              <Btn small variant="secondary" onClick={()=>makeLabel(c.type,c)}>🏷️ Generuj etykietę</Btn>
+              <Btn small variant="secondary" onClick={()=>makeLabel(c)}>🏷️ Generuj etykietę</Btn>
               <Btn small variant="secondary" onClick={()=>{setFormError("");setRetireForm({id:c.id,date:today,reason:"",sale:""});}}>Wycofaj sztukę</Btn>
               {canDelete&&<Btn small variant="danger" onClick={()=>setConfirmDel(c.id)}>Usuń kartę</Btn>}
             </div>
@@ -419,11 +419,12 @@
                 <Btn small variant="secondary" onClick={()=>openConvert(eq)}>Utwórz kartę</Btn>
               </div>}
               <Btn small style={{marginTop:4}} onClick={()=>openNewCard(eq)}><Ico d={I.plus} s={16} c="#fff"/> Nowa sztuka</Btn>
-            </>:<div style={{display:"flex",alignItems:"center",gap:12}}>
+            </>:<div style={{display:"flex",alignItems:"center",gap:12,flexWrap:"wrap"}}>
               <button onClick={()=>changeQty(eq,-1)} style={{width:44,height:44,borderRadius:10,border:"1.5px solid #D9E2F0",background:dk?"#18202F":"#EFF3FA",fontSize:20,cursor:"pointer",color:dk?"#E8F5F5":"#1C2B3A",fontFamily:"inherit"}}>−</button>
               <span style={{fontSize:18,fontWeight:800,minWidth:28,textAlign:"center"}}>{qty}</span>
-              <button onClick={()=>changeQty(eq,1)} style={{width:44,height:44,borderRadius:10,border:"1.5px solid #D9E2F0",background:dk?"#18202F":"#EFF3FA",fontSize:20,cursor:"pointer",color:dk?"#E8F5F5":"#1C2B3A",fontFamily:"inherit"}}>+</button>            </div>}
-            {!cardType&&<div style={{marginTop:10}}><Btn small variant="secondary" onClick={()=>makeLabel(eq)}>🏷️ Generuj etykietę</Btn></div>}
+              <button onClick={()=>changeQty(eq,1)} style={{width:44,height:44,borderRadius:10,border:"1.5px solid #D9E2F0",background:dk?"#18202F":"#EFF3FA",fontSize:20,cursor:"pointer",color:dk?"#E8F5F5":"#1C2B3A",fontFamily:"inherit"}}>+</button>
+              {cat==="balkoniki"&&<Btn small variant="secondary" onClick={()=>openConvert(eq)}>Utwórz kartę</Btn>}
+            </div>}
 
             <div style={{marginTop:16,borderTop:`1px solid ${lineC}`,paddingTop:12}}>
               <SectionLabel style={{marginBottom:6}}>Serwis i naprawy{entries.length>0?" ("+entries.length+")":""}</SectionLabel>

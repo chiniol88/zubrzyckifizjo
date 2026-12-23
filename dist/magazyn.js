@@ -438,9 +438,9 @@ function Magazyn(_ref4) {
   var flash = function flash(msg) {
     return setToast(msg);
   };
-  var makeLabel = function makeLabel(eq, c) {
-    return flash((c && c.code ? "Etykieta " + c.code + ": wzór" : "Wzór etykiety") + " jeszcze niewybrany");
-  }; // c = karta sztuki (kod, wymiary), bez niej sprzęt liczony ilościowo; tu dojdzie generowanie etykiet, gdy będzie wybrany wzór
+  var makeLabel = function makeLabel(c) {
+    return flash("Etykieta " + (c.code || "(bez kodu)") + ": wzór jeszcze niewybrany");
+  }; // c = karta sztuki (kod, wymiary); tu dojdzie generowanie etykiety, gdy będzie wybrany wzór
   var who = function who(r) {
     return demo ? "[klient]" : r.patientName || "?";
   };
@@ -452,15 +452,16 @@ function Magazyn(_ref4) {
     return p > 0 ? String(p) : "";
   };
   // wózki: numer W-01, W-02… podpowiada się sam (można zmienić); szyny numeruje ręcznie, jak dotąd
-  var autoCode = function autoCode(category) {
-    return category === "wozki" ? whNextCode(machines, "W") : "";
+  var autoCode = function autoCode(category, name) {
+    var p = whCodePrefix(category, name);
+    return p ? whNextCode(machines, p) : "";
   };
   var openNewCard = function openNewCard(eq) {
     setFormError("");
     setCardForm({
       mode: "new",
       eq: eq,
-      code: autoCode(categoryOf(eq)),
+      code: autoCode(categoryOf(eq), eq),
       serialNo: "",
       purchaseDate: today,
       price: typePrice(eq),
@@ -476,7 +477,7 @@ function Magazyn(_ref4) {
     setCardForm({
       mode: "convert",
       eq: eq,
-      code: autoCode(categoryOf(eq)),
+      code: autoCode(categoryOf(eq), eq),
       serialNo: "",
       purchaseDate: addedDate[eq] || "",
       price: typePrice(eq),
@@ -1426,7 +1427,7 @@ function Magazyn(_ref4) {
       small: true,
       variant: "secondary",
       onClick: function onClick() {
-        return makeLabel(c.type, c);
+        return makeLabel(c);
       }
     }, "\uD83C\uDFF7\uFE0F Generuj etykiet\u0119"), /*#__PURE__*/React.createElement(Btn, {
       small: true,
@@ -1649,7 +1650,8 @@ function Magazyn(_ref4) {
       style: {
         display: "flex",
         alignItems: "center",
-        gap: 12
+        gap: 12,
+        flexWrap: "wrap"
       }
     }, /*#__PURE__*/React.createElement("button", {
       onClick: function onClick() {
@@ -1688,17 +1690,13 @@ function Magazyn(_ref4) {
         color: dk ? "#E8F5F5" : "#1C2B3A",
         fontFamily: "inherit"
       }
-    }, "+"), "            "), !cardType && /*#__PURE__*/React.createElement("div", {
-      style: {
-        marginTop: 10
-      }
-    }, /*#__PURE__*/React.createElement(Btn, {
+    }, "+"), cat === "balkoniki" && /*#__PURE__*/React.createElement(Btn, {
       small: true,
       variant: "secondary",
       onClick: function onClick() {
-        return makeLabel(eq);
+        return openConvert(eq);
       }
-    }, "\uD83C\uDFF7\uFE0F Generuj etykiet\u0119")), /*#__PURE__*/React.createElement("div", {
+    }, "Utw\xF3rz kart\u0119")), /*#__PURE__*/React.createElement("div", {
       style: {
         marginTop: 16,
         borderTop: "1px solid ".concat(lineC),

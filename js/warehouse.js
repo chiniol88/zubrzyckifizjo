@@ -61,6 +61,8 @@
       return "";
     }
     function whNewId(machines){let id=Date.now();while((machines||[]).some(m=>m.id===id))id++;return id;}
+    // Litera numeru sztuki wg grupy: wózki W, balkoniki B, ambonki A; szyny numerowane ręcznie (bez podpowiedzi)
+    const whCodePrefix=(category,name)=>category==="wozki"?"W":category==="balkoniki"?(/ambon/i.test(name||"")?"A":"B"):"";
     // Kolejny numer po najwyższym użytym (W-01, W-02…). Liczone też karty z archiwum: numer wycofanej sztuki nie wraca.
     function whNextCode(machines,prefix){
       const re=new RegExp("^"+prefix+"[\\s-]?(\\d+)$","i");
