@@ -49,9 +49,10 @@ function CardPicker(_ref) {
   }].concat(_toConsumableArray(info.cards.map(function (c) {
     var b = info.busy[c.id];
     var n = issueN(c.id);
+    var w = whWidthText(c, true);
     return {
       value: String(c.id),
-      label: c.code + (c.serialNo ? " · " + c.serialNo : "") + " — " + (b ? "zajęta (" + who(b) + (pickupDate(b) ? " do " + pickupDate(b) : "") + ")" : "wolna") + (n > 0 ? " · uwagi: " + n : "")
+      label: c.code + (w ? " · " + w : "") + (c.serialNo ? " · " + c.serialNo : "") + " — " + (b ? "zajęta (" + who(b) + (pickupDate(b) ? " do " + pickupDate(b) : "") + ")" : "wolna") + (n > 0 ? " · uwagi: " + n : "")
     };
   })));
   var busyNow = value ? info.busy[value] : null;
@@ -444,18 +445,24 @@ function Magazyn(_ref4) {
     var p = demo ? 0 : +((costs[eq] || {}).purchase || 0);
     return p > 0 ? String(p) : "";
   };
+  // wózki: numer W-01, W-02… podpowiada się sam (można zmienić); szyny numeruje ręcznie, jak dotąd
+  var autoCode = function autoCode(category) {
+    return category === "wozki" ? whNextCode(machines, "W") : "";
+  };
   var openNewCard = function openNewCard(eq) {
     setFormError("");
     setCardForm({
       mode: "new",
       eq: eq,
-      code: "",
+      code: autoCode(categoryOf(eq)),
       serialNo: "",
       purchaseDate: today,
       price: typePrice(eq),
       notes: "",
       period: "365",
-      where: ""
+      where: "",
+      seatWidth: "",
+      totalWidth: ""
     });
   };
   var openConvert = function openConvert(eq) {
@@ -463,13 +470,15 @@ function Magazyn(_ref4) {
     setCardForm({
       mode: "convert",
       eq: eq,
-      code: "",
+      code: autoCode(categoryOf(eq)),
       serialNo: "",
       purchaseDate: addedDate[eq] || "",
       price: typePrice(eq),
       notes: "",
       period: "365",
-      where: ""
+      where: "",
+      seatWidth: "",
+      totalWidth: ""
     });
   };
   var openEditCard = function openEditCard(c) {
@@ -484,7 +493,9 @@ function Magazyn(_ref4) {
       price: c.price ? String(c.price) : "",
       notes: c.notes || "",
       period: String(c.servicePeriodDays || 365),
-      where: ""
+      where: "",
+      seatWidth: c.seatWidth || "",
+      totalWidth: c.totalWidth || ""
     });
   };
   var saveCard = function saveCard() {
@@ -521,6 +532,10 @@ function Magazyn(_ref4) {
       });
       flash("Utworzono kartę " + _res.card.code);
     } else {
+      var widths = categoryOf(f.eq) === "wozki" ? {
+        seatWidth: String(f.seatWidth || ""),
+        totalWidth: String(f.totalWidth || "")
+      } : {};
       setMachines(function (ms) {
         return ms.map(function (m) {
           return m.id === f.id ? _objectSpread(_objectSpread({}, m), {}, {
@@ -530,7 +545,7 @@ function Magazyn(_ref4) {
             price: +f.price || 0,
             notes: f.notes || "",
             servicePeriodDays: +f.period || 365
-          }) : m;
+          }, widths) : m;
         });
       });
       flash("Zapisano");
@@ -856,15 +871,25 @@ function Magazyn(_ref4) {
     setConfirmPurge(null);
   };
   var openNewType = function openNewType(category) {
+    var c = category || "szyny";
     setFormError("");
     setTypeForm({
-      category: category || "szyny",
+      category: c,
       name: "",
-      code: "",
+      code: autoCode(c),
       serialNo: "",
       purchaseDate: today,
       price: "",
       qty: "1"
+    });
+  };
+  // zmiana grupy w oknie "Nowy sprzęt": podpowiedziany numer idzie za grupą, ale ręcznie wpisanego nie ruszamy
+  var typeCategory = function typeCategory(category) {
+    return setTypeForm(function (f) {
+      return _objectSpread(_objectSpread({}, f), {}, {
+        category: category,
+        code: !f.code || f.code === autoCode(f.category) ? autoCode(category) : f.code
+      });
     });
   };
   var saveType = function saveType() {
@@ -1202,7 +1227,7 @@ function Magazyn(_ref4) {
         color: subC,
         marginTop: 1
       }
-    }, c.serialNo ? "nr fabryczny " + c.serialNo : "bez numeru fabrycznego", openIss.length > 0 && /*#__PURE__*/React.createElement("span", {
+    }, categoryOf(c.type) === "wozki" ? (whWidthText(c) || "bez wymiarów") + (c.serialNo ? " · nr fabryczny " + c.serialNo : "") : c.serialNo ? "nr fabryczny " + c.serialNo : "bez numeru fabrycznego", openIss.length > 0 && /*#__PURE__*/React.createElement("span", {
       style: {
         color: "#D9822B",
         marginLeft: 6
@@ -1433,7 +1458,12 @@ function Magazyn(_ref4) {
         color: subC,
         marginTop: 1
       }
-    }, cat === "wozki" && (sw || tw) ? (sw ? "siedzisko " + sw + " cm" : "") + (sw && tw ? " · " : "") + (tw ? "całk. " + tw + " cm" : "") : cardType ? cards.length + " z kartą" + (legacy > 0 ? " · " + legacy + " starszych bez karty" : "") : "liczone ilościowo", due > 0 && /*#__PURE__*/React.createElement("span", {
+    }, cardType ? cards.length + " z kartą" + (legacy > 0 ? " · " + legacy + " starszych bez karty" : "") : "liczone ilościowo", cat === "wozki" && (sw || tw) && !cards.some(function (c) {
+      return c.seatWidth || c.totalWidth;
+    }) ? " · " + whWidthText({
+      seatWidth: sw,
+      totalWidth: tw
+    }) : "", due > 0 && /*#__PURE__*/React.createElement("span", {
       style: {
         color: "#E05C5C",
         marginLeft: 8
@@ -2156,7 +2186,44 @@ function Magazyn(_ref4) {
       color: "#E05C5C",
       margin: "-8px 0 12px"
     }
-  }, formError), /*#__PURE__*/React.createElement(Inp, {
+  }, formError), categoryOf(cardForm.eq) === "wozki" && /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      gap: 8
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      flex: 1
+    }
+  }, /*#__PURE__*/React.createElement(Inp, {
+    label: "Siedzisko (cm)",
+    value: cardForm.seatWidth,
+    onChange: function onChange(v) {
+      return setCardForm(function (f) {
+        return _objectSpread(_objectSpread({}, f), {}, {
+          seatWidth: v
+        });
+      });
+    },
+    type: "number",
+    placeholder: seatWidth[cardForm.eq] ? "model: " + seatWidth[cardForm.eq] : ""
+  })), /*#__PURE__*/React.createElement("div", {
+    style: {
+      flex: 1
+    }
+  }, /*#__PURE__*/React.createElement(Inp, {
+    label: "Ca\u0142kowita (cm)",
+    value: cardForm.totalWidth,
+    onChange: function onChange(v) {
+      return setCardForm(function (f) {
+        return _objectSpread(_objectSpread({}, f), {}, {
+          totalWidth: v
+        });
+      });
+    },
+    type: "number",
+    placeholder: totalWidth[cardForm.eq] ? "model: " + totalWidth[cardForm.eq] : ""
+  }))), /*#__PURE__*/React.createElement(Inp, {
     label: "Numer fabryczny",
     value: cardForm.serialNo,
     onChange: function onChange(v) {
@@ -2573,13 +2640,7 @@ function Magazyn(_ref4) {
   }, /*#__PURE__*/React.createElement(Sel, {
     label: "Grupa",
     value: typeForm.category,
-    onChange: function onChange(v) {
-      return setTypeForm(function (f) {
-        return _objectSpread(_objectSpread({}, f), {}, {
-          category: v
-        });
-      });
-    },
+    onChange: typeCategory,
     options: EQUIPMENT_GROUPS.map(function (g) {
       return {
         value: g.key,

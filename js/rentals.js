@@ -406,7 +406,7 @@
               <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:16}}>
                 <div>
                   <div style={{fontFamily:"'Syne',sans-serif",fontSize:22,fontWeight:800}}>{r.equipment||"❓ Do ustalenia"}</div>
-                  {(()=>{const rc=r.machineId?machines.find(m=>m.id===r.machineId):null;return rc?<div style={{fontSize:13,color:"#7A8FA6",marginBottom:6}}>Sztuka: <b>{rc.code||"(bez kodu)"}</b>{rc.serialNo?" · nr fabryczny "+rc.serialNo:""}</div>:null;})()}
+                  {(()=>{const rc=r.machineId?machines.find(m=>m.id===r.machineId):null;return rc?<div style={{fontSize:13,color:"#7A8FA6",marginBottom:6}}>Sztuka: <b>{rc.code||"(bez kodu)"}</b>{whWidthText(rc)?" · "+whWidthText(rc):""}{rc.serialNo?" · nr fabryczny "+rc.serialNo:""}</div>:null;})()}
                   {r.renewable?<Badge color="#7C6AF4">🔄 Odnawialne miesięcznie</Badge>:dl!==null&&<Badge color={ov?"#E05C5C":dl<7?"#F4A261":"#3DAA72"}>{ov?Math.abs(dl)+"d po terminie":dl===0?"Termin dziś!":dl+" dni"}</Badge>}
                 </div>
                 <div style={{display:"flex",gap:6}}>

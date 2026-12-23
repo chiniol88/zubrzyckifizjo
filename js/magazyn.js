@@ -13,7 +13,7 @@
       const who=r=>demo?"klient":(r.patientName||"?");
       const issueN=id=>((((stock||{}).issues||{})[eq])||[]).filter(i=>!i.done&&i.machineId===id).length;
       const opts=[{value:"",label:info.legacy>0?"Starsza sztuka (bez karty)":"— jeszcze nie wybrano"},
-        ...info.cards.map(c=>{const b=info.busy[c.id];const n=issueN(c.id);return {value:String(c.id),label:c.code+(c.serialNo?" · "+c.serialNo:"")+" — "+(b?"zajęta ("+who(b)+(pickupDate(b)?" do "+pickupDate(b):"")+")":"wolna")+(n>0?" · uwagi: "+n:"")};})];
+        ...info.cards.map(c=>{const b=info.busy[c.id];const n=issueN(c.id);const w=whWidthText(c,true);return {value:String(c.id),label:c.code+(w?" · "+w:"")+(c.serialNo?" · "+c.serialNo:"")+" — "+(b?"zajęta ("+who(b)+(pickupDate(b)?" do "+pickupDate(b):"")+")":"wolna")+(n>0?" · uwagi: "+n:"")};})];
       const busyNow=value?info.busy[value]:null;
       return <>
         <Sel label="Która sztuka?" value={value?String(value):""} onChange={v=>onChange(v?+v:null)} options={opts}/>
@@ -124,9 +124,11 @@
       // ── karty (sztuki z kodem) ──
       // cena i data z typu sprzętu (Statystyki → Opłacalność / "Dodano do magazynu") podstawiają się do formularza, do poprawienia
       const typePrice=eq=>{const p=demo?0:+((costs[eq]||{}).purchase||0);return p>0?String(p):"";};
-      const openNewCard=eq=>{setFormError("");setCardForm({mode:"new",eq,code:"",serialNo:"",purchaseDate:today,price:typePrice(eq),notes:"",period:"365",where:""});};
-      const openConvert=eq=>{setFormError("");setCardForm({mode:"convert",eq,code:"",serialNo:"",purchaseDate:addedDate[eq]||"",price:typePrice(eq),notes:"",period:"365",where:""});};
-      const openEditCard=c=>{setFormError("");setCardForm({mode:"edit",eq:c.type,id:c.id,code:c.code||"",serialNo:c.serialNo||"",purchaseDate:c.purchaseDate||"",price:c.price?String(c.price):"",notes:c.notes||"",period:String(c.servicePeriodDays||365),where:""});};
+      // wózki: numer W-01, W-02… podpowiada się sam (można zmienić); szyny numeruje ręcznie, jak dotąd
+      const autoCode=category=>category==="wozki"?whNextCode(machines,"W"):"";
+      const openNewCard=eq=>{setFormError("");setCardForm({mode:"new",eq,code:autoCode(categoryOf(eq)),serialNo:"",purchaseDate:today,price:typePrice(eq),notes:"",period:"365",where:"",seatWidth:"",totalWidth:""});};
+      const openConvert=eq=>{setFormError("");setCardForm({mode:"convert",eq,code:autoCode(categoryOf(eq)),serialNo:"",purchaseDate:addedDate[eq]||"",price:typePrice(eq),notes:"",period:"365",where:"",seatWidth:"",totalWidth:""});};
+      const openEditCard=c=>{setFormError("");setCardForm({mode:"edit",eq:c.type,id:c.id,code:c.code||"",serialNo:c.serialNo||"",purchaseDate:c.purchaseDate||"",price:c.price?String(c.price):"",notes:c.notes||"",period:String(c.servicePeriodDays||365),where:"",seatWidth:c.seatWidth||"",totalWidth:c.totalWidth||""});};
       const saveCard=()=>{
         const f=cardForm;
         const err=whCodeError(machines,f.code,f.id);
@@ -142,7 +144,8 @@
           if(f.where)setRentals(rs=>rs.map(x=>x.id===+f.where?{...x,machineId:res.card.id}:x));
           setOpen(o=>({...o,[f.eq]:true}));flash("Utworzono kartę "+res.card.code);
         } else {
-          setMachines(ms=>ms.map(m=>m.id===f.id?{...m,code:f.code.trim(),serialNo:f.serialNo.trim(),purchaseDate:f.purchaseDate||"",price:+f.price||0,notes:f.notes||"",servicePeriodDays:+f.period||365}:m));
+          const widths=categoryOf(f.eq)==="wozki"?{seatWidth:String(f.seatWidth||""),totalWidth:String(f.totalWidth||"")}:{};
+          setMachines(ms=>ms.map(m=>m.id===f.id?{...m,code:f.code.trim(),serialNo:f.serialNo.trim(),purchaseDate:f.purchaseDate||"",price:+f.price||0,notes:f.notes||"",servicePeriodDays:+f.period||365,...widths}:m));
           flash("Zapisano");
         }
         setCardForm(null);
@@ -249,7 +252,9 @@
         }
         setConfirmPurge(null);
       };
-      const openNewType=category=>{setFormError("");setTypeForm({category:category||"szyny",name:"",code:"",serialNo:"",purchaseDate:today,price:"",qty:"1"});};
+      const openNewType=category=>{const c=category||"szyny";setFormError("");setTypeForm({category:c,name:"",code:autoCode(c),serialNo:"",purchaseDate:today,price:"",qty:"1"});};
+      // zmiana grupy w oknie "Nowy sprzęt": podpowiedziany numer idzie za grupą, ale ręcznie wpisanego nie ruszamy
+      const typeCategory=category=>setTypeForm(f=>({...f,category,code:!f.code||f.code===autoCode(f.category)?autoCode(category):f.code}));
       const saveType=()=>{
         const f=typeForm,name=f.name.trim();
         if(!name){setFormError("Wpisz nazwę sprzętu");return;}
@@ -317,7 +322,7 @@
           <div onClick={()=>setSelCard(isSel?null:c.id)} style={{padding:"10px 12px",cursor:"pointer",display:"flex",alignItems:"center",gap:10}}>
             <div style={{flex:1,minWidth:0}}>
               <div style={{fontWeight:800,fontSize:14,letterSpacing:.3}}>{c.code||"(uzupełnij kod)"}</div>
-              <div style={{fontSize:11,color:subC,marginTop:1}}>{c.serialNo?"nr fabryczny "+c.serialNo:"bez numeru fabrycznego"}{openIss.length>0&&<span style={{color:"#D9822B",marginLeft:6}}>uwagi: {openIss.length}</span>}</div>
+              <div style={{fontSize:11,color:subC,marginTop:1}}>{categoryOf(c.type)==="wozki"?(whWidthText(c)||"bez wymiarów")+(c.serialNo?" · nr fabryczny "+c.serialNo:""):c.serialNo?"nr fabryczny "+c.serialNo:"bez numeru fabrycznego"}{openIss.length>0&&<span style={{color:"#D9822B",marginLeft:6}}>uwagi: {openIss.length}</span>}</div>
             </div>
             <div style={{textAlign:"right",flexShrink:0}}>
               <Badge color={st.kind==="free"?"#3DAA72":"#3E6FB0"}>{st.kind==="free"?"Wolna":st.kind==="out"?"U klienta":"Zarezerwowana"}</Badge>
@@ -376,7 +381,8 @@
             <div style={{flex:1,minWidth:0}}>
               <div style={{fontSize:15,fontWeight:700}}>{eq}</div>
               <div style={{fontSize:11,color:subC,marginTop:1}}>
-                {cat==="wozki"&&(sw||tw)?(sw?"siedzisko "+sw+" cm":"")+(sw&&tw?" · ":"")+(tw?"całk. "+tw+" cm":""):cardType?cards.length+" z kartą"+(legacy>0?" · "+legacy+" starszych bez karty":""):"liczone ilościowo"}
+                {cardType?cards.length+" z kartą"+(legacy>0?" · "+legacy+" starszych bez karty":""):"liczone ilościowo"}
+                {cat==="wozki"&&(sw||tw)&&!cards.some(c=>c.seatWidth||c.totalWidth)?" · "+whWidthText({seatWidth:sw,totalWidth:tw}):""}
                 {due>0&&<span style={{color:"#E05C5C",marginLeft:8}}>🔧 serwis: {due}</span>}
                 {issOpen.length>0&&<span style={{color:"#D9822B",marginLeft:8}}>uwagi: {issOpen.length}</span>}
               </div>
@@ -529,6 +535,10 @@
           <div style={{fontSize:13,color:"#7A8FA6",marginBottom:14}}>{cardForm.eq}</div>
           <Inp label="Kod magazynowy *" value={cardForm.code} onChange={v=>{setFormError("");setCardForm(f=>({...f,code:v}));}}/>
           {formError&&<div style={{fontSize:12,color:"#E05C5C",margin:"-8px 0 12px"}}>{formError}</div>}
+          {categoryOf(cardForm.eq)==="wozki"&&<div style={{display:"flex",gap:8}}>
+            <div style={{flex:1}}><Inp label="Siedzisko (cm)" value={cardForm.seatWidth} onChange={v=>setCardForm(f=>({...f,seatWidth:v}))} type="number" placeholder={seatWidth[cardForm.eq]?"model: "+seatWidth[cardForm.eq]:""}/></div>
+            <div style={{flex:1}}><Inp label="Całkowita (cm)" value={cardForm.totalWidth} onChange={v=>setCardForm(f=>({...f,totalWidth:v}))} type="number" placeholder={totalWidth[cardForm.eq]?"model: "+totalWidth[cardForm.eq]:""}/></div>
+          </div>}
           <Inp label="Numer fabryczny" value={cardForm.serialNo} onChange={v=>setCardForm(f=>({...f,serialNo:v}))} placeholder="opcjonalnie"/>
           <Inp label={cardForm.mode==="new"?"Data zakupu":"Data zakupu (opcjonalnie)"} value={cardForm.purchaseDate} onChange={v=>setCardForm(f=>({...f,purchaseDate:v}))} type="date"/>
           <Inp label="Cena zakupu (zł)" value={cardForm.price} onChange={v=>setCardForm(f=>({...f,price:v}))} type="number" placeholder="puste = domyślna cena typu"/>
@@ -609,7 +619,7 @@
         </Modal>}
 
         {typeForm&&<Modal title="Nowy sprzęt" onClose={()=>setTypeForm(null)}>
-          <Sel label="Grupa" value={typeForm.category} onChange={v=>setTypeForm(f=>({...f,category:v}))} options={EQUIPMENT_GROUPS.map(g=>({value:g.key,label:g.label}))}/>
+          <Sel label="Grupa" value={typeForm.category} onChange={typeCategory} options={EQUIPMENT_GROUPS.map(g=>({value:g.key,label:g.label}))}/>
           <Inp label="Nazwa sprzętu *" value={typeForm.name} onChange={v=>{setFormError("");setTypeForm(f=>({...f,name:v}));}}/>
           {(typeForm.category==="szyny"||typeForm.category==="wozki")?<>
             <Inp label="Kod magazynowy pierwszej sztuki *" value={typeForm.code} onChange={v=>{setFormError("");setTypeForm(f=>({...f,code:v}));}}/>

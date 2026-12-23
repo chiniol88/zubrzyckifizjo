@@ -125,8 +125,24 @@ function whNewId(machines) {
   })) id++;
   return id;
 }
+// Kolejny numer po najwyższym użytym (W-01, W-02…). Liczone też karty z archiwum: numer wycofanej sztuki nie wraca.
+function whNextCode(machines, prefix) {
+  var re = new RegExp("^" + prefix + "[\\s-]?(\\d+)$", "i");
+  var max = (machines || []).reduce(function (m, c) {
+    var x = re.exec(String(c && c.code || "").trim());
+    return x ? Math.max(m, +x[1]) : m;
+  }, 0);
+  return prefix + "-" + String(max + 1).padStart(2, "0");
+}
+// Wymiary wózka jednym napisem (puste, gdy nic nie wpisane); short = wersja do listy wyboru sztuki
+function whWidthText(c, _short) {
+  var s = c && c.seatWidth,
+    t = c && c.totalWidth;
+  if (_short) return s && t ? "siedz. " + s + " / całk. " + t : s ? "siedz. " + s : t ? "całk. " + t : "";
+  return [s ? "siedzisko " + s + " cm" : "", t ? "całk. " + t + " cm" : ""].filter(Boolean).join(" · ");
+}
 function whMakeCard(machines, eq, f, today) {
-  return {
+  return _objectSpread({
     id: whNewId(machines),
     type: eq,
     code: String(f.code || "").trim(),
@@ -139,7 +155,10 @@ function whMakeCard(machines, eq, f, today) {
     notes: f.notes || "",
     archived: false,
     createdAt: today
-  };
+  }, f.seatWidth || f.totalWidth ? {
+    seatWidth: String(f.seatWidth || ""),
+    totalWidth: String(f.totalWidth || "")
+  } : {});
 }
 // Nowa sztuka: karta + liczba sztuk +1 od daty zakupu (nie późniejszej niż dziś)
 function whAddCard(stock, machines, eq, f, today) {

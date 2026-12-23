@@ -1703,7 +1703,7 @@ function Rentals(_ref7) {
           color: "#7A8FA6",
           marginBottom: 6
         }
-      }, "Sztuka: ", /*#__PURE__*/React.createElement("b", null, rc.code || "(bez kodu)"), rc.serialNo ? " · nr fabryczny " + rc.serialNo : "") : null;
+      }, "Sztuka: ", /*#__PURE__*/React.createElement("b", null, rc.code || "(bez kodu)"), whWidthText(rc) ? " · " + whWidthText(rc) : "", rc.serialNo ? " · nr fabryczny " + rc.serialNo : "") : null;
     }(), r.renewable ? /*#__PURE__*/React.createElement(Badge, {
       color: "#7C6AF4"
     }, "\uD83D\uDD04 Odnawialne miesi\u0119cznie") : dl !== null && /*#__PURE__*/React.createElement(Badge, {
