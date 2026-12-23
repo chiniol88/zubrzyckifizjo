@@ -1703,7 +1703,7 @@ function Rentals(_ref7) {
           color: "#7A8FA6",
           marginBottom: 6
         }
-      }, "Sztuka: ", /*#__PURE__*/React.createElement("b", null, rc.code || "(bez kodu)"), r.machineGuessed ? " (przypuszczalnie)" : "", whWidthText(rc) ? " · " + whWidthText(rc) : "", rc.serialNo ? " · nr fabryczny " + rc.serialNo : "") : null;
+      }, "Sztuka: ", /*#__PURE__*/React.createElement("b", null, rc.code || "(bez kodu)"), whWidthText(rc) ? " · " + whWidthText(rc) : "", rc.serialNo ? " · nr fabryczny " + rc.serialNo : "") : null;
     }(), r.renewable ? /*#__PURE__*/React.createElement(Badge, {
       color: "#7C6AF4"
     }, "\uD83D\uDD04 Odnawialne miesi\u0119cznie") : dl !== null && /*#__PURE__*/React.createElement(Badge, {
@@ -3581,7 +3581,6 @@ function Rentals(_ref7) {
           patientId: patientId,
           machineId: whValidMachineId(machines, ef.equipment, ef.machineId)
         });
-        if ((u.machineId || null) !== ((cur === null || cur === void 0 ? void 0 : cur.machineId) || null)) u.machineGuessed = false; // sztuka wskazana ręcznie przestaje być zgadywana
         var emailTyped = u.email;
         delete u.email; // e-mail idzie do karty pacjenta, nie do wypożyczenia
         if (cur && cur.transportPaid && !(+u.transport > 0)) {

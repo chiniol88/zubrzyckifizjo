@@ -382,8 +382,7 @@
         restoreSnap:(snap)=>applyBackup(snap.data),
         snapshotNow:async()=>{const slot=new Date().getDay();return dbSet("fizjo-backup-"+slot,{savedAt:new Date().toISOString(),data:buildBackup()});},
         exportPlain:()=>{downloadJson(buildBackup(),"fizjo-backup-JAWNA-"+new Date().toISOString().slice(0,10)+".json");markBackupDone();},
-        buildBackup,downloadJson,
-        safetyBackup:what=>downloadSafetyBackup("fizjo-backup-PRZED-"+String(what).replace(/[\\/:*?"<>|\s]+/g,"-")+"-"+new Date().toISOString().slice(0,16).replace(":","-")+".json")
+        buildBackup,downloadJson
       };
 
       // Przypomnienie o kopii poza bazą: przy otwarciu apki, gdy ostatnia pobrana kopia jest starsza niż 7 dni (lub nigdy nie pobrano)

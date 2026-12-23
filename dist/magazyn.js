@@ -438,11 +438,6 @@ function Magazyn(_ref4) {
   var flash = function flash(msg) {
     return setToast(msg);
   };
-  var sec = useContext(SecCtx);
-  var _useState37 = useState(null),
-    _useState38 = _slicedToArray(_useState37, 2),
-    histEq = _useState38[0],
-    setHistEq = _useState38[1]; // „Ułóż historię”: model ambonki z otwartym podglądem
   var makeLabel = function makeLabel(c) {
     return flash("Etykieta " + (c.code || "(bez kodu)") + ": wzór jeszcze niewybrany");
   }; // c = karta sztuki (kod, wymiary); tu dojdzie generowanie etykiety, gdy będzie wybrany wzór
@@ -828,25 +823,6 @@ function Magazyn(_ref4) {
       });
       return cat;
     });
-  };
-  // ── ułożenie historii ambonek: plan liczy whPlanHistory, tu tylko podgląd i zapis (najpierw kopia danych) ──
-  var historyPlan = function historyPlan(eq) {
-    return whPlanHistory(stock, machines, rentals, eq, whCodePrefix(categoryOf(eq), eq), today, typePrice(eq));
-  };
-  var saveHistory = function saveHistory() {
-    var plan = historyPlan(histEq);
-    if (sec && sec.safetyBackup) sec.safetyBackup("ulozeniem-historii");
-    setMachines(function (ms) {
-      return [].concat(_toConsumableArray(ms || []), _toConsumableArray(plan.newCards));
-    });
-    setRentals(function (rs) {
-      return whApplyHistory(rs, plan);
-    });
-    setOpen(function (o) {
-      return _objectSpread(_objectSpread({}, o), {}, _defineProperty({}, histEq, true));
-    });
-    setHistEq(null);
-    flash("Historia ułożona");
   };
   var archiveType = function archiveType(name) {
     return setCatalog(function (cat) {
@@ -1423,11 +1399,7 @@ function Magazyn(_ref4) {
           justifyContent: "space-between",
           gap: 8
         }
-      }, /*#__PURE__*/React.createElement("span", null, who(r), r.machineGuessed ? /*#__PURE__*/React.createElement("span", {
-        style: {
-          color: subC
-        }
-      }, " (przypuszczalnie)") : null), /*#__PURE__*/React.createElement("span", {
+      }, /*#__PURE__*/React.createElement("span", null, who(r)), /*#__PURE__*/React.createElement("span", {
         style: {
           color: subC
         }
@@ -1534,7 +1506,6 @@ function Magazyn(_ref4) {
     var shownEntries = allEntries[eq] ? entries : entries.slice(0, 5);
     var sw = seatWidth[eq],
       tw = totalWidth[eq];
-    var hist = cat === "balkoniki" && /ambon/i.test(eq) ? historyPlan(eq) : null;
     return /*#__PURE__*/React.createElement(Card, {
       key: eq,
       style: {
@@ -1725,17 +1696,7 @@ function Magazyn(_ref4) {
       onClick: function onClick() {
         return openConvert(eq);
       }
-    }, "Utw\xF3rz kart\u0119")), hist && hist.todo && /*#__PURE__*/React.createElement("div", {
-      style: {
-        marginTop: 10
-      }
-    }, /*#__PURE__*/React.createElement(Btn, {
-      small: true,
-      variant: "secondary",
-      onClick: function onClick() {
-        return setHistEq(eq);
-      }
-    }, "\uD83E\uDDE9 U\u0142\xF3\u017C histori\u0119")), /*#__PURE__*/React.createElement("div", {
+    }, "Utw\xF3rz kart\u0119")), /*#__PURE__*/React.createElement("div", {
       style: {
         marginTop: 16,
         borderTop: "1px solid ".concat(lineC),
@@ -2856,63 +2817,7 @@ function Magazyn(_ref4) {
       justifyContent: "center"
     },
     onClick: saveType
-  }, "Dodaj sprz\u0119t")), histEq && function () {
-    var plan = historyPlan(histEq);
-    var who = function who(r) {
-      return demo ? "klient" : r.patientName || "?";
-    };
-    return /*#__PURE__*/React.createElement(Modal, {
-      title: "U\u0142\xF3\u017C histori\u0119",
-      onClose: function onClose() {
-        return setHistEq(null);
-      }
-    }, /*#__PURE__*/React.createElement("div", {
-      style: {
-        fontSize: 12,
-        color: subC,
-        marginBottom: 6
-      }
-    }, histEq), plan.rows.map(function (x) {
-      return /*#__PURE__*/React.createElement("div", {
-        key: x.card.id,
-        style: {
-          display: "flex",
-          justifyContent: "space-between",
-          gap: 10,
-          fontSize: 13,
-          padding: "8px 0",
-          borderBottom: "1px solid ".concat(lineC)
-        }
-      }, /*#__PURE__*/React.createElement("span", null, /*#__PURE__*/React.createElement("b", null, x.card.code || "(bez kodu)"), x.isNew ? " · nowa karta" : "", x.now ? /*#__PURE__*/React.createElement("span", {
-        style: {
-          color: subC
-        }
-      }, " \xB7 teraz: ", who(x.now)) : null), /*#__PURE__*/React.createElement("span", {
-        style: {
-          whiteSpace: "nowrap"
-        }
-      }, "wypo\u017Cycze\u0144: ", x.count));
-    }), plan.left.length > 0 && /*#__PURE__*/React.createElement("div", {
-      style: {
-        fontSize: 12,
-        color: "#D9822B",
-        marginTop: 10
-      }
-    }, "\u26A0 Bez sztuki zostanie: ", plan.left.length, " (nie uda\u0142o si\u0119 dopasowa\u0107 termin\xF3w)"), plan.several && /*#__PURE__*/React.createElement("div", {
-      style: {
-        fontSize: 12,
-        color: "#D9822B",
-        marginTop: 10
-      }
-    }, "\u26A0 Zako\u0144czone b\u0119d\u0105 oznaczone \u201Eprzypuszczalnie\u201D"), /*#__PURE__*/React.createElement(Btn, {
-      style: {
-        width: "100%",
-        justifyContent: "center",
-        marginTop: 14
-      },
-      onClick: saveHistory
-    }, "Pobierz kopi\u0119 i zapisz"));
-  }(), toast && /*#__PURE__*/React.createElement(Toast, {
+  }, "Dodaj sprz\u0119t")), toast && /*#__PURE__*/React.createElement(Toast, {
     msg: toast,
     onDone: function onDone() {
       return setToast(null);
