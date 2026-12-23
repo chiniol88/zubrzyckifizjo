@@ -438,9 +438,9 @@ function Magazyn(_ref4) {
   var flash = function flash(msg) {
     return setToast(msg);
   };
-  var makeLabel = function makeLabel(eq) {
-    return flash("Wzór etykiety jeszcze niewybrany");
-  }; // eq = model; tu dojdzie generowanie etykiet, gdy będzie wybrany wzór
+  var makeLabel = function makeLabel(eq, c) {
+    return flash((c && c.code ? "Etykieta " + c.code + ": wzór" : "Wzór etykiety") + " jeszcze niewybrany");
+  }; // c = karta sztuki (kod, wymiary), bez niej sprzęt liczony ilościowo; tu dojdzie generowanie etykiet, gdy będzie wybrany wzór
   var who = function who(r) {
     return demo ? "[klient]" : r.patientName || "?";
   };
@@ -1426,6 +1426,12 @@ function Magazyn(_ref4) {
       small: true,
       variant: "secondary",
       onClick: function onClick() {
+        return makeLabel(c.type, c);
+      }
+    }, "\uD83C\uDFF7\uFE0F Generuj etykiet\u0119"), /*#__PURE__*/React.createElement(Btn, {
+      small: true,
+      variant: "secondary",
+      onClick: function onClick() {
         setFormError("");
         setRetireForm({
           id: c.id,
@@ -1682,7 +1688,7 @@ function Magazyn(_ref4) {
         color: dk ? "#E8F5F5" : "#1C2B3A",
         fontFamily: "inherit"
       }
-    }, "+"), "            "), /*#__PURE__*/React.createElement("div", {
+    }, "+"), "            "), !cardType && /*#__PURE__*/React.createElement("div", {
       style: {
         marginTop: 10
       }

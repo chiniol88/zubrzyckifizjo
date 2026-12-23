@@ -119,7 +119,7 @@
       const issuesOf=eq=>((((stock||{}).issues||{})[eq])||[]);
 
       const flash=msg=>setToast(msg);
-      const makeLabel=eq=>flash("Wzór etykiety jeszcze niewybrany");   // eq = model; tu dojdzie generowanie etykiet, gdy będzie wybrany wzór
+      const makeLabel=(eq,c)=>flash((c&&c.code?"Etykieta "+c.code+": wzór":"Wzór etykiety")+" jeszcze niewybrany");   // c = karta sztuki (kod, wymiary), bez niej sprzęt liczony ilościowo; tu dojdzie generowanie etykiet, gdy będzie wybrany wzór
       const who=r=>demo?"[klient]":(r.patientName||"?");
 
       // ── karty (sztuki z kodem) ──
@@ -365,6 +365,7 @@
             {history.length>8&&<div style={{fontSize:11,color:subC,marginTop:4}}>…i {history.length-8} wcześniejszych</div>}
             <div style={{display:"flex",gap:8,marginTop:12,flexWrap:"wrap"}}>
               <Btn small variant="secondary" onClick={()=>openEditCard(c)}>Edytuj</Btn>
+              <Btn small variant="secondary" onClick={()=>makeLabel(c.type,c)}>🏷️ Generuj etykietę</Btn>
               <Btn small variant="secondary" onClick={()=>{setFormError("");setRetireForm({id:c.id,date:today,reason:"",sale:""});}}>Wycofaj sztukę</Btn>
               {canDelete&&<Btn small variant="danger" onClick={()=>setConfirmDel(c.id)}>Usuń kartę</Btn>}
             </div>
@@ -422,7 +423,7 @@
               <button onClick={()=>changeQty(eq,-1)} style={{width:44,height:44,borderRadius:10,border:"1.5px solid #D9E2F0",background:dk?"#18202F":"#EFF3FA",fontSize:20,cursor:"pointer",color:dk?"#E8F5F5":"#1C2B3A",fontFamily:"inherit"}}>−</button>
               <span style={{fontSize:18,fontWeight:800,minWidth:28,textAlign:"center"}}>{qty}</span>
               <button onClick={()=>changeQty(eq,1)} style={{width:44,height:44,borderRadius:10,border:"1.5px solid #D9E2F0",background:dk?"#18202F":"#EFF3FA",fontSize:20,cursor:"pointer",color:dk?"#E8F5F5":"#1C2B3A",fontFamily:"inherit"}}>+</button>            </div>}
-            <div style={{marginTop:10}}><Btn small variant="secondary" onClick={()=>makeLabel(eq)}>🏷️ Generuj etykietę</Btn></div>
+            {!cardType&&<div style={{marginTop:10}}><Btn small variant="secondary" onClick={()=>makeLabel(eq)}>🏷️ Generuj etykietę</Btn></div>}
 
             <div style={{marginTop:16,borderTop:`1px solid ${lineC}`,paddingTop:12}}>
               <SectionLabel style={{marginBottom:6}}>Serwis i naprawy{entries.length>0?" ("+entries.length+")":""}</SectionLabel>
