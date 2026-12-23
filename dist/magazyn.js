@@ -223,6 +223,7 @@ function Magazyn(_ref4) {
     setMachines = _ref4.setMachines,
     stock = _ref4.stock,
     setStock = _ref4.setStock,
+    finances = _ref4.finances,
     setFinances = _ref4.setFinances,
     goToRental = _ref4.goToRental;
   var dk = useContext(DarkCtx);
@@ -269,40 +270,45 @@ function Magazyn(_ref4) {
     setRetireForm = _useState18[1];
   var _useState19 = useState(null),
     _useState20 = _slicedToArray(_useState19, 2),
-    typeForm = _useState20[0],
-    setTypeForm = _useState20[1];
+    moveForm = _useState20[0],
+    setMoveForm = _useState20[1]; // "Przenieś do modelu": {id,target,name}
+  var sec = useContext(SecCtx);
   var _useState21 = useState(null),
     _useState22 = _slicedToArray(_useState21, 2),
-    confirmDel = _useState22[0],
-    setConfirmDel = _useState22[1];
+    typeForm = _useState22[0],
+    setTypeForm = _useState22[1];
   var _useState23 = useState(null),
     _useState24 = _slicedToArray(_useState23, 2),
-    confirmPurge = _useState24[0],
-    setConfirmPurge = _useState24[1];
+    confirmDel = _useState24[0],
+    setConfirmDel = _useState24[1];
   var _useState25 = useState(null),
     _useState26 = _slicedToArray(_useState25, 2),
-    reorder = _useState26[0],
-    setReorder = _useState26[1];
-  var _useState27 = useState({}),
+    confirmPurge = _useState26[0],
+    setConfirmPurge = _useState26[1];
+  var _useState27 = useState(null),
     _useState28 = _slicedToArray(_useState27, 2),
-    allEntries = _useState28[0],
-    setAllEntries = _useState28[1];
+    reorder = _useState28[0],
+    setReorder = _useState28[1];
   var _useState29 = useState({}),
     _useState30 = _slicedToArray(_useState29, 2),
-    doneOpen = _useState30[0],
-    setDoneOpen = _useState30[1];
-  var _useState31 = useState(""),
+    allEntries = _useState30[0],
+    setAllEntries = _useState30[1];
+  var _useState31 = useState({}),
     _useState32 = _slicedToArray(_useState31, 2),
-    formError = _useState32[0],
-    setFormError = _useState32[1];
-  var _useState33 = useState(null),
+    doneOpen = _useState32[0],
+    setDoneOpen = _useState32[1];
+  var _useState33 = useState(""),
     _useState34 = _slicedToArray(_useState33, 2),
-    toast = _useState34[0],
-    setToast = _useState34[1];
-  var _useState35 = useState(false),
+    formError = _useState34[0],
+    setFormError = _useState34[1];
+  var _useState35 = useState(null),
     _useState36 = _slicedToArray(_useState35, 2),
-    showRetired = _useState36[0],
-    setShowRetired = _useState36[1];
+    toast = _useState36[0],
+    setToast = _useState36[1];
+  var _useState37 = useState(false),
+    _useState38 = _slicedToArray(_useState37, 2),
+    showRetired = _useState38[0],
+    setShowRetired = _useState38[1];
   var catalog = stock && stock.equipment || [];
   var activeNames = getActiveEquipmentNames(stock);
   var deletedSet = new Set(catalog.filter(function (e) {
@@ -579,6 +585,32 @@ function Magazyn(_ref4) {
     setRetireForm(null);
     setSelCard(null);
     flash(res.sale > 0 ? "Sztuka wycofana, sprzedaż dodana do Finansów" : "Sztuka wycofana");
+  };
+  // ── przeniesienie sztuki pod inną nazwę (tylko wózki); plan liczy whMoveCard, także do podglądu ──
+  var MOVE_NEW = "__nowa__";
+  var openMove = function openMove(c) {
+    setFormError("");
+    setMoveForm({
+      id: c.id,
+      target: "",
+      name: ""
+    });
+  };
+  var moveName = moveForm ? moveForm.target === MOVE_NEW ? moveForm.name : moveForm.target : "";
+  var movePlan = moveName.trim() ? whMoveCard(stock, machines, rentals, finances, moveForm.id, moveName, today) : null;
+  var doMove = function doMove() {
+    var res = movePlan;
+    if (!res || res.error) return;
+    if (sec && sec.safetyBackup) sec.safetyBackup("przeniesieniem-" + res.info.code); // plik ze stanem sprzed zmiany
+    setStock(res.stock);
+    setMachines(res.machines);
+    setRentals(res.rentals);
+    if (res.finances !== finances) setFinances(res.finances);
+    setMoveForm(null);
+    setOpen(function (o) {
+      return _objectSpread(_objectSpread({}, o), {}, _defineProperty({}, res.info.to, true));
+    });
+    flash("Przeniesiono " + res.info.code + " do: " + res.info.to);
   };
   var doRestore = function doRestore(id) {
     var res = whRestoreCard(stock, machines, id, today);
@@ -1345,7 +1377,13 @@ function Magazyn(_ref4) {
       onClick: function onClick() {
         return openEditCard(c);
       }
-    }, "Edytuj"), /*#__PURE__*/React.createElement(Btn, {
+    }, "Edytuj"), categoryOf(c.type) === "wozki" && /*#__PURE__*/React.createElement(Btn, {
+      small: true,
+      variant: "secondary",
+      onClick: function onClick() {
+        return openMove(c);
+      }
+    }, "Przenie\u015B do modelu"), /*#__PURE__*/React.createElement(Btn, {
       small: true,
       variant: "secondary",
       onClick: function onClick() {
@@ -2542,7 +2580,107 @@ function Magazyn(_ref4) {
       justifyContent: "center"
     },
     onClick: doRetire
-  }, "Wycofaj sztuk\u0119")), confirmDel !== null && /*#__PURE__*/React.createElement(Modal, {
+  }, "Wycofaj sztuk\u0119")), moveForm && function () {
+    var card = (machines || []).find(function (m) {
+      return m.id === moveForm.id;
+    });
+    if (!card) return null;
+    var targets = activeNames.filter(function (n) {
+      return categoryOf(n) === "wozki" && n !== card.type;
+    });
+    var i = movePlan && !movePlan.error ? movePlan.info : null;
+    var warn = {
+      color: "#D9822B",
+      marginTop: 6
+    };
+    return /*#__PURE__*/React.createElement(Modal, {
+      title: "Przenie\u015B do modelu",
+      onClose: function onClose() {
+        return setMoveForm(null);
+      }
+    }, /*#__PURE__*/React.createElement("div", {
+      style: {
+        fontSize: 13,
+        color: "#7A8FA6",
+        marginBottom: 14
+      }
+    }, card.code || "(bez kodu)", " \xB7 teraz: ", card.type), /*#__PURE__*/React.createElement(Sel, {
+      label: "Nowy model",
+      value: moveForm.target,
+      onChange: function onChange(v) {
+        return setMoveForm(function (f) {
+          return _objectSpread(_objectSpread({}, f), {}, {
+            target: v
+          });
+        });
+      },
+      options: [{
+        value: "",
+        label: "— wybierz —"
+      }].concat(_toConsumableArray(targets.map(function (n) {
+        return {
+          value: n,
+          label: n
+        };
+      })), [{
+        value: MOVE_NEW,
+        label: "+ inna nazwa…"
+      }])
+    }), moveForm.target === MOVE_NEW && /*#__PURE__*/React.createElement(Inp, {
+      label: "Nazwa modelu",
+      value: moveForm.name,
+      onChange: function onChange(v) {
+        return setMoveForm(function (f) {
+          return _objectSpread(_objectSpread({}, f), {}, {
+            name: v
+          });
+        });
+      },
+      placeholder: "np. W\xF3zek Vermeiren D200"
+    }), movePlan && movePlan.error && /*#__PURE__*/React.createElement("div", {
+      style: {
+        fontSize: 12,
+        color: "#E05C5C",
+        margin: "-4px 0 12px"
+      }
+    }, movePlan.error), i && /*#__PURE__*/React.createElement("div", {
+      style: {
+        background: boxBg,
+        borderRadius: 12,
+        padding: "10px 14px",
+        marginBottom: 12,
+        fontSize: 13,
+        lineHeight: 1.55
+      }
+    }, /*#__PURE__*/React.createElement("div", {
+      style: {
+        fontWeight: 700,
+        marginBottom: 2
+      }
+    }, "Co przejdzie do \u201E", i.to, "\u201D", i.isNew ? " (nowa nazwa)" : ""), /*#__PURE__*/React.createElement("div", null, "\u2022 sztuka ", i.code, ": numer, wymiary, numer fabryczny, cena, notatki"), /*#__PURE__*/React.createElement("div", null, "\u2022 jej wypo\u017Cyczenia: ", i.ofCard, i.ofCardActive > 0 ? " (trwające: " + i.ofCardActive + ")" : ""), /*#__PURE__*/React.createElement("div", null, "\u2022 jej wpisy serwisowe: ", i.srv, ", uwagi: ", i.issues), i.full && i.others > 0 && /*#__PURE__*/React.createElement("div", null, "\u2022 pozosta\u0142e wypo\u017Cyczenia spod \u201E", i.from, "\u201D: ", i.others), i.full && i.repairs > 0 && /*#__PURE__*/React.createElement("div", null, "\u2022 naprawy spod \u201E", i.from, "\u201D: ", i.repairs), i.full && i.archived > 0 && /*#__PURE__*/React.createElement("div", null, "\u2022 sztuki z archiwum: ", i.archived), /*#__PURE__*/React.createElement("div", {
+      style: {
+        marginTop: 6,
+        color: subC
+      }
+    }, i.full ? "Pod „" + i.from + "” nic nie zostaje, więc ta nazwa zniknie z listy." : "Pod „" + i.from + "” zostaje szt.: " + i.left + ". Ich dane zostają tam."), i.leftUnlinked > 0 && /*#__PURE__*/React.createElement("div", {
+      style: warn
+    }, "Pod \u201E", i.from, "\u201D s\u0105 trwaj\u0105ce wypo\u017Cyczenia bez wybranej sztuki (", i.leftUnlinked, "). Je\u015Bli kt\xF3re\u015B dotyczy ", i.code, ", najpierw wybierz w nim t\u0119 sztuk\u0119."), i.priceFromModel > 0 && /*#__PURE__*/React.createElement("div", {
+      style: warn
+    }, "Ta sztuka nie ma ceny zakupu, wi\u0119c w Statystykach policzy si\u0119 cena modelu", demo ? "" : ": " + i.priceFromModel + " zł", ".")), /*#__PURE__*/React.createElement("div", {
+      style: {
+        fontSize: 12,
+        color: "#7A8FA6",
+        marginBottom: 12
+      }
+    }, "Przed przeniesieniem apka pobierze plik z kopi\u0105 danych."), /*#__PURE__*/React.createElement(Btn, {
+      disabled: !i,
+      style: {
+        width: "100%",
+        justifyContent: "center"
+      },
+      onClick: doMove
+    }, "Przenie\u015B"));
+  }(), confirmDel !== null && /*#__PURE__*/React.createElement(Modal, {
     title: "Usun\u0105\u0107 kart\u0119?",
     onClose: function onClose() {
       return setConfirmDel(null);

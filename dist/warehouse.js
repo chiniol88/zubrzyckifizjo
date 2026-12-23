@@ -396,6 +396,309 @@ function whMoveType(stock, key, name, dir) {
   });
 }
 
+// ── Przeniesienie sztuki pod inną nazwę sprzętu ("Przenieś do modelu") ────────
+// Nic nie jest kasowane. Ze sztuką idą: jej wypożyczenia, wpisy serwisu, uwagi i liczba sztuk (z historią wstecz).
+// Gdy pod starą nazwą nie zostaje żadna sztuka, przechodzi też cała reszta, co była zapisana pod tą nazwą,
+// a stara nazwa dostaje "nagrobek" (jak przy usuwaniu typu), żeby nie pojawiła się z powrotem jako pusta.
+// Dni przed datą dodania nazwy nie liczą się w obłożeniu, więc pojemność obu nazw składamy od ich własnych dat.
+function whStartOf(stock, rentals, eq) {
+  // ta sama reguła co start w occupancyForEq
+  var added = (stock && stock.addedDate || {})[eq] || "";
+  var first = (rentals || []).filter(function (r) {
+    return r && r.equipment === eq && r.startDate && !r.reserved;
+  }).reduce(function (m, r) {
+    return !m || r.startDate < m ? r.startDate : m;
+  }, "");
+  return [added, first].filter(Boolean).sort()[0] || "";
+}
+// Historia liczby sztuk z funkcji capFn(dzień): wpisy tylko tam, gdzie liczba się zmienia
+function whBuildHistory(eq, points, capFn) {
+  var prev = null;
+  var out = [];
+  _toConsumableArray(new Set(points.filter(Boolean))).sort().forEach(function (d) {
+    var q = capFn(d);
+    if (q < 1) return;
+    if (prev !== null && q !== prev) out.push({
+      eq: eq,
+      qty: q,
+      prev: prev,
+      from: d
+    });
+    prev = q;
+  });
+  return out;
+}
+// Zwraca {error} albo {stock,machines,rentals,finances,info}; info opisuje, co się przenosi (do podglądu przed zgodą).
+// Funkcja niczego nie zmienia w podanych danych, więc można nią liczyć podgląd.
+function whMoveCard(stock, machines, rentals, finances, cardId, target, today) {
+  var s0 = stock || {},
+    ms = machines || [],
+    rs = rentals || [],
+    fs = finances || [];
+  var card = ms.find(function (m) {
+    return m.id === cardId;
+  });
+  if (!card || card.archived) return {
+    error: "Nie znaleziono tej karty"
+  };
+  var from = card.type,
+    typed = String(target || "").trim();
+  if (!typed) return {
+    error: "Wybierz albo wpisz nazwę"
+  };
+  var active = getActiveEquipmentNames(s0);
+  var same = active.find(function (n) {
+    return whNorm(n) === whNorm(typed);
+  });
+  var to = same || typed;
+  if (whNorm(to) === whNorm(from)) return {
+    error: "Ta sztuka już jest pod tą nazwą"
+  };
+  var catTo = whCatOf(s0, to) || (WOZEK_EQUIPMENT.includes(to) ? "wozki" : null); // nazwy z kodu apki mogą nie mieć jeszcze wpisu w katalogu
+  if (same && catTo !== "wozki") return {
+    error: "Ta nazwa należy do innej grupy sprzętu"
+  };
+  if (!same && (s0.equipment || []).some(function (e) {
+    return !e.deleted && e.hidden && whNorm(e.name) === whNorm(to);
+  })) return {
+    error: "Ta nazwa jest w archiwum. Przywróć ją najpierw na dole strony."
+  };
+  var isNew = !same;
+  var others = ms.filter(function (m) {
+    return m.type === from && m.id !== card.id;
+  });
+  var hist = s0.history || [];
+  var cx = (s0.costs || {})[from] || {},
+    cy = isNew ? {} : (s0.costs || {})[to] || {};
+  var qtyFrom = whQty(s0, from),
+    qtyTo = isNew ? 0 : whQty(s0, to);
+  var full = others.filter(function (m) {
+    return !m.archived;
+  }).length === 0 && qtyFrom <= 1; // pod starą nazwą nie zostaje żadna sztuka
+  // "zawsze była jedna sztuka": wtedy wypożyczenia bez wybranej sztuki na pewno dotyczyły tej
+  var single = full && !others.some(function (m) {
+    return m.retired;
+  }) && !(+cx.retiredPurchase > 0) && hist.filter(function (h) {
+    return h.eq === from;
+  }).every(function (h) {
+    return (+h.qty || 1) === 1 && (h.prev == null || +h.prev === 1);
+  });
+
+  // ── wypożyczenia i wpisy w Finansach ──
+  var linked = 0,
+    moved = 0,
+    movedActive = 0,
+    ofCard = 0,
+    ofCardActive = 0;
+  var newRentals = rs.map(function (r) {
+    if (!r) return r;
+    var mine = r.machineId === card.id;
+    if (r.equipment !== from) return r;
+    if (!full && !mine) return r;
+    var link = full && !r.machineId && (r.status === "aktywne" || single);
+    if (link) linked++;
+    moved++;
+    if (r.status === "aktywne") movedActive++;
+    if (mine || link) {
+      ofCard++;
+      if (r.status === "aktywne") ofCardActive++;
+    }
+    return link ? _objectSpread(_objectSpread({}, r), {}, {
+      equipment: to,
+      machineId: card.id
+    }) : _objectSpread(_objectSpread({}, r), {}, {
+      equipment: to
+    });
+  });
+  var movedIds = new Set([card.id].concat(_toConsumableArray(full ? others.map(function (m) {
+    return m.id;
+  }) : [])));
+  var saleIds = new Set(_toConsumableArray(movedIds).map(function (id) {
+    return "sprzedaz-" + id;
+  }));
+  var finChanged = false;
+  var newFinances = fs.map(function (f) {
+    if (!f || !(full && f.eq === from || saleIds.has(f.sourceId))) return f;
+    finChanged = true;
+    return _objectSpread(_objectSpread({}, f), {}, {
+      eq: to
+    });
+  });
+
+  // ── karty: nazwa, wymiary, cena i ślad starej nazwy ──
+  var unitFrom = +cx.purchase || 0;
+  var unitTo = isNew ? unitFrom : +cy.purchase || 0;
+  var priceFromModel = 0;
+  var newMachines = ms.map(function (m) {
+    if (!movedIds.has(m.id)) return m;
+    var o = _objectSpread(_objectSpread({}, m), {}, {
+      type: to
+    });
+    if (!(+m.price > 0)) {
+      if (unitFrom > 0 && unitFrom !== unitTo) o.price = unitFrom; // ta sama kwota w inwestycji co przed przeniesieniem
+      else if (!(unitFrom > 0) && unitTo > 0 && (!m.archived || m.retired)) priceFromModel = unitTo;
+    }
+    if (m.id === card.id) {
+      var sw = m.seatWidth || (s0.seatWidth || {})[from] || "",
+        tw = m.totalWidth || (s0.totalWidth || {})[from] || "";
+      if (sw || tw) {
+        o.seatWidth = String(sw);
+        o.totalWidth = String(tw);
+      }
+      o.notes = (m.notes ? m.notes + " · " : "") + "Wcześniej: " + from;
+    }
+    return o;
+  });
+
+  // ── liczba sztuk i jej historia ──
+  var startFrom = whStartOf(s0, rs, from),
+    startTo = isNew ? "" : whStartOf(s0, rs, to);
+  var capFrom = function capFrom(d) {
+    return !startFrom || d >= startFrom ? whCapAt(s0, from, d) : 0;
+  };
+  var capTo = function capTo(d) {
+    return isNew ? 0 : !startTo || d >= startTo ? whCapAt(s0, to, d) : 0;
+  };
+  var firstOfCard = rs.filter(function (r) {
+    return r && r.machineId === card.id && r.startDate && !r.reserved;
+  }).reduce(function (m, r) {
+    return !m || r.startDate < m ? r.startDate : m;
+  }, "");
+  var since = startFrom; // od kiedy ta jedna sztuka liczy się w pojemności (przy przeniesieniu części)
+  if (card.purchaseDate && card.purchaseDate > since) since = card.purchaseDate;
+  if (firstOfCard && firstOfCard < since) since = firstOfCard;
+  if (since > today) since = today;
+  var taken = function taken(d) {
+    return full ? capFrom(d) : !since || d >= since ? 1 : 0;
+  };
+  var points = ["0000-01-01", startFrom, startTo, full ? "" : since, today].concat(_toConsumableArray(hist.filter(function (h) {
+    return h.eq === from || h.eq === to;
+  }).map(function (h) {
+    return h.from;
+  }))).filter(function (d) {
+    return d && d <= today;
+  });
+  var histTo = whBuildHistory(to, points, function (d) {
+    return capTo(d) + taken(d);
+  });
+  var histFrom = full ? [] : whBuildHistory(from, points, function (d) {
+    var c = capFrom(d);
+    return c - (taken(d) && c >= 2 ? 1 : 0);
+  });
+  var s = _objectSpread({}, s0);
+  s.history = [].concat(_toConsumableArray(hist.filter(function (h) {
+    return h.eq !== from && h.eq !== to;
+  })), _toConsumableArray(histFrom), _toConsumableArray(histTo));
+  s.qty = _objectSpread(_objectSpread({}, s0.qty || {}), {}, _defineProperty({}, to, qtyTo + (full ? qtyFrom : 1)));
+  if (!full) s.qty[from] = Math.max(1, qtyFrom - 1);
+  var startNew = [startTo, full ? startFrom : since].filter(Boolean).sort()[0] || "";
+  if (startNew && (isNew || startNew !== startTo)) s.addedDate = _objectSpread(_objectSpread({}, s0.addedDate || {}), {}, _defineProperty({}, to, startNew));
+
+  // ── koszty, uwagi, ustawienia nazwy ──
+  var costs = _objectSpread({}, s0.costs || {});
+  var repairsFrom = full ? (cx.repairs || []).map(function (r) {
+    if (!single || !card.code) return r; // naprawa "całego sprzętu" o jednej sztuce: dopisujemy, której dotyczyła
+    var n = r.notes != null ? r.notes : r.desc || "";
+    return _objectSpread(_objectSpread({}, r), {}, {
+      notes: (n ? n + " " : "") + "(" + card.code + ")"
+    });
+  }) : [];
+  if (full || isNew) {
+    costs[to] = _objectSpread(_objectSpread(_objectSpread({}, full ? cx : {}), cy), {}, {
+      purchase: unitTo,
+      repairs: [].concat(_toConsumableArray(cy.repairs || []), _toConsumableArray(repairsFrom))
+    });
+    var kept = (+cy.retiredPurchase || 0) + (full ? +cx.retiredPurchase || 0 : 0);
+    if (kept > 0) costs[to].retiredPurchase = kept;
+  }
+  var issues = _objectSpread({}, s0.issues || {});
+  var list = issues[from] || [];
+  var goes = list.filter(function (i) {
+    return full || i.machineId === card.id;
+  }).map(function (i) {
+    return full && !i.machineId && (single || !i.done) ? _objectSpread(_objectSpread({}, i), {}, {
+      machineId: card.id
+    }) : i;
+  });
+  if (goes.length) {
+    issues[to] = [].concat(_toConsumableArray(issues[to] || []), _toConsumableArray(goes));
+    if (!full) issues[from] = list.filter(function (i) {
+      return i.machineId !== card.id;
+    });
+  }
+  if (isNew) {
+    var di = (s0.durationInclude || {})[from];
+    if (di !== undefined) s.durationInclude = _objectSpread(_objectSpread({}, s0.durationInclude || {}), {}, _defineProperty({}, to, di));
+  }
+  var catalog = s0.equipment || [];
+  s.equipment = active.includes(to) && whCatOf(s0, to) ? catalog : [].concat(_toConsumableArray(catalog.filter(function (e) {
+    return e.name !== to;
+  })), [{
+    name: to,
+    category: "wozki",
+    hidden: false
+  }]);
+  if (full) {
+    delete costs[from];
+    delete issues[from];
+    ["qty", "addedDate", "seatWidth", "totalWidth", "durationInclude"].forEach(function (k) {
+      if (s[k] && _typeof(s[k]) === "object") {
+        var c = _objectSpread({}, s[k]);
+        delete c[from];
+        s[k] = c;
+      }
+    });
+    if (s.order) {
+      var o = {};
+      Object.keys(s.order).forEach(function (g) {
+        o[g] = (s.order[g] || []).filter(function (n) {
+          return n !== from;
+        });
+      });
+      s.order = o;
+    }
+    if (typeof s[from] === "number") delete s[from];
+    s.equipment = [].concat(_toConsumableArray(s.equipment.filter(function (e) {
+      return e.name !== from;
+    })), [{
+      name: from,
+      category: whCatOf(s0, from) || "wozki",
+      hidden: true,
+      deleted: true
+    }]);
+  }
+  s.costs = costs;
+  s.issues = issues;
+  var info = {
+    code: card.code || "(bez kodu)",
+    from: from,
+    to: to,
+    isNew: isNew,
+    full: full,
+    ofCard: ofCard,
+    ofCardActive: ofCardActive,
+    linked: linked,
+    others: moved - ofCard,
+    othersActive: movedActive - ofCardActive,
+    srv: (card.serviceLog || []).length,
+    issues: goes.length,
+    repairs: repairsFrom.length,
+    archived: full ? others.length : 0,
+    left: full ? 0 : qtyFrom - 1,
+    leftUnlinked: full ? 0 : rs.filter(function (r) {
+      return r && r.equipment === from && r.status === "aktywne" && !r.machineId;
+    }).length,
+    priceFromModel: priceFromModel
+  };
+  return {
+    stock: s,
+    machines: newMachines,
+    rentals: newRentals,
+    finances: finChanged ? newFinances : fs,
+    info: info
+  };
+}
+
 // ── Usuwanie na stałe (tylko z archiwum) ──────────────────────────────────────
 // Typ sprzętu: znika cała jego konfiguracja (liczba sztuk, daty, koszty, historia pojemności, uwagi, kolejność) oraz jego karty.
 // Wypożyczenia z historii NIE są ruszane (zostają z nazwą sprzętu). W katalogu zostaje jeden "nagrobek" {deleted:true},

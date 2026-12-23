@@ -186,6 +186,158 @@
       return {...(stock||{}),order:{...((stock&&stock.order)||{}),[key]:next}};
     }
 
+    // ── Przeniesienie sztuki pod inną nazwę sprzętu ("Przenieś do modelu") ────────
+    // Nic nie jest kasowane. Ze sztuką idą: jej wypożyczenia, wpisy serwisu, uwagi i liczba sztuk (z historią wstecz).
+    // Gdy pod starą nazwą nie zostaje żadna sztuka, przechodzi też cała reszta, co była zapisana pod tą nazwą,
+    // a stara nazwa dostaje "nagrobek" (jak przy usuwaniu typu), żeby nie pojawiła się z powrotem jako pusta.
+    // Dni przed datą dodania nazwy nie liczą się w obłożeniu, więc pojemność obu nazw składamy od ich własnych dat.
+    function whStartOf(stock,rentals,eq){   // ta sama reguła co start w occupancyForEq
+      const added=((stock&&stock.addedDate)||{})[eq]||"";
+      const first=(rentals||[]).filter(r=>r&&r.equipment===eq&&r.startDate&&!r.reserved).reduce((m,r)=>(!m||r.startDate<m)?r.startDate:m,"");
+      return [added,first].filter(Boolean).sort()[0]||"";
+    }
+    // Historia liczby sztuk z funkcji capFn(dzień): wpisy tylko tam, gdzie liczba się zmienia
+    function whBuildHistory(eq,points,capFn){
+      let prev=null;const out=[];
+      [...new Set(points.filter(Boolean))].sort().forEach(d=>{
+        const q=capFn(d);
+        if(q<1)return;
+        if(prev!==null&&q!==prev)out.push({eq,qty:q,prev,from:d});
+        prev=q;
+      });
+      return out;
+    }
+    // Zwraca {error} albo {stock,machines,rentals,finances,info}; info opisuje, co się przenosi (do podglądu przed zgodą).
+    // Funkcja niczego nie zmienia w podanych danych, więc można nią liczyć podgląd.
+    function whMoveCard(stock,machines,rentals,finances,cardId,target,today){
+      const s0=stock||{},ms=machines||[],rs=rentals||[],fs=finances||[];
+      const card=ms.find(m=>m.id===cardId);
+      if(!card||card.archived)return {error:"Nie znaleziono tej karty"};
+      const from=card.type,typed=String(target||"").trim();
+      if(!typed)return {error:"Wybierz albo wpisz nazwę"};
+      const active=getActiveEquipmentNames(s0);
+      const same=active.find(n=>whNorm(n)===whNorm(typed));
+      const to=same||typed;
+      if(whNorm(to)===whNorm(from))return {error:"Ta sztuka już jest pod tą nazwą"};
+      const catTo=whCatOf(s0,to)||(WOZEK_EQUIPMENT.includes(to)?"wozki":null);   // nazwy z kodu apki mogą nie mieć jeszcze wpisu w katalogu
+      if(same&&catTo!=="wozki")return {error:"Ta nazwa należy do innej grupy sprzętu"};
+      if(!same&&((s0.equipment||[]).some(e=>!e.deleted&&e.hidden&&whNorm(e.name)===whNorm(to))))return {error:"Ta nazwa jest w archiwum. Przywróć ją najpierw na dole strony."};
+      const isNew=!same;
+
+      const others=ms.filter(m=>m.type===from&&m.id!==card.id);
+      const hist=s0.history||[];
+      const cx=(s0.costs||{})[from]||{},cy=isNew?{}:((s0.costs||{})[to]||{});
+      const qtyFrom=whQty(s0,from),qtyTo=isNew?0:whQty(s0,to);
+      const full=others.filter(m=>!m.archived).length===0&&qtyFrom<=1;   // pod starą nazwą nie zostaje żadna sztuka
+      // "zawsze była jedna sztuka": wtedy wypożyczenia bez wybranej sztuki na pewno dotyczyły tej
+      const single=full&&!others.some(m=>m.retired)&&!(+cx.retiredPurchase>0)&&
+        hist.filter(h=>h.eq===from).every(h=>(+h.qty||1)===1&&(h.prev==null||+h.prev===1));
+
+      // ── wypożyczenia i wpisy w Finansach ──
+      let linked=0,moved=0,movedActive=0,ofCard=0,ofCardActive=0;
+      const newRentals=rs.map(r=>{
+        if(!r)return r;
+        const mine=r.machineId===card.id;
+        if(r.equipment!==from)return r;
+        if(!full&&!mine)return r;
+        const link=full&&!r.machineId&&(r.status==="aktywne"||single);
+        if(link)linked++;
+        moved++;if(r.status==="aktywne")movedActive++;
+        if(mine||link){ofCard++;if(r.status==="aktywne")ofCardActive++;}
+        return link?{...r,equipment:to,machineId:card.id}:{...r,equipment:to};
+      });
+      const movedIds=new Set([card.id,...(full?others.map(m=>m.id):[])]);
+      const saleIds=new Set([...movedIds].map(id=>"sprzedaz-"+id));
+      let finChanged=false;
+      const newFinances=fs.map(f=>{
+        if(!f||!((full&&f.eq===from)||saleIds.has(f.sourceId)))return f;
+        finChanged=true;return {...f,eq:to};
+      });
+
+      // ── karty: nazwa, wymiary, cena i ślad starej nazwy ──
+      const unitFrom=+cx.purchase||0;
+      const unitTo=isNew?unitFrom:(+cy.purchase||0);
+      let priceFromModel=0;
+      const newMachines=ms.map(m=>{
+        if(!movedIds.has(m.id))return m;
+        const o={...m,type:to};
+        if(!(+m.price>0)){
+          if(unitFrom>0&&unitFrom!==unitTo)o.price=unitFrom;   // ta sama kwota w inwestycji co przed przeniesieniem
+          else if(!(unitFrom>0)&&unitTo>0&&(!m.archived||m.retired))priceFromModel=unitTo;
+        }
+        if(m.id===card.id){
+          const sw=m.seatWidth||(s0.seatWidth||{})[from]||"",tw=m.totalWidth||(s0.totalWidth||{})[from]||"";
+          if(sw||tw){o.seatWidth=String(sw);o.totalWidth=String(tw);}
+          o.notes=(m.notes?m.notes+" · ":"")+"Wcześniej: "+from;
+        }
+        return o;
+      });
+
+      // ── liczba sztuk i jej historia ──
+      const startFrom=whStartOf(s0,rs,from),startTo=isNew?"":whStartOf(s0,rs,to);
+      const capFrom=d=>(!startFrom||d>=startFrom)?whCapAt(s0,from,d):0;
+      const capTo=d=>isNew?0:((!startTo||d>=startTo)?whCapAt(s0,to,d):0);
+      const firstOfCard=rs.filter(r=>r&&r.machineId===card.id&&r.startDate&&!r.reserved).reduce((m,r)=>(!m||r.startDate<m)?r.startDate:m,"");
+      let since=startFrom;   // od kiedy ta jedna sztuka liczy się w pojemności (przy przeniesieniu części)
+      if(card.purchaseDate&&card.purchaseDate>since)since=card.purchaseDate;
+      if(firstOfCard&&firstOfCard<since)since=firstOfCard;
+      if(since>today)since=today;
+      const taken=d=>full?capFrom(d):((!since||d>=since)?1:0);
+      const points=["0000-01-01",startFrom,startTo,full?"":since,today,...hist.filter(h=>h.eq===from||h.eq===to).map(h=>h.from)].filter(d=>d&&d<=today);
+      const histTo=whBuildHistory(to,points,d=>capTo(d)+taken(d));
+      const histFrom=full?[]:whBuildHistory(from,points,d=>{const c=capFrom(d);return c-((taken(d)&&c>=2)?1:0);});
+      const s={...s0};
+      s.history=[...hist.filter(h=>h.eq!==from&&h.eq!==to),...histFrom,...histTo];
+      s.qty={...(s0.qty||{}),[to]:qtyTo+(full?qtyFrom:1)};
+      if(!full)s.qty[from]=Math.max(1,qtyFrom-1);
+      const startNew=[startTo,full?startFrom:since].filter(Boolean).sort()[0]||"";
+      if(startNew&&(isNew||startNew!==startTo))s.addedDate={...(s0.addedDate||{}),[to]:startNew};
+
+      // ── koszty, uwagi, ustawienia nazwy ──
+      const costs={...(s0.costs||{})};
+      const repairsFrom=full?(cx.repairs||[]).map(r=>{
+        if(!single||!card.code)return r;   // naprawa "całego sprzętu" o jednej sztuce: dopisujemy, której dotyczyła
+        const n=r.notes!=null?r.notes:(r.desc||"");
+        return {...r,notes:(n?n+" ":"")+"("+card.code+")"};
+      }):[];
+      if(full||isNew){
+        costs[to]={...(full?cx:{}),...cy,purchase:unitTo,repairs:[...(cy.repairs||[]),...repairsFrom]};
+        const kept=(+cy.retiredPurchase||0)+(full?(+cx.retiredPurchase||0):0);
+        if(kept>0)costs[to].retiredPurchase=kept;
+      }
+      const issues={...(s0.issues||{})};
+      const list=issues[from]||[];
+      const goes=list.filter(i=>full||i.machineId===card.id)
+        .map(i=>(full&&!i.machineId&&(single||!i.done))?{...i,machineId:card.id}:i);
+      if(goes.length){
+        issues[to]=[...(issues[to]||[]),...goes];
+        if(!full)issues[from]=list.filter(i=>i.machineId!==card.id);
+      }
+      if(isNew){
+        const di=(s0.durationInclude||{})[from];
+        if(di!==undefined)s.durationInclude={...(s0.durationInclude||{}),[to]:di};
+      }
+      const catalog=s0.equipment||[];
+      s.equipment=active.includes(to)&&whCatOf(s0,to)?catalog:[...catalog.filter(e=>e.name!==to),{name:to,category:"wozki",hidden:false}];
+      if(full){
+        delete costs[from];delete issues[from];
+        ["qty","addedDate","seatWidth","totalWidth","durationInclude"].forEach(k=>{if(s[k]&&typeof s[k]==="object"){const c={...s[k]};delete c[from];s[k]=c;}});
+        if(s.order){const o={};Object.keys(s.order).forEach(g=>{o[g]=(s.order[g]||[]).filter(n=>n!==from);});s.order=o;}
+        if(typeof s[from]==="number")delete s[from];
+        s.equipment=[...s.equipment.filter(e=>e.name!==from),{name:from,category:whCatOf(s0,from)||"wozki",hidden:true,deleted:true}];
+      }
+      s.costs=costs;s.issues=issues;
+
+      const info={code:card.code||"(bez kodu)",from,to,isNew,full,
+        ofCard,ofCardActive,linked,others:moved-ofCard,othersActive:movedActive-ofCardActive,
+        srv:(card.serviceLog||[]).length,issues:goes.length,
+        repairs:repairsFrom.length,archived:full?others.length:0,
+        left:full?0:qtyFrom-1,
+        leftUnlinked:full?0:rs.filter(r=>r&&r.equipment===from&&r.status==="aktywne"&&!r.machineId).length,
+        priceFromModel};
+      return {stock:s,machines:newMachines,rentals:newRentals,finances:finChanged?newFinances:fs,info};
+    }
+
     // ── Usuwanie na stałe (tylko z archiwum) ──────────────────────────────────────
     // Typ sprzętu: znika cała jego konfiguracja (liczba sztuk, daty, koszty, historia pojemności, uwagi, kolejność) oraz jego karty.
     // Wypożyczenia z historii NIE są ruszane (zostają z nazwą sprzętu). W katalogu zostaje jeden "nagrobek" {deleted:true},
