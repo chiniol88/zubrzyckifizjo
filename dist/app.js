@@ -343,7 +343,6 @@ function App(_ref) {
     setMachines: setMachines,
     stock: stock,
     setStock: setStock,
-    finances: finances,
     setFinances: setFinances,
     goToRental: function goToRental(id) {
       return _goToRental(id, "magazyn");

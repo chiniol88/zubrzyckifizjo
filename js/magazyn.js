@@ -52,7 +52,7 @@
       </Modal>;
     }
 
-    function Magazyn({rentals,setRentals,machines,setMachines,stock,setStock,finances,setFinances,goToRental}) {
+    function Magazyn({rentals,setRentals,machines,setMachines,stock,setStock,setFinances,goToRental}) {
       const dk=useContext(DarkCtx);
       const demo=useDemo();
       const today=todayLocal();
@@ -66,8 +66,6 @@
       const [srvEdit,setSrvEdit]=useState(null);   // poprawa istniejącego wpisu serwisu
       const [issueForm,setIssueForm]=useState(null);
       const [retireForm,setRetireForm]=useState(null);
-      const [moveForm,setMoveForm]=useState(null);   // "Przenieś do modelu": {id,target,name}
-      const sec=useContext(SecCtx);
       const [typeForm,setTypeForm]=useState(null);
       const [confirmDel,setConfirmDel]=useState(null);
       const [confirmPurge,setConfirmPurge]=useState(null);
@@ -159,19 +157,6 @@
         const rc=(machines||[]).find(m=>m.id===f.id);
         if(res.sale>0&&rc)setFinances(fs=>[{id:Date.now()+Math.random(),sourceId:"sprzedaz-"+f.id,eq:rc.type,date:res.date,type:"przychód",category:"Inne",amount:res.sale,description:"Sprzedaż sprzętu – "+(rc.code||"bez kodu")+" · "+rc.type},...(fs||[])]);
         setStock(res.stock);setMachines(res.machines);setRetireForm(null);setSelCard(null);flash(res.sale>0?"Sztuka wycofana, sprzedaż dodana do Finansów":"Sztuka wycofana");
-      };
-      // ── przeniesienie sztuki pod inną nazwę (tylko wózki); plan liczy whMoveCard, także do podglądu ──
-      const MOVE_NEW="__nowa__";
-      const openMove=c=>{setFormError("");setMoveForm({id:c.id,target:"",name:""});};
-      const moveName=moveForm?(moveForm.target===MOVE_NEW?moveForm.name:moveForm.target):"";
-      const movePlan=moveName.trim()?whMoveCard(stock,machines,rentals,finances,moveForm.id,moveName,today):null;
-      const doMove=()=>{
-        const res=movePlan;
-        if(!res||res.error)return;
-        if(sec&&sec.safetyBackup)sec.safetyBackup("przeniesieniem-"+res.info.code);   // plik ze stanem sprzed zmiany
-        setStock(res.stock);setMachines(res.machines);setRentals(res.rentals);
-        if(res.finances!==finances)setFinances(res.finances);
-        setMoveForm(null);setOpen(o=>({...o,[res.info.to]:true}));flash("Przeniesiono "+res.info.code+" do: "+res.info.to);
       };
       const doRestore=id=>{
         const res=whRestoreCard(stock,machines,id,today);
@@ -379,7 +364,6 @@
             {history.length>8&&<div style={{fontSize:11,color:subC,marginTop:4}}>…i {history.length-8} wcześniejszych</div>}
             <div style={{display:"flex",gap:8,marginTop:12,flexWrap:"wrap"}}>
               <Btn small variant="secondary" onClick={()=>openEditCard(c)}>Edytuj</Btn>
-              {categoryOf(c.type)==="wozki"&&<Btn small variant="secondary" onClick={()=>openMove(c)}>Przenieś do modelu</Btn>}
               <Btn small variant="secondary" onClick={()=>{setFormError("");setRetireForm({id:c.id,date:today,reason:"",sale:""});}}>Wycofaj sztukę</Btn>
               {canDelete&&<Btn small variant="danger" onClick={()=>setConfirmDel(c.id)}>Usuń kartę</Btn>}
             </div>
@@ -616,34 +600,6 @@
           {formError&&<div style={{fontSize:12,color:"#E05C5C",marginBottom:12}}>{formError}</div>}
           <Btn variant="danger" style={{width:"100%",justifyContent:"center"}} onClick={doRetire}>Wycofaj sztukę</Btn>
         </Modal>}
-
-        {moveForm&&(()=>{
-          const card=(machines||[]).find(m=>m.id===moveForm.id);
-          if(!card)return null;
-          const targets=activeNames.filter(n=>categoryOf(n)==="wozki"&&n!==card.type);
-          const i=movePlan&&!movePlan.error?movePlan.info:null;
-          const warn={color:"#D9822B",marginTop:6};
-          return <Modal title="Przenieś do modelu" onClose={()=>setMoveForm(null)}>
-            <div style={{fontSize:13,color:"#7A8FA6",marginBottom:14}}>{card.code||"(bez kodu)"} · teraz: {card.type}</div>
-            <Sel label="Nowy model" value={moveForm.target} onChange={v=>setMoveForm(f=>({...f,target:v}))} options={[{value:"",label:"— wybierz —"},...targets.map(n=>({value:n,label:n})),{value:MOVE_NEW,label:"+ inna nazwa…"}]}/>
-            {moveForm.target===MOVE_NEW&&<Inp label="Nazwa modelu" value={moveForm.name} onChange={v=>setMoveForm(f=>({...f,name:v}))} placeholder="np. Wózek Vermeiren D200"/>}
-            {movePlan&&movePlan.error&&<div style={{fontSize:12,color:"#E05C5C",margin:"-4px 0 12px"}}>{movePlan.error}</div>}
-            {i&&<div style={{background:boxBg,borderRadius:12,padding:"10px 14px",marginBottom:12,fontSize:13,lineHeight:1.55}}>
-              <div style={{fontWeight:700,marginBottom:2}}>Co przejdzie do „{i.to}”{i.isNew?" (nowa nazwa)":""}</div>
-              <div>• sztuka {i.code}: numer, wymiary, numer fabryczny, cena, notatki</div>
-              <div>• jej wypożyczenia: {i.ofCard}{i.ofCardActive>0?" (trwające: "+i.ofCardActive+")":""}</div>
-              <div>• jej wpisy serwisowe: {i.srv}, uwagi: {i.issues}</div>
-              {i.full&&i.others>0&&<div>• pozostałe wypożyczenia spod „{i.from}”: {i.others}</div>}
-              {i.full&&i.repairs>0&&<div>• naprawy spod „{i.from}”: {i.repairs}</div>}
-              {i.full&&i.archived>0&&<div>• sztuki z archiwum: {i.archived}</div>}
-              <div style={{marginTop:6,color:subC}}>{i.full?"Pod „"+i.from+"” nic nie zostaje, więc ta nazwa zniknie z listy.":"Pod „"+i.from+"” zostaje szt.: "+i.left+". Ich dane zostają tam."}</div>
-              {i.leftUnlinked>0&&<div style={warn}>Pod „{i.from}” są trwające wypożyczenia bez wybranej sztuki ({i.leftUnlinked}). Jeśli któreś dotyczy {i.code}, najpierw wybierz w nim tę sztukę.</div>}
-              {i.priceFromModel>0&&<div style={warn}>Ta sztuka nie ma ceny zakupu, więc w Statystykach policzy się cena modelu{demo?"":": "+i.priceFromModel+" zł"}.</div>}
-            </div>}
-            <div style={{fontSize:12,color:"#7A8FA6",marginBottom:12}}>Przed przeniesieniem apka pobierze plik z kopią danych.</div>
-            <Btn disabled={!i} style={{width:"100%",justifyContent:"center"}} onClick={doMove}>Przenieś</Btn>
-          </Modal>;
-        })()}
 
         {confirmDel!==null&&<Modal title="Usunąć kartę?" onClose={()=>setConfirmDel(null)}>
           <div style={{fontSize:14,color:"#7A8FA6",marginBottom:16}}>Karta zniknie, ale sztuka nie: wróci do "starszych sztuk bez karty" i liczba sztuk się nie zmieni. Karty z historią serwisu lub wypożyczeń usunąć się nie da.</div>

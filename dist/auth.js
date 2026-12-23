@@ -1489,10 +1489,7 @@ function AppWrapper() {
       markBackupDone();
     },
     buildBackup: buildBackup,
-    downloadJson: downloadJson,
-    safetyBackup: function safetyBackup(what) {
-      return downloadSafetyBackup("fizjo-backup-PRZED-" + String(what).replace(/[\\/:*?"<>|\s]+/g, "-") + "-" + new Date().toISOString().slice(0, 16).replace(":", "-") + ".json");
-    }
+    downloadJson: downloadJson
   };
 
   // Przypomnienie o kopii poza bazą: przy otwarciu apki, gdy ostatnia pobrana kopia jest starsza niż 7 dni (lub nigdy nie pobrano)
