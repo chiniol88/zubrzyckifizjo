@@ -438,6 +438,9 @@ function Magazyn(_ref4) {
   var flash = function flash(msg) {
     return setToast(msg);
   };
+  var makeLabel = function makeLabel(eq) {
+    return flash("Wzór etykiety jeszcze niewybrany");
+  }; // eq = model; tu dojdzie generowanie etykiet, gdy będzie wybrany wzór
   var who = function who(r) {
     return demo ? "[klient]" : r.patientName || "?";
   };
@@ -1680,6 +1683,16 @@ function Magazyn(_ref4) {
         fontFamily: "inherit"
       }
     }, "+"), "            "), /*#__PURE__*/React.createElement("div", {
+      style: {
+        marginTop: 10
+      }
+    }, /*#__PURE__*/React.createElement(Btn, {
+      small: true,
+      variant: "secondary",
+      onClick: function onClick() {
+        return makeLabel(eq);
+      }
+    }, "\uD83C\uDFF7\uFE0F Generuj etykiet\u0119")), /*#__PURE__*/React.createElement("div", {
       style: {
         marginTop: 16,
         borderTop: "1px solid ".concat(lineC),

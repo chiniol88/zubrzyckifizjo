@@ -119,6 +119,7 @@
       const issuesOf=eq=>((((stock||{}).issues||{})[eq])||[]);
 
       const flash=msg=>setToast(msg);
+      const makeLabel=eq=>flash("Wzór etykiety jeszcze niewybrany");   // eq = model; tu dojdzie generowanie etykiet, gdy będzie wybrany wzór
       const who=r=>demo?"[klient]":(r.patientName||"?");
 
       // ── karty (sztuki z kodem) ──
@@ -421,6 +422,7 @@
               <button onClick={()=>changeQty(eq,-1)} style={{width:44,height:44,borderRadius:10,border:"1.5px solid #D9E2F0",background:dk?"#18202F":"#EFF3FA",fontSize:20,cursor:"pointer",color:dk?"#E8F5F5":"#1C2B3A",fontFamily:"inherit"}}>−</button>
               <span style={{fontSize:18,fontWeight:800,minWidth:28,textAlign:"center"}}>{qty}</span>
               <button onClick={()=>changeQty(eq,1)} style={{width:44,height:44,borderRadius:10,border:"1.5px solid #D9E2F0",background:dk?"#18202F":"#EFF3FA",fontSize:20,cursor:"pointer",color:dk?"#E8F5F5":"#1C2B3A",fontFamily:"inherit"}}>+</button>            </div>}
+            <div style={{marginTop:10}}><Btn small variant="secondary" onClick={()=>makeLabel(eq)}>🏷️ Generuj etykietę</Btn></div>
 
             <div style={{marginTop:16,borderTop:`1px solid ${lineC}`,paddingTop:12}}>
               <SectionLabel style={{marginBottom:6}}>Serwis i naprawy{entries.length>0?" ("+entries.length+")":""}</SectionLabel>
