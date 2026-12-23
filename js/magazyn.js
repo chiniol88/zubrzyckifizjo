@@ -119,6 +119,8 @@
       const issuesOf=eq=>((((stock||{}).issues||{})[eq])||[]);
 
       const flash=msg=>setToast(msg);
+      const sec=useContext(SecCtx);
+      const [histEq,setHistEq]=useState(null);   // „Ułóż historię”: model ambonki z otwartym podglądem
       const makeLabel=c=>flash("Etykieta "+(c.code||"(bez kodu)")+": wzór jeszcze niewybrany");   // c = karta sztuki (kod, wymiary); tu dojdzie generowanie etykiety, gdy będzie wybrany wzór
       const who=r=>demo?"[klient]":(r.patientName||"?");
 
@@ -235,6 +237,15 @@
       // ── typy sprzętu (katalog), kolejność, archiwum ──
       const setCatalog=fn=>setStock(s=>({...(s||{}),equipment:fn([...(((s||{}).equipment)||[])])}));
       const assignCategory=(name,category)=>setCatalog(cat=>{const i=cat.findIndex(x=>x.name===name);if(i>=0)cat[i]={...cat[i],category};else cat.push({name,category,hidden:false});return cat;});
+      // ── ułożenie historii ambonek: plan liczy whPlanHistory, tu tylko podgląd i zapis (najpierw kopia danych) ──
+      const historyPlan=eq=>whPlanHistory(stock,machines,rentals,eq,whCodePrefix(categoryOf(eq),eq),today,typePrice(eq));
+      const saveHistory=()=>{
+        const plan=historyPlan(histEq);
+        if(sec&&sec.safetyBackup)sec.safetyBackup("ulozeniem-historii");
+        setMachines(ms=>[...(ms||[]),...plan.newCards]);
+        setRentals(rs=>whApplyHistory(rs,plan));
+        setOpen(o=>({...o,[histEq]:true}));setHistEq(null);flash("Historia ułożona");
+      };
       const archiveType=name=>setCatalog(cat=>{const i=cat.findIndex(x=>x.name===name);if(i>=0)cat[i]={...cat[i],hidden:true};else cat.push({name,category:categoryOf(name),hidden:true});return cat;});
       const restoreType=name=>setStock(s=>({...(s||{}),equipment:(((s||{}).equipment)||[]).map(x=>x.name===name?{...x,hidden:false}:x)}));
       const moveType=(key,name,dir)=>setStock(s=>whMoveType(s,key,name,dir));
@@ -360,7 +371,7 @@
             <SectionLabel style={{marginBottom:6,marginTop:8}}>Kto miał tę sztukę</SectionLabel>
             {history.length===0&&<div style={{fontSize:12,color:subC,marginBottom:6}}>Jeszcze nie wypożyczana.</div>}
             {history.slice(0,8).map(r=><div key={r.id} onClick={()=>goToRental&&goToRental(r.id)} style={{fontSize:12,padding:"5px 0",borderBottom:`1px solid ${lineC}`,cursor:"pointer",display:"flex",justifyContent:"space-between",gap:8}}>
-              <span>{who(r)}</span><span style={{color:subC}}>{r.startDate||"?"} → {r.endDate||(r.status==="aktywne"?"trwa":"?")}</span>
+              <span>{who(r)}{r.machineGuessed?<span style={{color:subC}}> (przypuszczalnie)</span>:null}</span><span style={{color:subC}}>{r.startDate||"?"} → {r.endDate||(r.status==="aktywne"?"trwa":"?")}</span>
             </div>)}
             {history.length>8&&<div style={{fontSize:11,color:subC,marginTop:4}}>…i {history.length-8} wcześniejszych</div>}
             <div style={{display:"flex",gap:8,marginTop:12,flexWrap:"wrap"}}>
@@ -391,6 +402,7 @@
         const entries=whServiceEntries(stock,machines,eq);
         const shownEntries=allEntries[eq]?entries:entries.slice(0,5);
         const sw=seatWidth[eq],tw=totalWidth[eq];
+        const hist=cat==="balkoniki"&&/ambon/i.test(eq)?historyPlan(eq):null;
         return <Card key={eq} style={{padding:0,overflow:"hidden",marginBottom:10}}>
           <div onClick={()=>setOpen(o=>({...o,[eq]:!o[eq]}))} style={{padding:"13px 16px",cursor:"pointer",display:"flex",alignItems:"center",gap:10}}>
             <div style={{flex:1,minWidth:0}}>
@@ -425,6 +437,7 @@
               <button onClick={()=>changeQty(eq,1)} style={{width:44,height:44,borderRadius:10,border:"1.5px solid #D9E2F0",background:dk?"#18202F":"#EFF3FA",fontSize:20,cursor:"pointer",color:dk?"#E8F5F5":"#1C2B3A",fontFamily:"inherit"}}>+</button>
               {cat==="balkoniki"&&<Btn small variant="secondary" onClick={()=>openConvert(eq)}>Utwórz kartę</Btn>}
             </div>}
+            {hist&&hist.todo&&<div style={{marginTop:10}}><Btn small variant="secondary" onClick={()=>setHistEq(eq)}>🧩 Ułóż historię</Btn></div>}
 
             <div style={{marginTop:16,borderTop:`1px solid ${lineC}`,paddingTop:12}}>
               <SectionLabel style={{marginBottom:6}}>Serwis i naprawy{entries.length>0?" ("+entries.length+")":""}</SectionLabel>
@@ -648,6 +661,20 @@
           <Btn style={{width:"100%",justifyContent:"center"}} onClick={saveType}>Dodaj sprzęt</Btn>
         </Modal>}
 
+        {histEq&&(()=>{
+          const plan=historyPlan(histEq);
+          const who=r=>demo?"klient":(r.patientName||"?");
+          return <Modal title="Ułóż historię" onClose={()=>setHistEq(null)}>
+            <div style={{fontSize:12,color:subC,marginBottom:6}}>{histEq}</div>
+            {plan.rows.map(x=><div key={x.card.id} style={{display:"flex",justifyContent:"space-between",gap:10,fontSize:13,padding:"8px 0",borderBottom:`1px solid ${lineC}`}}>
+              <span><b>{x.card.code||"(bez kodu)"}</b>{x.isNew?" · nowa karta":""}{x.now?<span style={{color:subC}}> · teraz: {who(x.now)}</span>:null}</span>
+              <span style={{whiteSpace:"nowrap"}}>wypożyczeń: {x.count}</span>
+            </div>)}
+            {plan.left.length>0&&<div style={{fontSize:12,color:"#D9822B",marginTop:10}}>⚠ Bez sztuki zostanie: {plan.left.length} (nie udało się dopasować terminów)</div>}
+            {plan.several&&<div style={{fontSize:12,color:"#D9822B",marginTop:10}}>⚠ Zakończone będą oznaczone „przypuszczalnie”</div>}
+            <Btn style={{width:"100%",justifyContent:"center",marginTop:14}} onClick={saveHistory}>Pobierz kopię i zapisz</Btn>
+          </Modal>;
+        })()}
         {toast&&<Toast msg={toast} onDone={()=>setToast(null)}/>}
       </div>;
     }

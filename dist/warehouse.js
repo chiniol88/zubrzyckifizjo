@@ -373,6 +373,117 @@ function whValidMachineId(machines, eq, id) {
     return m.id === id && !m.archived && m.type === eq;
   }) ? id : null;
 }
+// ── Ułożenie historii sztuk: wypożyczenia bez wskazanej sztuki rozdzielamy na karty tak, żeby żadna nie była naraz u dwóch osób ──
+// Sprzęt jest poza magazynem od startu do odbioru (plannedReturn, inaczej endDate); trwające wypożyczenie nie ma końca.
+// Przy kilku identycznych sztukach dane nie mówią, która pojechała: zakończone dostają znacznik machineGuessed.
+function whSpan(r) {
+  if (!r.startDate) return null;
+  var open = r.status === "aktywne" && !r.reserved,
+    back = r.plannedReturn || r.endDate || "";
+  var end = open ? "9999-12-31" : back || (r.reserved ? "9999-12-31" : r.startDate);
+  return [r.startDate, end < r.startDate ? r.startDate : end];
+}
+function whPlanHistory(stock, machines, rentals, eq, prefix, today, price) {
+  var have = whCards(machines, eq).slice().sort(function (a, b) {
+    return (a.purchaseDate || "").localeCompare(b.purchaseDate || "") || String(a.code || "").localeCompare(String(b.code || ""), "pl", {
+      numeric: true
+    });
+  });
+  var all = _toConsumableArray(machines || []),
+    newCards = [];
+  for (var i = have.length; i < whQty(stock, eq); i++) {
+    // brakujące karty; liczba sztuk się nie zmienia
+    var card = whMakeCard(all, eq, {
+      code: whNextCode(all, prefix),
+      purchaseDate: (stock && stock.addedDate || {})[eq] || "",
+      price: price
+    }, today);
+    all.push(card);
+    newCards.push(card);
+  }
+  var cards = [].concat(_toConsumableArray(have), newCards);
+  var mine = (rentals || []).filter(function (r) {
+    return r && r.equipment === eq;
+  });
+  var busy = {};
+  cards.forEach(function (c) {
+    busy[c.id] = [];
+  });
+  mine.forEach(function (r) {
+    var s = busy[r.machineId] && whSpan(r);
+    if (s) busy[r.machineId].push(s);
+  });
+  var free = function free(c, s) {
+    return !busy[c.id].some(function (x) {
+      return x[0] < s[1] && s[0] < x[1];
+    });
+  }; // zwrot i wydanie tego samego dnia się nie kłócą
+  var lastBack = function lastBack(c, d) {
+    return busy[c.id].reduce(function (m, x) {
+      return x[1] <= d && x[1] > m ? x[1] : m;
+    }, "");
+  }; // "" = jeszcze nigdzie nie była
+  var assign = {},
+    left = [];
+  mine.filter(function (r) {
+    return !r.machineId && !r.reserved && (r.status === "aktywne" || r.status === "zakończone");
+  }).sort(function (a, b) {
+    return (a.startDate || "").localeCompare(b.startDate || "") || a.id - b.id;
+  }).forEach(function (r) {
+    var s = whSpan(r);
+    // najpierw tylko sztuki, które wtedy już były w firmie; gdy to nie wystarcza, historia liczby sztuk jest niepełna
+    var ok = s ? cards.slice(0, whCapAt(stock, eq, s[0])).filter(function (c) {
+      return free(c, s);
+    }) : [];
+    if (s && !ok.length) ok = cards.filter(function (c) {
+      return free(c, s);
+    });
+    if (!ok.length) {
+      left.push(r);
+      return;
+    }
+    var pick = ok.reduce(function (best, c) {
+      return lastBack(c, s[0]) < lastBack(best, s[0]) ? c : best;
+    }); // ta, która najdłużej stała w magazynie
+    busy[pick.id].push(s);
+    assign[r.id] = pick.id;
+  });
+  var several = cards.length > 1 || (machines || []).some(function (m) {
+    return m.type === eq && m.retired;
+  }); // jest z czego wybierać = zgadujemy
+  var rows = cards.map(function (c) {
+    return {
+      card: c,
+      isNew: newCards.includes(c),
+      count: Object.values(assign).filter(function (id) {
+        return id === c.id;
+      }).length,
+      now: mine.find(function (r) {
+        return r.status === "aktywne" && !r.reserved && (r.machineId === c.id || assign[r.id] === c.id);
+      }) || null
+    };
+  });
+  return {
+    newCards: newCards,
+    assign: assign,
+    left: left,
+    rows: rows,
+    several: several,
+    todo: newCards.length > 0 || Object.keys(assign).length > 0
+  };
+}
+// Zapis planu: tylko do wypożyczeń, które nadal nie mają sztuki
+var whApplyHistory = function whApplyHistory(rentals, plan) {
+  return (rentals || []).map(function (r) {
+    var id = plan.assign[r.id];
+    if (!id || r.machineId) return r;
+    return _objectSpread(_objectSpread({}, r), {}, {
+      machineId: id
+    }, plan.several && r.status !== "aktywne" ? {
+      machineGuessed: true
+    } : {});
+  });
+};
 // Koszt zakupu typu: sztuki z ceną wg karty, pozostałe wg domyślnej ceny typu (bez kart wynik = cena × liczba sztuk, jak dawniej)
 // Wycofane sztuki (sprzedane, zepsute) NIE znikają z kosztu: ich cena zakupu zostaje w inwestycji, żeby zwrot (Opłacalność) był prawdziwy.
 // Koszt wycofanej sztuki = jej cena z karty albo (gdy brak) domyślna cena typu; po trwałym usunięciu karty z archiwum koszt jest

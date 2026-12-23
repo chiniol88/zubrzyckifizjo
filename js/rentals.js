@@ -406,7 +406,7 @@
               <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:16}}>
                 <div>
                   <div style={{fontFamily:"'Syne',sans-serif",fontSize:22,fontWeight:800}}>{r.equipment||"❓ Do ustalenia"}</div>
-                  {(()=>{const rc=r.machineId?machines.find(m=>m.id===r.machineId):null;return rc?<div style={{fontSize:13,color:"#7A8FA6",marginBottom:6}}>Sztuka: <b>{rc.code||"(bez kodu)"}</b>{whWidthText(rc)?" · "+whWidthText(rc):""}{rc.serialNo?" · nr fabryczny "+rc.serialNo:""}</div>:null;})()}
+                  {(()=>{const rc=r.machineId?machines.find(m=>m.id===r.machineId):null;return rc?<div style={{fontSize:13,color:"#7A8FA6",marginBottom:6}}>Sztuka: <b>{rc.code||"(bez kodu)"}</b>{r.machineGuessed?" (przypuszczalnie)":""}{whWidthText(rc)?" · "+whWidthText(rc):""}{rc.serialNo?" · nr fabryczny "+rc.serialNo:""}</div>:null;})()}
                   {r.renewable?<Badge color="#7C6AF4">🔄 Odnawialne miesięcznie</Badge>:dl!==null&&<Badge color={ov?"#E05C5C":dl<7?"#F4A261":"#3DAA72"}>{ov?Math.abs(dl)+"d po terminie":dl===0?"Termin dziś!":dl+" dni"}</Badge>}
                 </div>
                 <div style={{display:"flex",gap:6}}>
@@ -781,6 +781,7 @@
               // nazwisko zmienione na osobę bez karty: nie zostawiamy numeru poprzedniej
               const patientId=pat?.id||(ef.patientName===cur?.patientName?ef.patientId:null)||null;
               const u={...ef,amount:raw,amountPaid:newPaid,patientId,machineId:whValidMachineId(machines,ef.equipment,ef.machineId)};
+              if((u.machineId||null)!==(cur?.machineId||null))u.machineGuessed=false;   // sztuka wskazana ręcznie przestaje być zgadywana
               const emailTyped=u.email;delete u.email;   // e-mail idzie do karty pacjenta, nie do wypożyczenia
               if(cur&&cur.transportPaid&&!(+u.transport>0)){u.transportPaid=false;u.transportPaidDate=null;}   // transport wyzerowany po opłaceniu: wpis finansowy znika (niżej), opłacenie się cofa
               rentalEmailToPatient(setPatients,u.patientId,u.patientName,emailTyped);
