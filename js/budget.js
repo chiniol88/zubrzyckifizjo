@@ -229,9 +229,6 @@
 
       const [selMonth,setSelMonth]=useState(()=>todayLocal().slice(0,7));
       const [showCatMgr,setShowCatMgr]=useState(false);
-      const [showScanner,setShowScanner]=useState(false);
-      const receiptMemory=useMemo(()=>budget.receiptMemory||{},[budget]);
-      const setReceiptMemory=(m)=>setBudget(b=>({...b,receiptMemory:m}));
       const [showAdd,setShowAdd]=useState(null); // "income"|"expense"
       const [editItem,setEditItemState]=useState(null);
       // klik w wiersz serwisu otwiera okno serwisu zamiast zwykłego formularza wydatku
@@ -526,16 +523,6 @@
       const diffInc=prevTotalInc>0?Math.round((totalInc-prevTotalInc)/prevTotalInc*100):null;
       const diffExp=prevTotalExp>0?Math.round((totalExp-prevTotalExp)/prevTotalExp*100):null;
 
-      const onScannerConfirm=(items,date)=>{
-        const targetMonth=date?date.slice(0,7):selMonth;
-        setBudget(b=>{
-          const prev=b.months||{};
-          const cur=prev[targetMonth]||{income:[],expenses:[]};
-          return {...b,months:{...prev,[targetMonth]:{...cur,expenses:[...(cur.expenses||[]),...items.map(i=>({id:Date.now()+Math.random(),cat:i.cat,subcat:i.subcat||"",desc:i.desc,amount:i.amount,date}))]}}};
-        });
-        setShowScanner(false);
-      };
-
       // Year summary
       const yearMonths=useMemo(()=>{
         const yr=selMonth.slice(0,4);
@@ -678,9 +665,8 @@
           </div>}
         </div>}
 
-        <div style={{display:"grid",gridTemplateColumns:"repeat(5,1fr)",gap:8,marginBottom:12}}>
+        <div style={{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:8,marginBottom:12}}>
           {[
-            {icon:"📷",label:"Paragon",onClick:()=>setShowScanner(true),active:false,color:"#3E6FB0"},
             {icon:"⚖️",label:"Porównaj",onClick:()=>setShowCompare(v=>!v),active:showCompare,color:"#2E86AB"},
             {icon:"📅",label:"Rok "+selMonth.slice(0,4),onClick:()=>setShowYear(v=>!v),active:showYear,color:"#3E6FB0"},
             {icon:"↻",label:"Cykliczne",onClick:()=>setShowRecurringList(v=>!v),active:showRecurringList,color:"#8B5CF6"},
@@ -1014,17 +1000,6 @@
           onSave={(f)=>{setBudget(b=>({...b,recurring:(b.recurring||[]).map(r=>r.id===editRecurring.id?{...r,...f,amount:+f.amount}:r)}));setEditRecurring(null);}}
           onDelete={()=>deleteRecurring(editRecurring.id)}
           onClose={()=>setEditRecurring(null)}
-        />}
-
-        {showScanner&&<ReceiptScanner
-          onClose={()=>setShowScanner(false)}
-          onConfirm={onScannerConfirm}
-          expCats={expCats}
-          incCats={incCats}
-          memory={receiptMemory}
-          setMemory={setReceiptMemory}
-          selMonth={selMonth}
-          existingExpenses={(monthData.expenses||[])}
         />}
 
         {showCatMgr&&<Modal title="Zarządzaj kategoriami" onClose={()=>setShowCatMgr(false)}>

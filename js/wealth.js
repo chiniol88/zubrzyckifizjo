@@ -109,8 +109,9 @@
         });
       };
 
-      const Section=({kind,label,color})=>(
-        <div style={{marginBottom:20}}>
+      // zwykła funkcja, nie komponent: komponent tworzony w środku powstawałby od nowa przy każdej literze i kursor skakał na koniec
+      const section=(kind,label,color)=>(
+        <div key={kind} style={{marginBottom:20}}>
           <div style={{fontSize:12,fontWeight:700,color,textTransform:"uppercase",letterSpacing:.5,marginBottom:8}}>{label}</div>
           {(wealth.categories[kind]||[]).map((c,i,arr)=>(
             <div key={c.id} style={{display:"flex",alignItems:"center",gap:6,padding:"8px 10px",border:`1px solid ${border}`,borderRadius:10,marginBottom:6,background:dk?"#111826":"#F7F9FB"}}>
@@ -144,8 +145,8 @@
       );
 
       return <Modal title="Zarządzaj kategoriami" onClose={onClose}>
-        <Section kind="assets" label="Aktywa" color="#3DAA72"/>
-        <Section kind="liabilities" label="Zobowiązania" color="#E05C5C"/>
+        {section("assets","Aktywa","#3DAA72")}
+        {section("liabilities","Zobowiązania","#E05C5C")}
       </Modal>;
     }
 

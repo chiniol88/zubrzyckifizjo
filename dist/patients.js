@@ -441,7 +441,7 @@ function rentalMoney(r) {
     return e && _typeof(e) === "object";
   });
   var extDue = exts.reduce(function (s, e) {
-    return s + (+e.amountDue || +e.amount || 0);
+    return s + extDueOf(e);
   }, 0);
   return {
     exts: exts,
@@ -803,8 +803,7 @@ function Patients(_ref6) {
     })));
   };
   // czy wiersz finansów (po sourceId) pochodzi z wizyty/wypożyczenia/wózka tego pacjenta
-  var ownSidMatcher = function ownSidMatcher(pid, pn) {
-    var mineR = ownerOf(pid, pn);
+  var ownSidMatcher = function ownSidMatcher(mineR) {
     var vids = new Set(visits.filter(mineR).map(function (v) {
       return "visit-" + v.id;
     }));
@@ -891,15 +890,10 @@ function Patients(_ref6) {
     setSelId(null);
     return null;
   }
-  var patVisits = pat ? visits.filter(function (v) {
-    return v.patientId === pat.id || v.patientName === pat.name && !v.patientId;
-  }) : [];
-  var patRentals = pat ? rentals.filter(function (r) {
-    return r.patientId === pat.id || r.patientName === pat.name;
-  }) : [];
-  var patWozki = pat ? (nfzCases || []).filter(function (c) {
-    return c.patientId === pat.id || c.patientName === pat.name;
-  }) : [];
+  var patOwns = pat ? ownerOf(pat.id, pat.name) : null;
+  var patVisits = pat ? visits.filter(patOwns) : [];
+  var patRentals = pat ? rentals.filter(patOwns) : [];
+  var patWozki = pat ? (nfzCases || []).filter(patOwns) : [];
   var history = [].concat(_toConsumableArray(patVisits.map(function (v) {
     return _objectSpread(_objectSpread({}, v), {}, {
       _t: "v",
@@ -1531,8 +1525,8 @@ function Patients(_ref6) {
             borderTop: "1px solid #E3DDFB"
           }
         }, mo.exts.map(function (e, i) {
-          var due = +e.amountDue || +e.amount || 0,
-            pd = +e.amountPaid || 0;
+          var due = extDueOf(e),
+            pd = extPaidOf(e);
           return /*#__PURE__*/React.createElement("div", {
             key: e.id || i,
             style: {
@@ -1769,15 +1763,24 @@ function Patients(_ref6) {
             }) : p;
           });
         });
+        // rekordy tej karty: po numerze, a bez numeru po starej nazwie, o ile nie nosi jej też druga karta (imiennik)
+        var twin = patients.some(function (p) {
+          return p.id !== _pid && p.name === _old;
+        });
+        var mine = twin ? function (x) {
+          return x.patientId === _pid;
+        } : ownerOf(_pid, _old);
+        var relink = function relink(x) {
+          return mine(x) ? _objectSpread(_objectSpread({}, x), {}, {
+            patientName: _new,
+            patientId: _pid
+          }) : x;
+        };
         if (_new !== _old) {
           setVisits(function (vs) {
-            return vs.map(function (v) {
-              return v.patientId === _pid ? _objectSpread(_objectSpread({}, v), {}, {
-                patientName: _new
-              }) : v;
-            });
+            return vs.map(relink);
           });
-          var _mineSid = ownSidMatcher(_pid, _old);
+          var _mineSid = ownSidMatcher(mine);
           setFinances(function (fs) {
             return fs.map(function (f) {
               return f.description && _old && _mineSid(f.sourceId) ? _objectSpread(_objectSpread({}, f), {}, {
@@ -1786,22 +1789,12 @@ function Patients(_ref6) {
             });
           });
         }
-        // dowiąż patientId + zaktualizuj nazwę wszędzie, gdzie ta osoba jest rozpoznana (po ID lub starej nazwie)
+        // dowiąż patientId + zaktualizuj nazwę w wypożyczeniach i wózkach
         setRentals(function (rs) {
-          return rs.map(function (r) {
-            return r.patientId === _pid || r.patientName === _old ? _objectSpread(_objectSpread({}, r), {}, {
-              patientName: _new,
-              patientId: _pid
-            }) : r;
-          });
+          return rs.map(relink);
         });
         if (setNfzCases) setNfzCases(function (cs) {
-          return (cs || []).map(function (c) {
-            return c.patientId === _pid || c.patientName === _old ? _objectSpread(_objectSpread({}, c), {}, {
-              patientName: _new,
-              patientId: _pid
-            }) : c;
-          });
+          return (cs || []).map(relink);
         });
         var pending = syncContactOnSave({
           kind: "patient",
@@ -2008,11 +2001,11 @@ function Patients(_ref6) {
       placeholder: "Przebieg wizyty, zalecenia..."
     }), /*#__PURE__*/React.createElement(Btn, {
       onClick: function onClick() {
-        var nv = _objectSpread(_objectSpread({
+        if (negativeAmount(vf.price)) return;
+        var nv = _objectSpread(_objectSpread({}, vf), {}, {
           id: Date.now(),
           patientId: pat.id,
-          patientName: pat.name
-        }, vf), {}, {
+          patientName: pat.name,
           price: +vf.price
         });
         setVisits(function (vs) {
@@ -2112,6 +2105,7 @@ function Patients(_ref6) {
       placeholder: "Przebieg wizyty, zalecenia..."
     }), /*#__PURE__*/React.createElement(Btn, {
       onClick: function onClick() {
+        if (negativeAmount(editV.price)) return;
         var u = _objectSpread(_objectSpread({}, editV), {}, {
           price: +editV.price
         });
@@ -2137,11 +2131,7 @@ function Patients(_ref6) {
         marginBottom: 8
       },
       onClick: function onClick() {
-        setVf(_objectSpread(_objectSpread({}, editV), {}, {
-          date: todayLocal(),
-          status: "zaplanowana",
-          price: String(editV.price)
-        }));
+        setVf(visitCopy(editV));
         setEditV(null);
         setShowAddV(true);
       }
@@ -2769,6 +2759,7 @@ function Patients(_ref6) {
       justifyContent: "center"
     },
     onClick: function onClick() {
+      if (negativeAmount(quickV.price)) return;
       var nv = _objectSpread(_objectSpread({}, quickV), {}, {
         id: Date.now(),
         price: +quickV.price

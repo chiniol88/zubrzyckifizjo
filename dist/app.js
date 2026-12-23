@@ -233,6 +233,7 @@ function App(_ref) {
     onAddRental: goToAddRental,
     nfzCases: nfzCases,
     goToWozki: goToWozki,
+    goToPatient: goToPatient,
     todos: todos,
     setTodos: setTodos,
     events: events,

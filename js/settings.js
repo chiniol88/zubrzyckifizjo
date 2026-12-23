@@ -19,7 +19,21 @@
       </div>;
     }
 
-    function SecuritySection({dk,txt,sub,Row,Sec}) {
+    // Ramki Ustawień. Zdefiniowane poza Settings: komponent tworzony w środku powstawałby od nowa przy każdej zmianie
+    // ustawień i zabierał fokus z pola, w którym właśnie się pisze
+    function SettingsSec({title,children}) {
+      const dk=useContext(DarkCtx);
+      return <div style={{background:dk?"#111826":"#fff",borderRadius:16,padding:"4px 16px",marginBottom:12}}><div style={{fontSize:11,fontWeight:700,color:"#7A8FA6",letterSpacing:1,paddingTop:12,paddingBottom:4}}>{title}</div>{children}</div>;
+    }
+    function SettingsRow({label,children}) {
+      const dk=useContext(DarkCtx);
+      return <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"14px 0",borderBottom:`1px solid ${dk?"#1A2840":"#F0F4F8"}`}}><span style={{fontSize:14,color:dk?"#E8F5F5":"#1C2B3A"}}>{label}</span>{children}</div>;
+    }
+    function SettingsToggle({val,onToggle}) {
+      return <div onClick={onToggle} style={{width:44,height:24,borderRadius:12,background:val?"#3E6FB0":"#D0DCE8",cursor:"pointer",position:"relative",transition:"background 0.2s"}}><div style={{position:"absolute",top:3,left:val?23:3,width:18,height:18,borderRadius:"50%",background:"#fff",transition:"left 0.2s",boxShadow:"0 1px 4px rgba(0,0,0,0.2)"}}/></div>;
+    }
+
+    function SecuritySection({dk,txt,sub}) {
       const sec=useContext(SecCtx);
       const [wiz,setWiz]=useState(null);           // null | {step,...}
       const [msg,setMsg]=useState("");
@@ -78,17 +92,17 @@
 
       const stepBox=(children)=><Modal title="Włączanie szyfrowania danych" onClose={()=>{if(!busy)setWiz(null);}}>{children}</Modal>;
       return <>
-        <Sec title="BEZPIECZEŃSTWO DANYCH">
-          <Row label="Szyfrowanie danych w bazie">
+        <SettingsSec title="BEZPIECZEŃSTWO DANYCH">
+          <SettingsRow label="Szyfrowanie danych w bazie">
             {on?<span style={{fontSize:13,color:"#3DAA72",fontWeight:700}}>✓ włączone</span>
                :sec.state==="locked"?<span style={{fontSize:13,color:"#E05C5C",fontWeight:700}}>zablokowane</span>
                :<button onClick={startWizard} style={btn("#3E6FB0","#fff")}>Włącz…</button>}
-          </Row>
+          </SettingsRow>
           {!on&&sec.state==="off"&&<div style={{...note,paddingTop:10}}>Dane są dziś zapisane w bazie jawnym tekstem (chroni je logowanie). Szyfrowanie sprawia, że w bazie, w historii zmian i w kopiach leży nieczytelny szyfr, a klucz masz tylko Ty.</div>}
           {on&&<>
-            <Row label="Sprawdź szyfrowanie"><button onClick={runAudit} disabled={busy} style={btn("#E1E9F5","#3E6FB0")}>{busy?"…":"Sprawdź"}</button></Row>
+            <SettingsRow label="Sprawdź szyfrowanie"><button onClick={runAudit} disabled={busy} style={btn("#E1E9F5","#3E6FB0")}>{busy?"…":"Sprawdź"}</button></SettingsRow>
             {audit&&<div style={{...note,paddingTop:8}}>{audit.error?"Nie udało się sprawdzić.":("Zaszyfrowane: "+audit.enc.length+" zbiorów"+(audit.plain.length?" · NIEzaszyfrowane: "+audit.plain.join(", "):"")+(audit.missing.length?" · jeszcze puste: "+audit.missing.length:"")+(audit.unreadable.length?" · nieodczytane: "+audit.unreadable.length:""))}</div>}
-            <Row label="Zmień hasło szyfrowania"><button onClick={()=>setPw({...pw,open:!pw.open,err:""})} style={btn("#E1E9F5","#3E6FB0")}>{pw.open?"Anuluj":"Zmień"}</button></Row>
+            <SettingsRow label="Zmień hasło szyfrowania"><button onClick={()=>setPw({...pw,open:!pw.open,err:""})} style={btn("#E1E9F5","#3E6FB0")}>{pw.open?"Anuluj":"Zmień"}</button></SettingsRow>
             {pw.open&&<div style={{padding:"12px 0"}}>
               <input type="password" placeholder="Obecne hasło szyfrowania" value={pw.old} onChange={e=>setPw({...pw,old:e.target.value,err:""})} style={inp}/>
               <input type="password" placeholder="Nowe hasło (min. 12 znaków)" value={pw.n1} onChange={e=>setPw({...pw,n1:e.target.value,err:""})} style={inp}/>
@@ -96,16 +110,16 @@
               {pw.err&&<div style={{fontSize:13,color:"#E05C5C",marginBottom:8}}>{pw.err}</div>}
               <button onClick={savePw} disabled={busy||!pw.old||!pw.n1} style={big}>{busy?"Zapisuję…":"Zapisz nowe hasło"}</button>
             </div>}
-            <Row label="Zapomnij klucz na tym urządzeniu"><button onClick={()=>{if(window.confirm("Na tym urządzeniu apka znów poprosi o hasło szyfrowania. Kontynuować?"))sec.forgetKey();}} style={btn("#E1E9F5","#3E6FB0")}>Zapomnij</button></Row>
-            <Row label="Kopia jawna (bez szyfrowania)"><button onClick={()=>{if(window.confirm("Plik będzie zawierał dane pacjentów jawnym tekstem. Zadbaj o jego bezpieczne przechowywanie i usuń, gdy przestanie być potrzebny. Pobrać?"))sec.exportPlain();}} style={btn("#FEE2E2","#E05C5C")}>Pobierz</button></Row>
-            <Row label="Wyłącz szyfrowanie"><button onClick={runDisable} disabled={busy} style={btn("#FEE2E2","#E05C5C")}>Wyłącz…</button></Row>
+            <SettingsRow label="Zapomnij klucz na tym urządzeniu"><button onClick={()=>{if(window.confirm("Na tym urządzeniu apka znów poprosi o hasło szyfrowania. Kontynuować?"))sec.forgetKey();}} style={btn("#E1E9F5","#3E6FB0")}>Zapomnij</button></SettingsRow>
+            <SettingsRow label="Kopia jawna (bez szyfrowania)"><button onClick={()=>{if(window.confirm("Plik będzie zawierał dane pacjentów jawnym tekstem. Zadbaj o jego bezpieczne przechowywanie i usuń, gdy przestanie być potrzebny. Pobrać?"))sec.exportPlain();}} style={btn("#FEE2E2","#E05C5C")}>Pobierz</button></SettingsRow>
+            <SettingsRow label="Wyłącz szyfrowanie"><button onClick={runDisable} disabled={busy} style={btn("#FEE2E2","#E05C5C")}>Wyłącz…</button></SettingsRow>
           </>}
           {msg&&<div style={{...note,paddingTop:8}}>{msg}</div>}
-        </Sec>
-        <Sec title="KOPIE AUTOMATYCZNE W BAZIE">
+        </SettingsSec>
+        <SettingsSec title="KOPIE AUTOMATYCZNE W BAZIE">
           <div style={{...note,paddingTop:10}}>Raz dziennie apka zapisuje w bazie kopię wszystkich danych (ostatnie 7 dni). Chroni przed błędem aplikacji i pomyłką. To nie zastępuje kopii poza bazą.</div>
-          <Row label="Zrób kopię teraz"><button disabled={busy} onClick={async()=>{setBusy(true);const ok=await sec.snapshotNow();setMsg(ok?"Kopia zapisana.":"Nie udało się zapisać kopii.");setBusy(false);}} style={btn("#E1E9F5","#3E6FB0")}>Zapisz</button></Row>
-          <Row label="Dostępne kopie"><button onClick={loadSnaps} disabled={busy} style={btn("#E1E9F5","#3E6FB0")}>{busy?"…":"Pokaż"}</button></Row>
+          <SettingsRow label="Zrób kopię teraz"><button disabled={busy} onClick={async()=>{setBusy(true);const ok=await sec.snapshotNow();setMsg(ok?"Kopia zapisana.":"Nie udało się zapisać kopii.");setBusy(false);}} style={btn("#E1E9F5","#3E6FB0")}>Zapisz</button></SettingsRow>
+          <SettingsRow label="Dostępne kopie"><button onClick={loadSnaps} disabled={busy} style={btn("#E1E9F5","#3E6FB0")}>{busy?"…":"Pokaż"}</button></SettingsRow>
           {snaps&&snaps.length===0&&<div style={{...note,paddingTop:8}}>Brak kopii. Pierwsza zapisze się przy najbliższym otwarciu apki.</div>}
           {snaps&&snaps.map(sn=><div key={sn.slot} style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:8,padding:"10px 0",borderBottom:`1px solid ${dk?"#1A2840":"#F0F4F8"}`}}>
             <div style={{minWidth:0}}>
@@ -114,7 +128,7 @@
             </div>
             {!sn.error&&<button onClick={()=>sec.restoreSnap(sn)} style={btn("#FEE2E2","#E05C5C")}>Przywróć</button>}
           </div>)}
-        </Sec>
+        </SettingsSec>
         {wiz&&wiz.step===0&&stepBox(<>
           <div style={note}>Dane pacjentów będą szyfrowane na tym urządzeniu, zanim trafią do bazy. W bazie zostanie nieczytelny szyfr. Klucz będzie tylko u Ciebie.</div>
           <div style={{...note,color:"#E05C5C",fontWeight:600}}>Jeśli zgubisz hasło szyfrowania i klucz awaryjny, nikt nie odzyska danych: ani Ty, ani twórca apki, ani Supabase.</div>
@@ -158,7 +172,6 @@
     // pole "minuty" z zatwierdzaniem po wyjściu z pola (żeby wpisywanie np. "45" nie skakało po drodze)
     // ── Miasta: podgląd, co apka wyłuskuje z adresów (do wspólnego kalendarza rodzinnego idzie samo miasto, bez ulicy) ──
     // Nic się tu nie zapisuje: miasto jest zawsze z adresu. Jeśli go nie widać, wystarczy dopisać je do adresu pacjenta.
-    // Własna ramka i własne komponenty (nie "Sec"/"Row" z Settings), żeby nie odtwarzały się przy każdej zmianie ustawień.
     function CitySection({patients,rentals,goToPatient,dk,txt,sub,bg,demo}) {
       const [open,setOpen]=useState(false);
       const [showAll,setShowAll]=useState(false);
@@ -201,8 +214,7 @@
         </Modal>}
       </div>;
     }
-    // Sekcja domyślnych czasów trwania. Celowo osobny komponent z własną ramką (a nie "Sec"/"Row" zdefiniowane wewnątrz Settings,
-    // które po każdej zmianie ustawień tworzą się na nowo i zabierałyby fokus z pola, do którego użytkownik właśnie przeszedł)
+    // Sekcja domyślnych czasów trwania
     function DurSection({settings,setSettings,dk,txt,sub,bg}) {
       const cur=durFromSettings(settings);
       const changed=JSON.stringify(cur)!==JSON.stringify(DUR_DEFAULTS);
@@ -231,45 +243,42 @@
       const sec=dk?"#0E141F":"#EFF3FA";
       const txt=dk?"#E8F5F5":"#1C2B3A";
       const sub="#7A8FA6";
-      const Row=({label,children})=><div style={{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"14px 0",borderBottom:`1px solid ${dk?"#1A2840":"#F0F4F8"}`}}><span style={{fontSize:14,color:txt}}>{label}</span>{children}</div>;
-      const Toggle=({val,onToggle})=><div onClick={onToggle} style={{width:44,height:24,borderRadius:12,background:val?"#3E6FB0":"#D0DCE8",cursor:"pointer",position:"relative",transition:"background 0.2s"}}><div style={{position:"absolute",top:3,left:val?23:3,width:18,height:18,borderRadius:"50%",background:"#fff",transition:"left 0.2s",boxShadow:"0 1px 4px rgba(0,0,0,0.2)"}}/></div>;
-      const Sec=({title,children})=><div style={{background:bg,borderRadius:16,padding:"4px 16px",marginBottom:12}}><div style={{fontSize:11,fontWeight:700,color:sub,letterSpacing:1,paddingTop:12,paddingBottom:4}}>{title}</div>{children}</div>;
       return <div style={{padding:"16px 12px 20px",background:sec,minHeight:"100vh"}}>
         <div style={{fontFamily:"'Syne',sans-serif",fontSize:24,fontWeight:800,color:txt,marginBottom:16}}>Ustawienia</div>
 
-        <Sec title="KONTO">
-          <Row label="Zalogowany"><span style={{fontSize:13,color:sub}}>✓ aktywna sesja</span></Row>
-          <Row label="Wyloguj się">
+        <SettingsSec title="KONTO">
+          <SettingsRow label="Zalogowany"><span style={{fontSize:13,color:sub}}>✓ aktywna sesja</span></SettingsRow>
+          <SettingsRow label="Wyloguj się">
             <button onClick={()=>{supaSignOut();window.location.reload();}} style={{background:"#FEE2E2",border:"none",borderRadius:8,padding:"7px 14px",fontSize:13,fontWeight:700,color:"#E05C5C",cursor:"pointer",fontFamily:"inherit"}}>Wyloguj</button>
-          </Row>
-        </Sec>
-        <Sec title="WYGLĄD">
-          <Row label="Tryb ciemny"><Toggle val={dark} onToggle={()=>setDark(d=>!d)}/></Row>
-          <Row label="Tryb demo (ukryj dane)"><Toggle val={demo} onToggle={()=>setDemo(d=>!d)}/></Row>
-        </Sec>
-        <Sec title="DANE">
-          <Row label="Eksport kopii zapasowej">
+          </SettingsRow>
+        </SettingsSec>
+        <SettingsSec title="WYGLĄD">
+          <SettingsRow label="Tryb ciemny"><SettingsToggle val={dark} onToggle={()=>setDark(d=>!d)}/></SettingsRow>
+          <SettingsRow label="Tryb demo (ukryj dane)"><SettingsToggle val={demo} onToggle={()=>setDemo(d=>!d)}/></SettingsRow>
+        </SettingsSec>
+        <SettingsSec title="DANE">
+          <SettingsRow label="Eksport kopii zapasowej">
             <button onClick={exportData} style={{background:"#3E6FB0",border:"none",borderRadius:8,padding:"7px 14px",fontSize:13,fontWeight:700,color:"#fff",cursor:"pointer",fontFamily:"inherit"}}>⬇️ Pobierz JSON</button>
-          </Row>
-          <Row label="Importuj kopię zapasową">
+          </SettingsRow>
+          <SettingsRow label="Importuj kopię zapasową">
             <label style={{background:"#E1E9F5",border:"none",borderRadius:8,padding:"7px 14px",fontSize:13,fontWeight:700,color:"#3E6FB0",cursor:"pointer"}}>
               ⬆️ Wgraj JSON
               <input type="file" accept=".json" onChange={importData} style={{display:"none"}}/>
             </label>
-          </Row>
-          <Row label="Ostatnia pobrana kopia">
+          </SettingsRow>
+          <SettingsRow label="Ostatnia pobrana kopia">
             <span style={{fontSize:13,color:sub}}>{settings.lastBackupAt?(()=>{const d=Math.floor((Date.now()-new Date(settings.lastBackupAt).getTime())/86400000);return (d<=0?"dziś":d===1?"wczoraj":d+" dni temu")+" ("+new Date(settings.lastBackupAt).toLocaleDateString("pl-PL")+")";})():"jeszcze nie pobrano"}</span>
-          </Row>
-          <Row label="Przypomnienie o kopii (raz w tygodniu)">
-            <Toggle val={settings.backupReminder!==false} onToggle={()=>setSettings(s=>({...s,backupReminder:s.backupReminder===false?true:false}))}/>
-          </Row>
-        </Sec>
+          </SettingsRow>
+          <SettingsRow label="Przypomnienie o kopii (raz w tygodniu)">
+            <SettingsToggle val={settings.backupReminder!==false} onToggle={()=>setSettings(s=>({...s,backupReminder:s.backupReminder===false?true:false}))}/>
+          </SettingsRow>
+        </SettingsSec>
         <DurSection settings={settings} setSettings={setSettings} dk={dk} txt={txt} sub={sub} bg={bg}/>
         <CitySection patients={patients} rentals={rentals} goToPatient={goToPatient} dk={dk} txt={txt} sub={sub} bg={bg} demo={demo}/>
-        <SecuritySection dk={dk} txt={txt} sub={sub} Row={Row} Sec={Sec}/>
-        <Sec title="LINKI — MEDIA SPOŁECZNOŚCIOWE"><SocialLinks settings={settings} setSettings={setSettings} dk={dk} txt={txt} sub={sub} border={dk?"#2A3A56":"#D9E2F0"}/></Sec>
-        <Sec title="INFORMACJE">
-          <Row label="Wersja aplikacji"><span style={{fontSize:13,color:sub}}>ZubrzyckiFizjo 1.0</span></Row>
-        </Sec>
+        <SecuritySection dk={dk} txt={txt} sub={sub}/>
+        <SettingsSec title="LINKI — MEDIA SPOŁECZNOŚCIOWE"><SocialLinks settings={settings} setSettings={setSettings} dk={dk} txt={txt} sub={sub} border={dk?"#2A3A56":"#D9E2F0"}/></SettingsSec>
+        <SettingsSec title="INFORMACJE">
+          <SettingsRow label="Wersja aplikacji"><span style={{fontSize:13,color:sub}}>ZubrzyckiFizjo 1.0</span></SettingsRow>
+        </SettingsSec>
       </div>;
     }

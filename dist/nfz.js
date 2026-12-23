@@ -128,6 +128,81 @@ function NFZ(_ref) {
     setSelId(null);
     if (onSelCleared) onSelCleared();
   };
+
+  // zaznaczenie "zrealizowany" pyta o kwotę przychodu; odznaczenie usuwa przychód, więc najpierw pyta
+  var toggleRealized = function toggleRealized(cas) {
+    if (!cas.realized) {
+      setPayModal({
+        casId: cas.id,
+        date: cas.orderDate || todayLocal(),
+        name: cas.patientName
+      });
+      setPayAmount("");
+      return;
+    }
+    if (!window.confirm("Cofnąć realizację?\n\nPrzychód za ten wózek zniknie z Finansów.")) return;
+    setNfzCases(function (cs) {
+      return cs.map(function (x) {
+        return x.id === cas.id ? _objectSpread(_objectSpread({}, x), {}, {
+          realized: false
+        }) : x;
+      });
+    });
+    setFinances(function (fs) {
+      return fs.filter(function (f) {
+        return f.sourceId !== "wozek-" + cas.id;
+      });
+    });
+    setToast("Cofnięto realizację");
+  };
+  var payWindow = payModal && /*#__PURE__*/React.createElement(Modal, {
+    title: "Kwota przychodu",
+    onClose: function onClose() {
+      return setPayModal(null);
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 14,
+      color: "#7A8FA6",
+      marginBottom: 14
+    }
+  }, demo ? "Pacjent" : payModal.name, " \xB7 ", payModal.date), /*#__PURE__*/React.createElement(Inp, {
+    label: "Kwota (z\u0142) *",
+    value: payAmount,
+    onChange: setPayAmount,
+    type: "number",
+    placeholder: "0"
+  }), /*#__PURE__*/React.createElement(Btn, {
+    disabled: !payAmount || +payAmount <= 0,
+    style: {
+      width: "100%",
+      justifyContent: "center"
+    },
+    onClick: function onClick() {
+      var sid = "wozek-" + payModal.casId;
+      setFinances(function (fs) {
+        return [{
+          id: Date.now(),
+          sourceId: sid,
+          date: payModal.date,
+          type: "przychód",
+          category: "Wózek",
+          amount: +payAmount,
+          description: "Wózek – " + payModal.name
+        }].concat(_toConsumableArray(fs || []));
+      });
+      setNfzCases(function (cs) {
+        return cs.map(function (x) {
+          return x.id === payModal.casId ? _objectSpread(_objectSpread({}, x), {}, {
+            realized: true
+          }) : x;
+        });
+      });
+      setPayModal(null);
+      setPayAmount("");
+      setToast("Dodano do finansów");
+    }
+  }, "Zapisz i oznacz jako zrealizowany"));
   var cases = nfzCases || [];
   var today = todayLocal();
   var sourceFromRentals = function sourceFromRentals(p) {
@@ -375,28 +450,7 @@ function NFZ(_ref) {
       }
     }, "\u2713 Zrealizowano"), /*#__PURE__*/React.createElement("div", {
       onClick: function onClick() {
-        if (!cas.realized) {
-          setPayModal({
-            casId: cas.id,
-            date: cas.orderDate,
-            name: cas.patientName
-          });
-          setPayAmount("");
-        } else {
-          setNfzCases(function (cs) {
-            return cs.map(function (x) {
-              return x.id === cas.id ? _objectSpread(_objectSpread({}, x), {}, {
-                realized: false
-              }) : x;
-            });
-          });
-          setFinances(function (fs) {
-            return fs.filter(function (f) {
-              return f.sourceId !== "wozek-" + cas.id;
-            });
-          });
-          setToast("Cofnięto realizację");
-        }
+        return toggleRealized(cas);
       },
       style: {
         width: 24,
@@ -726,54 +780,7 @@ function NFZ(_ref) {
         setConfirmDel(false);
         setSelId(null);
       }
-    }, "Usu\u0144"))), payModal && /*#__PURE__*/React.createElement(Modal, {
-      title: "Kwota przychodu",
-      onClose: function onClose() {
-        return setPayModal(null);
-      }
-    }, /*#__PURE__*/React.createElement("div", {
-      style: {
-        fontSize: 14,
-        color: "#7A8FA6",
-        marginBottom: 14
-      }
-    }, demo ? "Pacjent" : payModal.name, " \xB7 ", payModal.date), /*#__PURE__*/React.createElement(Inp, {
-      label: "Kwota (z\u0142) *",
-      value: payAmount,
-      onChange: setPayAmount,
-      type: "number",
-      placeholder: "0"
-    }), /*#__PURE__*/React.createElement(Btn, {
-      disabled: !payAmount || +payAmount <= 0,
-      style: {
-        width: "100%",
-        justifyContent: "center"
-      },
-      onClick: function onClick() {
-        var sid = "wozek-" + payModal.casId;
-        setFinances(function (fs) {
-          return [{
-            id: Date.now(),
-            sourceId: sid,
-            date: payModal.date,
-            type: "przychód",
-            category: "Wózek",
-            amount: +payAmount,
-            description: "Wózek – " + payModal.name
-          }].concat(_toConsumableArray(fs || []));
-        });
-        setNfzCases(function (cs) {
-          return cs.map(function (x) {
-            return x.id === payModal.casId ? _objectSpread(_objectSpread({}, x), {}, {
-              realized: true
-            }) : x;
-          });
-        });
-        setPayModal(null);
-        setPayAmount("");
-        setToast("Dodano do finansów");
-      }
-    }, "Zapisz i oznacz jako zrealizowany")), toast && /*#__PURE__*/React.createElement(Toast, {
+    }, "Usu\u0144"))), payWindow, toast && /*#__PURE__*/React.createElement(Toast, {
       msg: toast,
       onDone: function onDone() {
         return setToast(null);
@@ -913,27 +920,7 @@ function NFZ(_ref) {
     }, /*#__PURE__*/React.createElement("div", {
       onClick: function onClick(e) {
         e.stopPropagation();
-        if (!cas.realized) {
-          setPayModal({
-            casId: cas.id,
-            date: cas.orderDate || "",
-            name: cas.patientName
-          });
-          setPayAmount("");
-        } else {
-          setNfzCases(function (cs) {
-            return cs.map(function (x) {
-              return x.id === cas.id ? _objectSpread(_objectSpread({}, x), {}, {
-                realized: false
-              }) : x;
-            });
-          });
-          setFinances(function (fs) {
-            return fs.filter(function (f) {
-              return f.sourceId !== "wozek-" + cas.id;
-            });
-          });
-        }
+        toggleRealized(cas);
       },
       style: {
         width: 24,
@@ -1157,7 +1144,7 @@ function NFZ(_ref) {
       setShowAdd(false);
       setToast("Dodano");
     }
-  }, "Dodaj")), toast && /*#__PURE__*/React.createElement(Toast, {
+  }, "Dodaj")), payWindow, toast && /*#__PURE__*/React.createElement(Toast, {
     msg: toast,
     onDone: function onDone() {
       return setToast(null);

@@ -2,10 +2,6 @@
 "use strict";
 
 function _typeof(o) { "@babel/helpers - typeof"; return _typeof = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function (o) { return typeof o; } : function (o) { return o && "function" == typeof Symbol && o.constructor === Symbol && o !== Symbol.prototype ? "symbol" : typeof o; }, _typeof(o); }
-function _regenerator() { /*! regenerator-runtime -- Copyright (c) 2014-present, Facebook, Inc. -- license (MIT): https://github.com/babel/babel/blob/main/packages/babel-helpers/LICENSE */ var e, t, r = "function" == typeof Symbol ? Symbol : {}, n = r.iterator || "@@iterator", o = r.toStringTag || "@@toStringTag"; function i(r, n, o, i) { var c = n && n.prototype instanceof Generator ? n : Generator, u = Object.create(c.prototype); return _regeneratorDefine2(u, "_invoke", function (r, n, o) { var i, c, u, f = 0, p = o || [], y = !1, G = { p: 0, n: 0, v: e, a: d, f: d.bind(e, 4), d: function d(t, r) { return i = t, c = 0, u = e, G.n = r, a; } }; function d(r, n) { for (c = r, u = n, t = 0; !y && f && !o && t < p.length; t++) { var o, i = p[t], d = G.p, l = i[2]; r > 3 ? (o = l === n) && (u = i[(c = i[4]) ? 5 : (c = 3, 3)], i[4] = i[5] = e) : i[0] <= d && ((o = r < 2 && d < i[1]) ? (c = 0, G.v = n, G.n = i[1]) : d < l && (o = r < 3 || i[0] > n || n > l) && (i[4] = r, i[5] = n, G.n = l, c = 0)); } if (o || r > 1) return a; throw y = !0, n; } return function (o, p, l) { if (f > 1) throw TypeError("Generator is already running"); for (y && 1 === p && d(p, l), c = p, u = l; (t = c < 2 ? e : u) || !y;) { i || (c ? c < 3 ? (c > 1 && (G.n = -1), d(c, u)) : G.n = u : G.v = u); try { if (f = 2, i) { if (c || (o = "next"), t = i[o]) { if (!(t = t.call(i, u))) throw TypeError("iterator result is not an object"); if (!t.done) return t; u = t.value, c < 2 && (c = 0); } else 1 === c && (t = i["return"]) && t.call(i), c < 2 && (u = TypeError("The iterator does not provide a '" + o + "' method"), c = 1); i = e; } else if ((t = (y = G.n < 0) ? u : r.call(n, G)) !== a) break; } catch (t) { i = e, c = 1, u = t; } finally { f = 1; } } return { value: t, done: y }; }; }(r, o, i), !0), u; } var a = {}; function Generator() {} function GeneratorFunction() {} function GeneratorFunctionPrototype() {} t = Object.getPrototypeOf; var c = [][n] ? t(t([][n]())) : (_regeneratorDefine2(t = {}, n, function () { return this; }), t), u = GeneratorFunctionPrototype.prototype = Generator.prototype = Object.create(c); function f(e) { return Object.setPrototypeOf ? Object.setPrototypeOf(e, GeneratorFunctionPrototype) : (e.__proto__ = GeneratorFunctionPrototype, _regeneratorDefine2(e, o, "GeneratorFunction")), e.prototype = Object.create(u), e; } return GeneratorFunction.prototype = GeneratorFunctionPrototype, _regeneratorDefine2(u, "constructor", GeneratorFunctionPrototype), _regeneratorDefine2(GeneratorFunctionPrototype, "constructor", GeneratorFunction), GeneratorFunction.displayName = "GeneratorFunction", _regeneratorDefine2(GeneratorFunctionPrototype, o, "GeneratorFunction"), _regeneratorDefine2(u), _regeneratorDefine2(u, o, "Generator"), _regeneratorDefine2(u, n, function () { return this; }), _regeneratorDefine2(u, "toString", function () { return "[object Generator]"; }), (_regenerator = function _regenerator() { return { w: i, m: f }; })(); }
-function _regeneratorDefine2(e, r, n, t) { var i = Object.defineProperty; try { i({}, "", {}); } catch (e) { i = 0; } _regeneratorDefine2 = function _regeneratorDefine(e, r, n, t) { function o(r, n) { _regeneratorDefine2(e, r, function (e) { return this._invoke(r, n, e); }); } r ? i ? i(e, r, { value: n, enumerable: !t, configurable: !t, writable: !t }) : e[r] = n : (o("next", 0), o("throw", 1), o("return", 2)); }, _regeneratorDefine2(e, r, n, t); }
-function asyncGeneratorStep(n, t, e, r, o, a, c) { try { var i = n[a](c), u = i.value; } catch (n) { return void e(n); } i.done ? t(u) : Promise.resolve(u).then(r, o); }
-function _asyncToGenerator(n) { return function () { var t = this, e = arguments; return new Promise(function (r, o) { var a = n.apply(t, e); function _next(n) { asyncGeneratorStep(a, r, o, _next, _throw, "next", n); } function _throw(n) { asyncGeneratorStep(a, r, o, _next, _throw, "throw", n); } _next(void 0); }); }; }
 function _toConsumableArray(r) { return _arrayWithoutHoles(r) || _iterableToArray(r) || _unsupportedIterableToArray(r) || _nonIterableSpread(); }
 function _nonIterableSpread() { throw new TypeError("Invalid attempt to spread non-iterable instance.\nIn order to be iterable, non-array objects must have a [Symbol.iterator]() method."); }
 function _iterableToArray(r) { if ("undefined" != typeof Symbol && null != r[Symbol.iterator] || null != r["@@iterator"]) return Array.from(r); }
@@ -4528,15 +4524,6 @@ function Finances(_ref16) {
     d.setDate(d.getDate() + 6);
     return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
   }, [weekStart]);
-
-  // visitMap: sourceId -> actual visit date
-  var visitMap = useMemo(function () {
-    var m = {};
-    (visits || []).forEach(function (v) {
-      if (v.id) m["visit-" + v.id] = v.date;
-    });
-    return m;
-  }, [visits]);
   var inPeriod = function inPeriod(date) {
     if (!date) return false;
     if (viewMode === "month") return date.startsWith(month);
@@ -4557,35 +4544,29 @@ function Finances(_ref16) {
     if (viewMode === "range") return false;
     return date.startsWith(String(+year - 1));
   };
-  var inc = useMemo(function () {
-    return finances.filter(function (f) {
-      if (f.type !== "przychód") return false;
-      var d = (f.sourceId || "").startsWith("visit-") ? visitMap[f.sourceId] || f.date : f.date;
-      return inPeriod(d);
-    }).reduce(function (s, f) {
-      return s + (+f.amount || 0);
-    }, 0);
-  }, [finances, visits, visitMap, viewMode, month, year, weekStart, weekEnd, rangeFrom, rangeTo]);
-  var prevInc = useMemo(function () {
-    return finances.filter(function (f) {
-      if (f.type !== "przychód") return false;
-      var d = (f.sourceId || "").startsWith("visit-") ? visitMap[f.sourceId] || f.date : f.date;
-      return inPrevPeriod(d);
-    }).reduce(function (s, f) {
-      return s + (+f.amount || 0);
-    }, 0);
-  }, [finances, visits, visitMap, viewMode, month, year, weekStart, weekEnd, rangeFrom, rangeTo]);
-  var diff = prevInc > 0 ? Math.round((inc - prevInc) / prevInc * 100) : null; // prevInc still from finances for comparison
+
   // ── SPÓJNA LOGIKA FILTROWANIA ────────────────────────────────────────────
-  // Reguła: dla wpisów visit-* data = visits[id].date (aktualna data wizyty)
-  //         dla reszty (payment, cycle, extend, wozek) = f.date z finances
-  // visitMap już zbudowany wyżej
+  // Przychód z wizyt liczymy z samych wizyt (aktualna data i cena), resztę (payment, cycle, extend, wozek, ręczne) z Finansów.
+  // Ta sama reguła dla bieżącego i poprzedniego okresu, żeby procent "vs poprz." porównywał to samo.
+  var incomeVisits = function incomeVisits(inRange) {
+    return (visits || []).filter(function (v) {
+      return inRange(v.date) && v.status !== "anulowana" && !v.skipFinance && visitStatus(v) === "zakończona";
+    });
+  };
+  var incomeOther = function incomeOther(inRange) {
+    return finances.filter(function (f) {
+      return f.type === "przychód" && !(f.sourceId || "").startsWith("visit-") && inRange(f.date);
+    });
+  };
+  var sumOf = function sumOf(list, key) {
+    return list.reduce(function (s, x) {
+      return s + (+x[key] || 0);
+    }, 0);
+  };
 
   // Wizyty w okresie (źródło: visits)
   var periodVisits = useMemo(function () {
-    return (visits || []).filter(function (v) {
-      return inPeriod(v.date) && v.status !== "anulowana" && !v.skipFinance && visitStatus(v) === "zakończona";
-    });
+    return incomeVisits(inPeriod);
   }, [visits, viewMode, month, year, weekStart, weekEnd, rangeFrom, rangeTo]);
   var visitCount = periodVisits.length;
   var visitAvg = visitCount > 0 ? periodVisits.reduce(function (s, v) {
@@ -4598,22 +4579,16 @@ function Finances(_ref16) {
 
   // Finanse nie-wizytowe w okresie (payment, cycle, extend, wozek, ręczne)
   var periodNonVisitFinances = useMemo(function () {
-    return finances.filter(function (f) {
-      if (f.type !== "przychód") return false;
-      if ((f.sourceId || "").startsWith("visit-")) return false; // wizyty liczymy z visits
-      return inPeriod(f.date);
-    });
+    return incomeOther(inPeriod);
   }, [finances, viewMode, month, year, weekStart, weekEnd, rangeFrom, rangeTo]);
 
-  // Łączny przychód: wizyty (z visits.price) + reszta (z finances)
-  // inc już wyliczony wyżej przez finances — nadpisujemy spójnie
-  var incVisits = periodVisits.reduce(function (s, v) {
-    return s + (+v.price || 0);
-  }, 0);
-  var incOther = periodNonVisitFinances.reduce(function (s, f) {
-    return s + (+f.amount || 0);
-  }, 0);
-  var incTotal = incVisits + incOther;
+  // Łączny przychód: wizyty + reszta
+  var incVisits = sumOf(periodVisits, "price");
+  var inc = incVisits + sumOf(periodNonVisitFinances, "amount");
+  var prevInc = useMemo(function () {
+    return sumOf(incomeVisits(inPrevPeriod), "price") + sumOf(incomeOther(inPrevPeriod), "amount");
+  }, [visits, finances, viewMode, month, year, weekStart, weekEnd, rangeFrom, rangeTo]);
+  var diff = prevInc > 0 ? Math.round((inc - prevInc) / prevInc * 100) : null;
 
   // Kategorie
   var catBreakdown = useMemo(function () {
@@ -4840,6 +4815,106 @@ function Finances(_ref16) {
         return f.id !== entry.id;
       });
     });
+  };
+
+  // Edycja wpisu: kwota i data muszą zgadzać się też u źródła (wizyta, wpłata, przedłużenie, okres, transport)
+  var updateSource = function updateSource(sid, amount, date) {
+    if (sid.startsWith("visit-")) {
+      var vid = +sid.slice(6);
+      setVisits(function (vs) {
+        return vs.map(function (v) {
+          return +v.id === vid ? _objectSpread(_objectSpread({}, v), {}, {
+            price: amount,
+            date: date
+          }) : v;
+        });
+      });
+    } else if (sid.startsWith("payment-")) {
+      var pid = +sid.slice(8);
+      setRentals(function (rs) {
+        return rs.map(function (r) {
+          if (!(r.payments || []).some(function (p) {
+            return +p.id === pid;
+          })) return r;
+          var payments = r.payments.map(function (p) {
+            return +p.id === pid ? _objectSpread(_objectSpread({}, p), {}, {
+              amount: amount,
+              date: date
+            }) : p;
+          });
+          return _objectSpread(_objectSpread({}, r), {}, {
+            payments: payments,
+            amountPaid: payments.reduce(function (s, p) {
+              return s + (+p.amount || 0);
+            }, 0)
+          });
+        });
+      });
+    } else if (sid.startsWith("extend-")) {
+      var _sid$slice$split$map = sid.slice(7).split("-").map(Number),
+        _sid$slice$split$map2 = _slicedToArray(_sid$slice$split$map, 2),
+        rid = _sid$slice$split$map2[0],
+        eid = _sid$slice$split$map2[1];
+      setRentals(function (rs) {
+        return rs.map(function (r) {
+          return +r.id !== rid ? r : _objectSpread(_objectSpread({}, r), {}, {
+            extensions: (r.extensions || []).map(function (e) {
+              return +e.id === eid ? _objectSpread(_objectSpread({}, e), {}, {
+                amountPaid: amount,
+                paidDate: date
+              }) : e;
+            })
+          });
+        });
+      });
+    } else if (sid.startsWith("cycle-")) {
+      var _parseCycleSourceId2 = parseCycleSourceId(sid),
+        rentalId = _parseCycleSourceId2.rentalId,
+        cycleKey = _parseCycleSourceId2.cycleKey;
+      setRentals(function (rs) {
+        return rs.map(function (r) {
+          return +r.id !== rentalId ? r : _objectSpread(_objectSpread({}, r), {}, {
+            cycles: (r.cycles || []).map(function (c) {
+              return (c.dueDate || c.month) === cycleKey ? _objectSpread(_objectSpread({}, c), {}, {
+                amount: amount,
+                paidDate: date
+              }) : c;
+            })
+          });
+        });
+      });
+    } else if (sid.startsWith("transport-")) {
+      var _rid2 = +sid.slice(10);
+      setRentals(function (rs) {
+        return rs.map(function (r) {
+          return +r.id === _rid2 ? _objectSpread(_objectSpread({}, r), {}, {
+            transport: amount,
+            transportPaidDate: date
+          }) : r;
+        });
+      });
+    }
+  };
+  // wiersze wizyt na liście powstają z samych wizyt, więc ich wpis w Finansach znajdujemy po sourceId
+  var editsVisit = !!editE && (editE.sourceId || "").startsWith("visit-");
+  var saveEntry = function saveEntry() {
+    var amount = +editE.amount,
+      sid = editE.sourceId || "";
+    if (negativeAmount(amount)) return;
+    var patch = editsVisit ? {
+      amount: amount,
+      date: editE.date
+    } : _objectSpread(_objectSpread({}, editE), {}, {
+      amount: amount
+    });
+    setFinances(function (fs) {
+      return fs.map(function (f) {
+        return (editsVisit ? f.sourceId === sid : f.id === editE.id) ? _objectSpread(_objectSpread({}, f), patch) : f;
+      });
+    });
+    updateSource(sid, amount, editE.date);
+    setEditE(null);
+    setToast("Zmiany zapisane");
   };
   var bg2 = dk ? "#18202F" : "#fff";
   var border = dk ? "#2A3A56" : "#D9E2F0";
@@ -5139,7 +5214,7 @@ function Finances(_ref16) {
       color: "#3DAA72",
       lineHeight: 1
     }
-  }, demo ? "****" : incTotal.toFixed(2), " z\u0142"), visitCount > 0 && /*#__PURE__*/React.createElement("div", {
+  }, demo ? "****" : inc.toFixed(2), " z\u0142"), visitCount > 0 && /*#__PURE__*/React.createElement("div", {
     style: {
       fontSize: 12,
       color: sub,
@@ -5474,7 +5549,13 @@ function Finances(_ref16) {
     onClose: function onClose() {
       return setEditE(null);
     }
-  }, /*#__PURE__*/React.createElement(Sel, {
+  }, editsVisit ? /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 13,
+      color: sub,
+      marginBottom: 14
+    }
+  }, demo ? "Wizyta" : editE.description, ". Zmiana zapisze si\u0119 te\u017C w wizycie.") : /*#__PURE__*/React.createElement(Sel, {
     label: "Kategoria",
     value: editE.category || "Wizyta",
     onChange: function onChange(v) {
@@ -5501,7 +5582,7 @@ function Finances(_ref16) {
       });
     },
     type: "number"
-  }), /*#__PURE__*/React.createElement(Inp, {
+  }), !editsVisit && /*#__PURE__*/React.createElement(Inp, {
     label: "Opis",
     value: editE.description || "",
     onChange: function onChange(v) {
@@ -5528,34 +5609,7 @@ function Finances(_ref16) {
       justifyContent: "center",
       marginBottom: 8
     },
-    onClick: function onClick() {
-      setFinances(function (fs) {
-        return fs.map(function (f) {
-          return f.id === editE.id ? _objectSpread(_objectSpread(_objectSpread({}, f), editE), {}, {
-            amount: +editE.amount
-          }) : f;
-        });
-      });
-      if ((editE.sourceId || "").startsWith("cycle-")) {
-        var _parseCycleSourceId2 = parseCycleSourceId(editE.sourceId),
-          rentalId = _parseCycleSourceId2.rentalId,
-          cycleKey = _parseCycleSourceId2.cycleKey;
-        setRentals(function (rs) {
-          return rs.map(function (r) {
-            return +r.id !== rentalId ? r : _objectSpread(_objectSpread({}, r), {}, {
-              cycles: (r.cycles || []).map(function (c) {
-                return (c.dueDate || c.month) === cycleKey ? _objectSpread(_objectSpread({}, c), {}, {
-                  amount: +editE.amount,
-                  paidDate: editE.date
-                }) : c;
-              })
-            });
-          });
-        });
-      }
-      setEditE(null);
-      setToast("Zmiany zapisane");
-    }
+    onClick: saveEntry
   }, "Zapisz zmiany"), /*#__PURE__*/React.createElement(Btn, {
     variant: "danger",
     style: {
@@ -5571,757 +5625,4 @@ function Finances(_ref16) {
       return setToast(null);
     }
   }));
-}
-
-// ── RECEIPT SCANNER ───────────────────────────────────────────────────────
-function ReceiptScanner(_ref25) {
-  var onClose = _ref25.onClose,
-    onConfirm = _ref25.onConfirm,
-    expCats = _ref25.expCats,
-    incCats = _ref25.incCats,
-    memory = _ref25.memory,
-    setMemory = _ref25.setMemory,
-    selMonth = _ref25.selMonth,
-    existingExpenses = _ref25.existingExpenses;
-  var dk = useContext(DarkCtx);
-  var bg2 = dk ? "#18202F" : "#fff";
-  var border = dk ? "#2A3A56" : "#D9E2F0";
-  var sub = "#7A8FA6";
-  var _useState49 = useState([]),
-    _useState50 = _slicedToArray(_useState49, 2),
-    images = _useState50[0],
-    setImages = _useState50[1]; // base64 strings
-  var _useState51 = useState("upload"),
-    _useState52 = _slicedToArray(_useState51, 2),
-    step = _useState52[0],
-    setStep = _useState52[1]; // upload | analyzing | review | done
-  var _useState53 = useState([]),
-    _useState54 = _slicedToArray(_useState53, 2),
-    items = _useState54[0],
-    setItems = _useState54[1]; // {id, name, amount, cat, subcat, confidence, discount, isDiscount}
-  var _useState55 = useState(todayLocal()),
-    _useState56 = _slicedToArray(_useState55, 2),
-    receiptDate = _useState56[0],
-    setReceiptDate = _useState56[1];
-  var _useState57 = useState(""),
-    _useState58 = _slicedToArray(_useState57, 2),
-    receiptTotal = _useState58[0],
-    setReceiptTotal = _useState58[1];
-  var _useState59 = useState(null),
-    _useState60 = _slicedToArray(_useState59, 2),
-    aiError = _useState60[0],
-    setAiError = _useState60[1];
-  var _useState61 = useState(false),
-    _useState62 = _slicedToArray(_useState61, 2),
-    dupWarning = _useState62[0],
-    setDupWarning = _useState62[1];
-  var allExpCatNames = expCats.flatMap(function (c) {
-    return [c.name].concat(_toConsumableArray((c.subs || []).map(function (s) {
-      return c.name + "/" + s;
-    })));
-  });
-  var addImage = function addImage(e) {
-    var files = Array.from(e.target.files);
-    files.forEach(function (file) {
-      var reader = new FileReader();
-      reader.onload = function (ev) {
-        var b64 = ev.target.result.split(",")[1];
-        setImages(function (prev) {
-          return [].concat(_toConsumableArray(prev), [{
-            b64: b64,
-            mime: file.type,
-            preview: ev.target.result
-          }]);
-        });
-      };
-      reader.readAsDataURL(file);
-    });
-  };
-  var removeImage = function removeImage(i) {
-    return setImages(function (prev) {
-      return prev.filter(function (_, j) {
-        return j !== i;
-      });
-    });
-  };
-  var analyze = /*#__PURE__*/function () {
-    var _ref26 = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee() {
-      var memoryHints, catList, prompt, _data$content, content, resp, data, _data$error, text, jsonStart, jsonEnd, clean, parsed, newItems, day, sameDayTotal, _t, _t2;
-      return _regenerator().w(function (_context) {
-        while (1) switch (_context.p = _context.n) {
-          case 0:
-            if (images.length) {
-              _context.n = 1;
-              break;
-            }
-            return _context.a(2);
-          case 1:
-            setStep("analyzing");
-            setAiError(null);
-            memoryHints = Object.entries(memory || {}).slice(0, 40).map(function (_ref27) {
-              var _ref28 = _slicedToArray(_ref27, 2),
-                k = _ref28[0],
-                v = _ref28[1];
-              return "\"".concat(k, "\" => \"").concat(v, "\"");
-            }).join(", ");
-            catList = allExpCatNames.join(", ");
-            prompt = "Jeste\u015B asystentem do analizy paragon\xF3w. Przeanalizuj paragon(y) na zdj\u0119ciach.\n\nDost\u0119pne kategorie koszt\xF3w: ".concat(catList, "\n").concat(memoryHints ? "Zapami\u0119tane przypisania produkt\xF3w: ".concat(memoryHints) : "", "\n\nZwr\xF3\u0107 TYLKO JSON (bez markdown) w formacie:\n{\n  \"date\": \"YYYY-MM-DD lub null je\u015Bli nieczytelna\",\n  \"total\": liczba (suma z paragonu, pole SUMA/RAZEM/DO ZAP\u0141ATY),\n  \"items\": [\n    {\n      \"name\": \"nazwa z paragonu\",\n      \"amount\": liczba (kwota po rabacie),\n      \"cat\": \"kategoria z listy lub null\",\n      \"subcat\": \"podkategoria lub null\",\n      \"confidence\": \"high|medium|low\",\n      \"isDiscount\": false,\n      \"discountApplied\": liczba lub 0\n    }\n  ],\n  \"unreadable\": [\"linia kt\xF3rej nie mog\u0142em odczyta\u0107\"]\n}\n\nZasady:\n- Je\u015Bli pozycja to rabat/promocja/zni\u017Cka: isDiscount=true, amount=warto\u015B\u0107 rabatu (ujemna liczba), odejmij od poprzedniej pozycji\n- Nie wliczaj linii z VAT, numerem NIP, adresem sklepu, podsumowaniami\n- Dla pozycji ilo\u015B\u0107\xD7cena: amount = wynik mno\u017Cenia\n- Je\u015Bli nie mo\u017Cesz przypisa\u0107 kategorii: cat=null\n- Data: szukaj na paragonie w formatach DD.MM.YYYY, DD-MM-YYYY, YYYY-MM-DD \u2014 zwr\xF3\u0107 jako YYYY-MM-DD. Je\u015Bli data nieczytelna lub jej nie ma \u2014 zwr\xF3\u0107 null (NIE zgaduj daty)");
-            _context.p = 2;
-            content = [{
-              type: "text",
-              text: prompt
-            }].concat(_toConsumableArray(images.map(function (img) {
-              return {
-                type: "image",
-                source: {
-                  type: "base64",
-                  media_type: img.mime,
-                  data: img.b64
-                }
-              };
-            })));
-            _context.n = 3;
-            return fetch("/api/scan-receipt", {
-              method: "POST",
-              headers: getHeaders(),
-              body: JSON.stringify({
-                content: content
-              })
-            });
-          case 3:
-            resp = _context.v;
-            _context.n = 4;
-            return resp.json();
-          case 4:
-            data = _context.v;
-            if (!(!resp.ok || data.error)) {
-              _context.n = 5;
-              break;
-            }
-            setAiError("Błąd API: " + (((_data$error = data.error) === null || _data$error === void 0 ? void 0 : _data$error.message) || data.error || resp.status));
-            setStep("upload");
-            return _context.a(2);
-          case 5:
-            text = ((_data$content = data.content) === null || _data$content === void 0 || (_data$content = _data$content[0]) === null || _data$content === void 0 ? void 0 : _data$content.text) || "";
-            if (text) {
-              _context.n = 6;
-              break;
-            }
-            setAiError("Pusta odpowiedź — spróbuj ponownie");
-            setStep("upload");
-            return _context.a(2);
-          case 6:
-            // Extract JSON - find first { and last }
-            jsonStart = text.indexOf("{");
-            jsonEnd = text.lastIndexOf("}");
-            if (!(jsonStart === -1 || jsonEnd === -1)) {
-              _context.n = 7;
-              break;
-            }
-            setAiError("AI nie zwrócił poprawnych danych. Spróbuj z wyraźniejszym zdjęciem.");
-            setStep("upload");
-            return _context.a(2);
-          case 7:
-            clean = text.slice(jsonStart, jsonEnd + 1);
-            _context.p = 8;
-            parsed = JSON.parse(clean);
-            _context.n = 10;
-            break;
-          case 9:
-            _context.p = 9;
-            _t = _context.v;
-            setAiError("Błąd parsowania. Spróbuj z lepszym zdjęciem.");
-            setStep("upload");
-            return _context.a(2);
-          case 10:
-            // Build items list
-            newItems = (parsed.items || []).filter(function (i) {
-              return !i.isDiscount;
-            }).map(function (i, idx) {
-              return {
-                id: idx,
-                name: i.name || "?",
-                amount: Math.max(0, +i.amount || 0),
-                cat: i.cat || null,
-                subcat: i.subcat || null,
-                confidence: i.confidence || "low",
-                discountApplied: i.discountApplied || 0,
-                unreadable: false
-              };
-            }); // Add unreadable items
-            (parsed.unreadable || []).forEach(function (line, idx) {
-              newItems.push({
-                id: 1000 + idx,
-                name: line,
-                amount: 0,
-                cat: null,
-                subcat: null,
-                confidence: "low",
-                unreadable: true
-              });
-            });
-            setItems(newItems);
-            if (parsed.date) setReceiptDate(parsed.date);else setReceiptDate(todayLocal());
-            if (parsed.total) setReceiptTotal(String(parsed.total));
-
-            // Check duplicate — sprawdź w miesiącu daty paragonu
-            day = parsed.date || receiptDate;
-            sameDayTotal = existingExpenses.filter(function (e) {
-              return e.date === day;
-            }).reduce(function (s, e) {
-              return s + (+e.amount || 0);
-            }, 0);
-            if (parsed.total && sameDayTotal > 0 && day.slice(0, 7) === selMonth) setDupWarning(true);
-            setStep("review");
-            _context.n = 12;
-            break;
-          case 11:
-            _context.p = 11;
-            _t2 = _context.v;
-            setAiError("Błąd analizy: " + _t2.message);
-            setStep("upload");
-          case 12:
-            return _context.a(2);
-        }
-      }, _callee, null, [[8, 9], [2, 11]]);
-    }));
-    return function analyze() {
-      return _ref26.apply(this, arguments);
-    };
-  }();
-  var updateItem = function updateItem(id, field, val) {
-    setItems(function (prev) {
-      return prev.map(function (i) {
-        return i.id === id ? _objectSpread(_objectSpread({}, i), {}, _defineProperty({}, field, val)) : i;
-      });
-    });
-  };
-  var updateItemFields = function updateItemFields(id, fields) {
-    setItems(function (prev) {
-      return prev.map(function (i) {
-        return i.id === id ? _objectSpread(_objectSpread({}, i), fields) : i;
-      });
-    });
-  };
-  var removeItem = function removeItem(id) {
-    return setItems(function (prev) {
-      return prev.filter(function (i) {
-        return i.id !== id;
-      });
-    });
-  };
-  var addItem = function addItem() {
-    return setItems(function (prev) {
-      return [].concat(_toConsumableArray(prev), [{
-        id: Date.now(),
-        name: "",
-        amount: 0,
-        cat: null,
-        subcat: null,
-        confidence: "high",
-        unreadable: false,
-        discountApplied: 0
-      }]);
-    });
-  };
-  var itemsSum = items.reduce(function (s, i) {
-    return s + (+i.amount || 0);
-  }, 0);
-  var totalNum = +receiptTotal || 0;
-  var diff = totalNum > 0 ? Math.abs(itemsSum - totalNum) : 0;
-  var diffOk = diff <= 0.05;
-  var confirm = function confirm() {
-    // Group by cat/subcat
-    var groups = {};
-    items.forEach(function (i) {
-      if (!i.amount || !i.cat) return;
-      var key = i.cat + (i.subcat ? "/" + i.subcat : "");
-      groups[key] = groups[key] || {
-        cat: i.cat,
-        subcat: i.subcat || "",
-        total: 0
-      };
-      groups[key].total += +i.amount || 0;
-    });
-
-    // Save memory — only high/medium confidence corrections
-    var newMem = _objectSpread({}, memory);
-    items.forEach(function (i) {
-      if (i.cat && i.name && i.name !== "?") newMem[i.name.toUpperCase()] = i.cat + (i.subcat ? "/" + i.subcat : "");
-    });
-    setMemory(newMem);
-    var store = Object.values(groups).filter(function (g) {
-      return g.total > 0;
-    }).map(function (g) {
-      return {
-        id: Date.now() + Math.random(),
-        cat: g.cat,
-        subcat: g.subcat,
-        desc: "Paragon " + receiptDate,
-        amount: Math.round(g.total * 100) / 100,
-        date: receiptDate
-      };
-    });
-    onConfirm(store, receiptDate);
-  };
-  var catOptions = function catOptions(type) {
-    var cats = type === "exp" ? expCats : incCats;
-    var opts = [{
-      value: "",
-      label: "— wybierz —"
-    }];
-    cats.forEach(function (c) {
-      opts.push({
-        value: c.name,
-        label: c.name
-      });
-      (c.subs || []).forEach(function (s) {
-        return opts.push({
-          value: c.name + "\x1F" + s,
-          label: "  ↳ " + s
-        });
-      });
-    });
-    return opts;
-  };
-  var inputStyle = {
-    padding: "6px 10px",
-    borderRadius: 8,
-    border: "1.5px solid ".concat(border),
-    background: dk ? "#111826" : "#FAFCFD",
-    color: dk ? "#E8F5F5" : "#1C2B3A",
-    fontSize: 13,
-    fontFamily: "inherit",
-    width: "100%"
-  };
-  return /*#__PURE__*/React.createElement(Modal, {
-    title: "\uD83D\uDCF7 Skanuj paragon",
-    onClose: onClose
-  }, step === "upload" && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
-    style: {
-      marginBottom: 12
-    }
-  }, /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: 13,
-      color: sub,
-      marginBottom: 10
-    }
-  }, "Dodaj zdj\u0119cie(a) paragonu. Mo\u017Cesz doda\u0107 kilka dla d\u0142ugich paragon\xF3w."), /*#__PURE__*/React.createElement("label", {
-    style: {
-      display: "block",
-      border: "2px dashed ".concat(border),
-      borderRadius: 12,
-      padding: "20px",
-      textAlign: "center",
-      cursor: "pointer",
-      background: dk ? "#111826" : "#F4F7FC"
-    }
-  }, /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: 24,
-      marginBottom: 4
-    }
-  }, "\uD83D\uDCF7"), /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: 13,
-      fontWeight: 600,
-      color: "#3E6FB0"
-    }
-  }, "Dodaj zdj\u0119cie"), /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: 11,
-      color: sub,
-      marginTop: 2
-    }
-  }, "lub kilka zdj\u0119\u0107 naraz"), /*#__PURE__*/React.createElement("input", {
-    type: "file",
-    accept: "image/*",
-    multiple: true,
-    onChange: addImage,
-    style: {
-      display: "none"
-    }
-  }))), images.length > 0 && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
-    style: {
-      display: "flex",
-      gap: 8,
-      flexWrap: "wrap",
-      marginBottom: 12
-    }
-  }, images.map(function (img, i) {
-    return /*#__PURE__*/React.createElement("div", {
-      key: i,
-      style: {
-        position: "relative",
-        width: 70,
-        height: 70
-      }
-    }, /*#__PURE__*/React.createElement("img", {
-      src: img.preview,
-      style: {
-        width: 70,
-        height: 70,
-        objectFit: "cover",
-        borderRadius: 8,
-        border: "1px solid ".concat(border)
-      }
-    }), /*#__PURE__*/React.createElement("button", {
-      onClick: function onClick() {
-        return removeImage(i);
-      },
-      style: {
-        position: "absolute",
-        top: -6,
-        right: -6,
-        width: 20,
-        height: 20,
-        borderRadius: 10,
-        background: "#E05C5C",
-        color: "#fff",
-        border: "none",
-        cursor: "pointer",
-        fontSize: 12,
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        lineHeight: 1
-      }
-    }, "\xD7"));
-  })), /*#__PURE__*/React.createElement(Btn, {
-    style: {
-      width: "100%",
-      justifyContent: "center"
-    },
-    onClick: analyze
-  }, "Analizuj paragon", images.length > 1 ? "y" : "")), aiError && /*#__PURE__*/React.createElement("div", {
-    style: {
-      color: "#E05C5C",
-      fontSize: 13,
-      marginTop: 8,
-      padding: "10px 12px",
-      background: "#FEE2E2",
-      borderRadius: 10
-    }
-  }, aiError)), step === "analyzing" && /*#__PURE__*/React.createElement("div", {
-    style: {
-      textAlign: "center",
-      padding: "40px 20px"
-    }
-  }, /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: 32,
-      marginBottom: 12
-    }
-  }, "\uD83D\uDD0D"), /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontWeight: 600,
-      fontSize: 15,
-      marginBottom: 6
-    }
-  }, "Analizuj\u0119 paragon..."), /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: 13,
-      color: sub
-    }
-  }, "Rozpoznaj\u0119 pozycje i przypisuj\u0119 kategorie")), step === "review" && /*#__PURE__*/React.createElement(React.Fragment, null, dupWarning && /*#__PURE__*/React.createElement("div", {
-    style: {
-      background: "#FEF3C7",
-      borderRadius: 10,
-      padding: "10px 14px",
-      marginBottom: 12,
-      fontSize: 13,
-      color: "#92400E"
-    }
-  }, "\u26A0\uFE0F W tym dniu masz ju\u017C wpisy koszt\xF3w. Mo\u017Cliwy duplikat \u2014 sprawd\u017A."), /*#__PURE__*/React.createElement("div", {
-    style: {
-      display: "flex",
-      gap: 8,
-      marginBottom: 12,
-      alignItems: "center"
-    }
-  }, /*#__PURE__*/React.createElement("div", {
-    style: {
-      flex: 1
-    }
-  }, /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: 11,
-      color: sub,
-      fontWeight: 600,
-      marginBottom: 3
-    }
-  }, "DATA PARAGONU"), /*#__PURE__*/React.createElement("input", {
-    type: "date",
-    value: receiptDate,
-    onChange: function onChange(e) {
-      return setReceiptDate(e.target.value);
-    },
-    style: inputStyle
-  })), /*#__PURE__*/React.createElement("div", {
-    style: {
-      flex: 1
-    }
-  }, /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: 11,
-      color: sub,
-      fontWeight: 600,
-      marginBottom: 3
-    }
-  }, "KWOTA Z PARAGONU"), /*#__PURE__*/React.createElement("input", {
-    type: "number",
-    value: receiptTotal,
-    onChange: function onChange(e) {
-      return setReceiptTotal(e.target.value);
-    },
-    placeholder: "0.00",
-    style: inputStyle
-  }))), /*#__PURE__*/React.createElement("div", {
-    style: {
-      marginBottom: 12
-    }
-  }, /*#__PURE__*/React.createElement("div", {
-    style: {
-      display: "flex",
-      justifyContent: "space-between",
-      alignItems: "center",
-      marginBottom: 6
-    }
-  }, /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: 11,
-      color: sub,
-      fontWeight: 600
-    }
-  }, "POZYCJE (", items.length, ")"), /*#__PURE__*/React.createElement("button", {
-    onClick: addItem,
-    style: {
-      background: "#3E6FB0",
-      color: "#fff",
-      border: "none",
-      borderRadius: 8,
-      padding: "4px 10px",
-      fontSize: 12,
-      fontWeight: 700,
-      cursor: "pointer",
-      fontFamily: "inherit"
-    }
-  }, "+ Dodaj")), items.map(function (item) {
-    return /*#__PURE__*/React.createElement("div", {
-      key: item.id,
-      style: {
-        background: item.unreadable ? dk ? "#2A1A1A" : "#FFF5F5" : item.cat ? dk ? "#111826" : "#F7FAF9" : dk ? "#1A1A2A" : "#F5F5FF",
-        borderRadius: 10,
-        padding: "10px 12px",
-        marginBottom: 6,
-        border: "1px solid ".concat(item.unreadable ? "#E05C5C" : item.cat ? border : "#A78BFA")
-      }
-    }, /*#__PURE__*/React.createElement("div", {
-      style: {
-        display: "flex",
-        justifyContent: "space-between",
-        alignItems: "flex-start",
-        gap: 8,
-        marginBottom: 6
-      }
-    }, /*#__PURE__*/React.createElement("div", {
-      style: {
-        flex: 1
-      }
-    }, /*#__PURE__*/React.createElement("input", {
-      value: item.name,
-      onChange: function onChange(e) {
-        return updateItem(item.id, "name", e.target.value);
-      },
-      style: {
-        width: "100%",
-        padding: "4px 8px",
-        borderRadius: 7,
-        border: "1px solid ".concat(border),
-        background: "transparent",
-        color: dk ? "#E8F5F5" : "#1C2B3A",
-        fontSize: 12,
-        fontWeight: 600,
-        fontFamily: "inherit"
-      }
-    }), item.discountApplied > 0 && /*#__PURE__*/React.createElement("div", {
-      style: {
-        fontSize: 10,
-        color: "#3DAA72"
-      }
-    }, "rabat: -", item.discountApplied.toFixed(2), " z\u0142"), item.unreadable && /*#__PURE__*/React.createElement("div", {
-      style: {
-        fontSize: 10,
-        color: "#E05C5C"
-      }
-    }, "\u26A0\uFE0F Nieodczytana pozycja \u2014 wpisz kwot\u0119 r\u0119cznie")), /*#__PURE__*/React.createElement("div", {
-      style: {
-        display: "flex",
-        alignItems: "center",
-        gap: 4
-      }
-    }, /*#__PURE__*/React.createElement("input", {
-      type: "number",
-      value: item.amount || "",
-      onChange: function onChange(e) {
-        return updateItem(item.id, "amount", +e.target.value);
-      },
-      placeholder: "0.00",
-      style: {
-        width: 75,
-        padding: "4px 8px",
-        borderRadius: 7,
-        border: "1.5px solid ".concat(border),
-        background: dk ? "#111826" : "#fff",
-        color: dk ? "#E8F5F5" : "#1C2B3A",
-        fontSize: 13,
-        fontFamily: "inherit",
-        textAlign: "right"
-      }
-    }), /*#__PURE__*/React.createElement("button", {
-      onClick: function onClick() {
-        return removeItem(item.id);
-      },
-      style: {
-        width: 26,
-        height: 26,
-        borderRadius: 7,
-        background: "#FEE2E2",
-        border: "none",
-        color: "#E05C5C",
-        cursor: "pointer",
-        fontSize: 14,
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        flexShrink: 0
-      }
-    }, "\xD7"))), /*#__PURE__*/React.createElement("select", {
-      value: item.cat && item.subcat ? item.cat + "\x1F" + item.subcat : item.cat || "",
-      onChange: function onChange(e) {
-        var val = e.target.value;
-        if (!val) {
-          updateItemFields(item.id, {
-            cat: null,
-            subcat: null
-          });
-        } else if (val.includes("\x1F")) {
-          var idx = val.indexOf("\x1F");
-          updateItemFields(item.id, {
-            cat: val.slice(0, idx),
-            subcat: val.slice(idx + 1)
-          });
-        } else {
-          updateItemFields(item.id, {
-            cat: val,
-            subcat: null
-          });
-        }
-      },
-      style: _objectSpread(_objectSpread({}, inputStyle), {}, {
-        fontSize: 12
-      })
-    }, catOptions("exp").map(function (o) {
-      return /*#__PURE__*/React.createElement("option", {
-        key: o.value,
-        value: o.value
-      }, o.label);
-    })), item.confidence === "low" && item.cat && /*#__PURE__*/React.createElement("div", {
-      style: {
-        fontSize: 10,
-        color: "#F59E0B",
-        marginTop: 3
-      }
-    }, "\u26A1 Niska pewno\u015B\u0107 \u2014 sprawd\u017A kategori\u0119"));
-  })), /*#__PURE__*/React.createElement("div", {
-    style: {
-      background: dk ? "#18202F" : "#F0F9F5",
-      borderRadius: 10,
-      padding: "12px 14px",
-      marginBottom: 12
-    }
-  }, /*#__PURE__*/React.createElement("div", {
-    style: {
-      display: "flex",
-      justifyContent: "space-between",
-      marginBottom: 4
-    }
-  }, /*#__PURE__*/React.createElement("span", {
-    style: {
-      fontSize: 13,
-      color: sub
-    }
-  }, "Suma pozycji:"), /*#__PURE__*/React.createElement("span", {
-    style: {
-      fontWeight: 700,
-      fontSize: 13,
-      color: dk ? "#E8F5F5" : "#1C2B3A"
-    }
-  }, itemsSum.toFixed(2), " z\u0142")), totalNum > 0 && /*#__PURE__*/React.createElement("div", {
-    style: {
-      display: "flex",
-      justifyContent: "space-between"
-    }
-  }, /*#__PURE__*/React.createElement("span", {
-    style: {
-      fontSize: 13,
-      color: sub
-    }
-  }, "Kwota z paragonu:"), /*#__PURE__*/React.createElement("span", {
-    style: {
-      fontWeight: 700,
-      fontSize: 13,
-      color: dk ? "#E8F5F5" : "#1C2B3A"
-    }
-  }, totalNum.toFixed(2), " z\u0142")), totalNum > 0 && !diffOk && /*#__PURE__*/React.createElement("div", {
-    style: {
-      marginTop: 6,
-      padding: "6px 10px",
-      background: "#FEF3C7",
-      borderRadius: 8,
-      fontSize: 12,
-      color: "#92400E"
-    }
-  }, "\u26A0\uFE0F R\xF3\u017Cnica: ", diff.toFixed(2), " z\u0142 \u2014 sprawd\u017A pozycje lub skoryguj kwoty"), totalNum > 0 && diffOk && /*#__PURE__*/React.createElement("div", {
-    style: {
-      marginTop: 6,
-      fontSize: 12,
-      color: "#3DAA72",
-      fontWeight: 600
-    }
-  }, "\u2713 Kwoty si\u0119 zgadzaj\u0105")), items.some(function (i) {
-    return !i.cat && i.amount > 0;
-  }) && /*#__PURE__*/React.createElement("div", {
-    style: {
-      background: "#FEF3C7",
-      borderRadius: 10,
-      padding: "10px 14px",
-      marginBottom: 12,
-      fontSize: 12,
-      color: "#92400E"
-    }
-  }, "\u26A0\uFE0F ", items.filter(function (i) {
-    return !i.cat && i.amount > 0;
-  }).length, " pozycji bez kategorii \u2014 nie zostan\u0105 dodane do bud\u017Cetu"), /*#__PURE__*/React.createElement("div", {
-    style: {
-      display: "flex",
-      gap: 8
-    }
-  }, /*#__PURE__*/React.createElement(Btn, {
-    variant: "secondary",
-    style: {
-      flex: 1,
-      justifyContent: "center"
-    },
-    onClick: function onClick() {
-      return setStep("upload");
-    }
-  }, "\u2190 Wr\xF3\u0107"), /*#__PURE__*/React.createElement(Btn, {
-    style: {
-      flex: 1,
-      justifyContent: "center"
-    },
-    onClick: confirm
-  }, "Dodaj do bud\u017Cetu \u2713"))));
 }

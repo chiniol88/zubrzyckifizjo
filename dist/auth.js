@@ -848,21 +848,6 @@ function AppWrapper() {
     patients = _usePersistedState4[0],
     setPatients = _usePersistedState4[1],
     v2 = _usePersistedState4[2];
-  // Migracja: nadaj id wizytom które go nie mają — uruchamia się po załadowaniu z Supabase
-  // Zapis tylko gdy naprawdę jest co uzupełnić (inaczej każde otwarcie apki przepisywałoby dane w bazie)
-  React.useEffect(function () {
-    if (!v1) return; // czekaj na załadowanie
-    if (!(visits || []).some(function (v) {
-      return !v.id;
-    })) return;
-    setVisits(function (vs) {
-      return vs.map(function (v) {
-        return v.id ? v : _objectSpread(_objectSpread({}, v), {}, {
-          id: Date.now() + Math.random()
-        });
-      });
-    });
-  }, [v1]);
   React.useEffect(function () {
     if (!v2) return;
     if (!(patients || []).some(function (p) {
@@ -886,6 +871,15 @@ function AppWrapper() {
     finances = _usePersistedState8[0],
     setFinances = _usePersistedState8[1],
     v4 = _usePersistedState8[2];
+  // Migracja: każda wizyta ma mieć własny numer (brakujące i zdublowane po dawnym "Powiel") — po załadowaniu z Supabase
+  // Zapis tylko gdy naprawdę jest co poprawić (inaczej każde otwarcie apki przepisywałoby dane w bazie)
+  React.useEffect(function () {
+    if (!v1 || !v4) return; // czekaj na załadowanie
+    if (uniqueVisitIds(visits, finances) === visits) return;
+    setVisits(function (vs) {
+      return uniqueVisitIds(vs, finances);
+    });
+  }, [v1, v4]);
   var _usePersistedState9 = usePersistedState("fizjo-stock", {}, dataReady),
     _usePersistedState0 = _slicedToArray(_usePersistedState9, 3),
     stock = _usePersistedState0[0],
@@ -940,8 +934,8 @@ function AppWrapper() {
     demo = _useState8[0],
     setDemo = _useState8[1];
 
-  // Jednorazowe czyszczenie: klucz Anthropic API nie jest już trzymany w bazie
-  // (przeniesiony na serwer w api/scan-receipt.js) — usuń stary, jeśli został zapisany wcześniej
+  // Jednorazowe czyszczenie: klucz Anthropic API nie jest trzymany w bazie (skaner paragonów usunięty)
+  // — usuń stary, jeśli został zapisany wcześniej
   React.useEffect(function () {
     if (settings && settings.anthropicKey !== undefined) {
       setSettings(function (s) {

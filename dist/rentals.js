@@ -107,7 +107,7 @@ function PaymentForm(_ref2) {
     setDate = _useState4[1];
   var add = function add() {
     var v = +amt;
-    if (!v) return;
+    if (negativeAmount(v) || !v) return;
     var rem = rentalAmount - (amountPaid || 0);
     if (v > rem + 0.01) {
       alert("Wp\u0142ata (".concat(v, " z\u0142) przekracza pozosta\u0142\u0105 kwot\u0119 (").concat(rem, " z\u0142)"));
@@ -537,6 +537,9 @@ function HistoryFill(_ref4) {
       justifyContent: "center"
     },
     onClick: function onClick() {
+      if (negativeAmount.apply(void 0, _toConsumableArray(months.map(function (x) {
+        return amounts[x.month];
+      })))) return;
       var newCycles = months.map(function (x) {
         return {
           month: x.month,
@@ -932,6 +935,7 @@ function CycleRow(_ref5) {
     };
     var savePaidAmount = function savePaidAmount() {
       var v = +paidAmtDraft || 0;
+      if (negativeAmount(v)) return;
       var pd = paidDateDraft || todayLocal();
       updateCycle({
         amount: v,
@@ -1064,6 +1068,7 @@ function CycleRow(_ref5) {
       }
     }, /*#__PURE__*/React.createElement("button", {
       onClick: function onClick() {
+        if (!window.confirm("Cofnąć opłatę za okres " + rangeLabel + "?" + (cycle.amount > 0 ? "\n\nWpis zniknie też z Finansów." : ""))) return;
         updateCycle({
           paid: false,
           paidDate: null
@@ -1201,7 +1206,7 @@ function CycleRow(_ref5) {
   }, /*#__PURE__*/React.createElement("button", {
     onClick: function onClick() {
       var v = +amt;
-      if (!v) return;
+      if (negativeAmount(v) || !v) return;
       var pd = payDate || todayLocal();
       setRentals(function (rs) {
         return rs.map(function (x) {
@@ -1304,10 +1309,7 @@ function RCard(_ref6) {
   var unpaid = (r.cycles || []).filter(function (c) {
     return !c.paid && !c.cancelled;
   }).length;
-  var extDue = (r.extensions || []).reduce(function (s, e) {
-    return s + (+e.amountDue || 0);
-  }, 0);
-  var totalAmount = (+r.amount || 0) + extDue;
+  var totalAmount = (+r.amount || 0) + calcExtDue(r);
   var totalPaid = calcRentalPaid(r);
 
   // Zbierz wszystkie dokumenty (z payments + extensions)
@@ -1554,41 +1556,28 @@ function Rentals(_ref7) {
     _useState52 = _slicedToArray(_useState51, 2),
     zakSubView = _useState52[0],
     setZakSubView = _useState52[1];
-  var _useState53 = useState(false),
+  var _useState53 = useState(null),
     _useState54 = _slicedToArray(_useState53, 2),
-    showImport = _useState54[0],
-    setShowImport = _useState54[1];
-  var _useState55 = useState([]),
+    contactSyncPending = _useState54[0],
+    setContactSyncPending = _useState54[1];
+  var _useState55 = useState(false),
     _useState56 = _slicedToArray(_useState55, 2),
-    csvRows = _useState56[0],
-    setCsvRows = _useState56[1];
-  var _useState57 = useState(""),
-    _useState58 = _slicedToArray(_useState57, 2),
-    csvError = _useState58[0],
-    setCsvError = _useState58[1];
-  var _useState59 = useState(null),
-    _useState60 = _slicedToArray(_useState59, 2),
-    contactSyncPending = _useState60[0],
-    setContactSyncPending = _useState60[1];
-  var _useState61 = useState(false),
-    _useState62 = _slicedToArray(_useState61, 2),
-    showAddCycle = _useState62[0],
-    setShowAddCycle = _useState62[1];
-  var _useState63 = useState({
+    showAddCycle = _useState56[0],
+    setShowAddCycle = _useState56[1];
+  var _useState57 = useState({
       date: "",
       amount: "",
       paid: false,
       payDate: "",
       note: ""
     }),
-    _useState64 = _slicedToArray(_useState63, 2),
-    addCycleForm = _useState64[0],
-    setAddCycleForm = _useState64[1];
-  var _useState65 = useState(todayLocal),
-    _useState66 = _slicedToArray(_useState65, 2),
-    transportPayDate = _useState66[0],
-    setTransportPayDate = _useState66[1];
-  var importRef = useRef(null);
+    _useState58 = _slicedToArray(_useState57, 2),
+    addCycleForm = _useState58[0],
+    setAddCycleForm = _useState58[1];
+  var _useState59 = useState(todayLocal),
+    _useState60 = _slicedToArray(_useState59, 2),
+    transportPayDate = _useState60[0],
+    setTransportPayDate = _useState60[1];
   var activeEq = getActiveEquipmentNames(stock);
   var eqSub = function eqSub(name) {
     var sw = stock && stock.seatWidth && stock.seatWidth[name] || "";
@@ -1730,7 +1719,7 @@ function Rentals(_ref7) {
       onClick: function onClick() {
         setEf(_objectSpread(_objectSpread({}, r), {}, {
           amount: String(r.amount),
-          amountPaid: String(calcRentalPaid(r)),
+          amountPaid: String(+r.amountPaid || 0),
           email: patientFirstEmail((patients || []).find(function (p) {
             return p.id === r.patientId;
           }) || (patients || []).find(function (p) {
@@ -2169,7 +2158,7 @@ function Rentals(_ref7) {
         style: {
           fontSize: 13
         }
-      }, ext.prevEndDate, " \u2192 ", ext.newEndDate), (ext.amountDue || ext.amount || 0) > 0 && /*#__PURE__*/React.createElement("div", {
+      }, ext.prevEndDate, " \u2192 ", ext.newEndDate), extDueOf(ext) > 0 && /*#__PURE__*/React.createElement("div", {
         style: {
           fontSize: 12,
           marginTop: 2
@@ -2182,22 +2171,24 @@ function Rentals(_ref7) {
         style: {
           fontWeight: 600
         }
-      }, maskAmt(demo, ext.amountDue || ext.amount), " z\u0142"), function () {
-        var cd = (+r.amount || 0) + (r.extensions || []).slice(0, i + 1).reduce(function (s, e) {
-          return s + (+e.amountDue || +e.amount || 0);
-        }, 0);
+      }, maskAmt(demo, extDueOf(ext)), " z\u0142"), function () {
+        var cd = (+r.amount || 0) + calcExtDue({
+          extensions: (r.extensions || []).slice(0, i + 1)
+        });
         var cov = calcRentalPaid(r) >= cd;
-        return (ext.amountPaid || 0) > 0 ? /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("span", {
+        var due = extDueOf(ext),
+          paid = extPaidOf(ext);
+        return paid > 0 ? /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("span", {
           style: {
             color: "#3DAA72",
             marginLeft: 8
           }
-        }, "\u2713 Zap\u0142acono: ", maskAmt(demo, ext.amountPaid), " z\u0142"), ext.amountPaid < (ext.amountDue || ext.amount || 0) && /*#__PURE__*/React.createElement("span", {
+        }, "\u2713 Zap\u0142acono: ", maskAmt(demo, paid), " z\u0142"), paid < due && /*#__PURE__*/React.createElement("span", {
           style: {
             color: "#E05C5C",
             marginLeft: 8
           }
-        }, "Pozosta\u0142o: ", maskAmt(demo, (ext.amountDue || ext.amount || 0) - ext.amountPaid), " z\u0142")) : cov ? /*#__PURE__*/React.createElement("span", {
+        }, "Pozosta\u0142o: ", maskAmt(demo, due - paid), " z\u0142")) : cov ? /*#__PURE__*/React.createElement("span", {
           style: {
             color: "#3DAA72",
             marginLeft: 8
@@ -2227,8 +2218,8 @@ function Rentals(_ref7) {
           setExtForm({
             newEndDate: ext.newEndDate,
             endTime: ext.endTime || "10:00",
-            amountDue: String(ext.amountDue || ext.amount || ""),
-            amountPaid: String(ext.amountPaid || ""),
+            amountDue: String(extDueOf(ext) || ""),
+            amountPaid: String(extPaidOf(ext) || ""),
             payDate: ext.paidDate || "",
             notes: ext.notes || "",
             editId: ext.id || i
@@ -2248,7 +2239,7 @@ function Rentals(_ref7) {
         }
       }, "\u270F\uFE0F"), /*#__PURE__*/React.createElement("button", {
         onClick: function onClick() {
-          if (!window.confirm("Usunąć przedłużenie " + ext.prevEndDate + " → " + ext.newEndDate + "?" + ((ext.amountPaid || 0) > 0 && !demo ? " Wpłata " + ext.amountPaid + " zł zniknie też z Finansów." : ""))) return;
+          if (!window.confirm("Usunąć przedłużenie " + ext.prevEndDate + " → " + ext.newEndDate + "?" + (extPaidOf(ext) > 0 && !demo ? " Wpłata " + extPaidOf(ext) + " zł zniknie też z Finansów." : ""))) return;
           var prevEnd = i === 0 ? (r.extensions || [])[0].prevEndDate : (r.extensions || [])[i - 1].newEndDate;
           var newExts = (r.extensions || []).filter(function (_, j) {
             return j !== i;
@@ -2355,38 +2346,28 @@ function Rentals(_ref7) {
         fontFamily: "inherit"
       }
     }, (r.cycles || []).length > 0 ? "✓ Pacjent przedłuża — dodaj kolejny okres" : "+ Dodaj okres")) : function () {
-      // Łączna należność = oryginał + amountDue ze wszystkich przedłużeń
-      var extDue = (r.extensions || []).reduce(function (s, e) {
-        return s + (+e.amountDue || +e.amount || 0);
-      }, 0);
-      var totalAmount = (+r.amount || 0) + extDue;
-      // Zapłacono = wpłaty z payments + amountPaid z przedłużeń
-      var paymentsPaid = (r.payments || []).reduce(function (s, p) {
-        return s + p.amount;
-      }, 0);
-      var extPaid = (r.extensions || []).reduce(function (s, e) {
-        return s + (e.amountPaid || 0);
-      }, 0);
+      // Łączna należność = oryginał + wszystkie przedłużenia
+      var totalAmount = (+r.amount || 0) + calcExtDue(r);
       var totalPaid = calcRentalPaid(r);
       var remaining = totalAmount - totalPaid;
 
-      // Historia wpłat: normalne wpłaty + przedłużenia które mają amountPaid>0
+      // Historia wpłat: normalne wpłaty + opłacone przedłużenia
       var allPayments = [].concat(_toConsumableArray((r.payments || []).map(function (p) {
         return _objectSpread(_objectSpread({}, p), {}, {
           _type: "payment"
         });
       })), _toConsumableArray((r.extensions || []).filter(function (e) {
-        return (e.amountPaid || 0) > 0;
+        return extPaidOf(e) > 0;
       }).map(function (e) {
         return {
           id: "ext-" + e.id,
-          amount: e.amountPaid,
+          amount: extPaidOf(e),
           date: e.paidDate || e.date || r.startDate,
           doc: e.doc,
           _type: "extension",
           _extId: e.id,
           _label: "Przedłużenie → " + e.newEndDate,
-          _due: e.amountDue || e.amount || 0
+          _due: extDueOf(e)
         };
       }))).sort(function (a, b) {
         return b.date.localeCompare(a.date);
@@ -3023,22 +3004,20 @@ function Rentals(_ref7) {
         marginBottom: 10
       },
       onClick: function onClick() {
-        var extTotal = (r.extensions || []).reduce(function (s, e) {
-          return s + (+e.amountDue || 0);
-        }, 0);
-        var totalAmount = (+r.amount || 0) + extTotal;
-        var paymentsPaid = (r.payments || []).reduce(function (s, p) {
-          return s + p.amount;
-        }, 0);
-        var extPaid = (r.extensions || []).reduce(function (s, e) {
-          return s + (+e.amountPaid || 0);
-        }, 0);
-        var remaining = totalAmount - calcRentalPaid(r) + transportDue(r);
         var effectiveCloseDate = closeSet ? closeDate : r.plannedReturn || "";
         if (r.renewable && !effectiveCloseDate) {
           alert("Podaj datę zakończenia");
           return;
         }
+        // odnawialne: dług to nieopłacone okresy, które zostaną po zakończeniu (do miesiąca zakończenia włącznie)
+        var openCycles = function openCycles() {
+          return (r.cycles || []).filter(function (c) {
+            return !c.paid && !c.cancelled && c.month <= effectiveCloseDate.slice(0, 7);
+          }).reduce(function (s, c) {
+            return s + (+c.amount || 0);
+          }, 0);
+        };
+        var remaining = (r.renewable ? openCycles() : (+r.amount || 0) + calcExtDue(r) - calcRentalPaid(r)) + transportDue(r);
         // jednorazowe: koniec wypożyczenia zostaje pierwotny, także przy wcześniejszym zwrocie (klient zapłacił za cały okres); bez daty końca = dziś
         var now = todayLocal();
         var oneRet = r.renewable ? null : r.endDate || now;
@@ -3583,19 +3562,23 @@ function Rentals(_ref7) {
           return;
         }
         var raw = +ef.amount,
-          pat = patients.find(function (p) {
-            return p.name === ef.patientName;
-          });
+          pat = pickPatient(patients, ef.patientId, ef.patientName);
         var cur = rentals.find(function (x) {
           return x.id === effectiveDetail;
         });
-        var newPaid = ef.renewable ? (cur === null || cur === void 0 ? void 0 : cur.amountPaid) || 0 : cur && (cur.payments || []).length > 0 ? (cur.payments || []).reduce(function (t, q) {
+        var hasPayments = cur && (cur.payments || []).length > 0;
+        if (negativeAmount(ef.amount, ef.transport, ef.renewable || hasPayments ? 0 : ef.amountPaid)) return;
+        var newPaid = ef.renewable ? (cur === null || cur === void 0 ? void 0 : cur.amountPaid) || 0 : hasPayments ? cur.payments.reduce(function (t, q) {
           return t + (+q.amount || 0);
         }, 0) : Math.min(+(ef.amountPaid || 0), raw);
+        // wpłata (i wpis w Finansach) powstaje tylko wtedy, gdy w polu "Zapłacono" wpisano nową kwotę
+        var paidTyped = +(ef.amountPaid || 0) !== +((cur === null || cur === void 0 ? void 0 : cur.amountPaid) || 0);
+        // nazwisko zmienione na osobę bez karty: nie zostawiamy numeru poprzedniej
+        var patientId = (pat === null || pat === void 0 ? void 0 : pat.id) || (ef.patientName === (cur === null || cur === void 0 ? void 0 : cur.patientName) ? ef.patientId : null) || null;
         var u = _objectSpread(_objectSpread({}, ef), {}, {
           amount: raw,
           amountPaid: newPaid,
-          patientId: (pat === null || pat === void 0 ? void 0 : pat.id) || ef.patientId || null,
+          patientId: patientId,
           machineId: whValidMachineId(machines, ef.equipment, ef.machineId)
         });
         var emailTyped = u.email;
@@ -3606,8 +3589,7 @@ function Rentals(_ref7) {
         } // transport wyzerowany po opłaceniu: wpis finansowy znika (niżej), opłacenie się cofa
         rentalEmailToPatient(setPatients, u.patientId, u.patientName, emailTyped);
         // Dla jednorazowych bez payments: jeśli wpisano zapłacono → utwórz wpłatę i wpis finansowy
-        var hasPayments = cur && (cur.payments || []).length > 0;
-        if (!ef.renewable && !hasPayments && newPaid > 0) {
+        if (!ef.renewable && !hasPayments && paidTyped && newPaid > 0) {
           var npid = Date.now();
           var np = {
             id: npid,
@@ -3843,15 +3825,15 @@ function Rentals(_ref7) {
         justifyContent: "center"
       },
       onClick: function onClick() {
+        if (negativeAmount(extForm.amountDue, extForm.amountPaid)) return;
         var due = +extForm.amountDue || 0;
         var paid = Math.min(+extForm.amountPaid || 0, due || Infinity);
-        var sid = extForm.editId != null ? "extend-" + r.id + "-" + extForm.editId : "extend-" + r.id + "-" + Date.now();
         if (extForm.editId != null) {
           var _at;
           var oldExt = (r.extensions || []).find(function (e) {
             return (e.id || e._fallbackId) === extForm.editId;
           }) || {};
-          var oldPaid = oldExt.amountPaid || 0;
+          var oldPaid = extPaidOf(oldExt);
           var isLast = ((_at = (r.extensions || []).at(-1)) === null || _at === void 0 ? void 0 : _at.id) === extForm.editId;
           setRentals(function (rs) {
             return rs.map(function (x) {
@@ -4114,6 +4096,7 @@ function Rentals(_ref7) {
           alert("Okres z tą datą już istnieje w tym wypożyczeniu. Edytuj istniejący zamiast dodawać nowy.");
           return;
         }
+        if (negativeAmount(addCycleForm.amount)) return;
         var amount = +addCycleForm.amount || 0;
         var label = new Date(d + "T12:00:00").toLocaleDateString("pl-PL", {
           day: "numeric",
@@ -4189,26 +4172,7 @@ function Rentals(_ref7) {
       gap: 6,
       flexShrink: 0
     }
-  }, /*#__PURE__*/React.createElement("button", {
-    onClick: function onClick() {
-      setCsvRows([]);
-      setCsvError("");
-      setShowImport(true);
-    },
-    style: {
-      height: 34,
-      padding: "0 12px",
-      borderRadius: 20,
-      border: "1.5px solid #3E6FB0",
-      background: "transparent",
-      color: "#3E6FB0",
-      fontWeight: 600,
-      fontSize: 13,
-      cursor: "pointer",
-      fontFamily: "inherit",
-      whiteSpace: "nowrap"
-    }
-  }, "\uD83D\uDCE5 Import"), /*#__PURE__*/React.createElement(Btn, {
+  }, /*#__PURE__*/React.createElement(Btn, {
     small: true,
     onClick: function onClick() {
       setForm(emptyRental());
@@ -4729,12 +4693,11 @@ function Rentals(_ref7) {
         alert("Wybierz markę szyny (Artromot lub Kinetec) w ustawieniach szyny albo wyczyść pola udo i podudzie.");
         return;
       }
+      if (negativeAmount(form.amount, form.transport, form.renewable ? 0 : form.amountPaid)) return;
       var pid = Date.now(),
         rid = Date.now() + 1,
         paid = form.renewable ? 0 : +(form.amountPaid || 0);
-      var pat = patients.find(function (p) {
-        return p.name === form.patientName;
-      });
+      var pat = pickPatient(patients, form.patientId, form.patientName);
       var firstCycle = form.renewable ? [{
         dueDate: form.startDate,
         month: form.startDate.slice(0, 7),
@@ -4802,430 +4765,7 @@ function Rentals(_ref7) {
       setShowAdd(false);
       setToast("Wypożyczenie dodane");
     }
-  }, "Zapisz wypo\u017Cyczenie")), showImport && /*#__PURE__*/React.createElement(Modal, {
-    title: "Import CSV",
-    onClose: function onClose() {
-      setShowImport(false);
-      setCsvRows([]);
-      setCsvError("");
-    }
-  }, /*#__PURE__*/React.createElement("div", {
-    style: {
-      marginBottom: 14,
-      background: dk ? "#0F2020" : "#F0F9F5",
-      borderRadius: 12,
-      padding: "12px 14px"
-    }
-  }, /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: 13,
-      fontWeight: 600,
-      marginBottom: 4
-    }
-  }, "1. Pobierz szablon Excel/CSV"), /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: 12,
-      color: "#7A8FA6",
-      marginBottom: 10
-    }
-  }, "Otw\xF3rz w Excelu, uzupe\u0142nij, zapisz jako CSV UTF-8"), /*#__PURE__*/React.createElement("button", {
-    onClick: function onClick() {
-      var h = "Pacjent;Telefon;Adres;Sprzęt;Data od;Data do;Kwota;Zapłacono;Dowóz;Skąd;Notatki";
-      var ex1 = "Jan Kowalski;600123456;Ulica 1 Katowice;Artromot K1 2025;09-01-2025;23-01-2025;540;540;0;slawek;przykład";
-      var ex2 = "Anna Nowak;601234567;Nowa 5 Sosnowiec;;01-02-2025;14-02-2025;480;480;50;reklama;";
-      var ex3 = ";;Sprzęt: Artromot K1 2025 / Artromot K1 I / Kinetec Spectra / Kinetec Spectra SZ / Optiflex;;;;;;Skąd: slawek / reklama / szpital / organicznie;;";
-      var blob = new Blob(["﻿" + h + "\n" + ex1 + "\n" + ex2 + "\n" + ex3], {
-        type: "text/csv;charset=utf-8"
-      });
-      var url = URL.createObjectURL(blob);
-      var a = document.createElement("a");
-      a.href = url;
-      a.download = "szablon_wypozyczenia.csv";
-      a.click();
-      URL.revokeObjectURL(url);
-    },
-    style: {
-      width: "100%",
-      padding: "10px",
-      borderRadius: 10,
-      border: "none",
-      background: "#3E6FB0",
-      color: "#fff",
-      fontWeight: 600,
-      fontSize: 14,
-      cursor: "pointer",
-      fontFamily: "inherit"
-    }
-  }, "\uD83D\uDCE5 Pobierz szablon")), /*#__PURE__*/React.createElement("div", {
-    style: {
-      marginBottom: 14,
-      background: dk ? "#0F2020" : "#F0F9F5",
-      borderRadius: 12,
-      padding: "12px 14px"
-    }
-  }, /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: 13,
-      fontWeight: 600,
-      marginBottom: 4
-    }
-  }, "2. Wgraj wype\u0142niony plik"), /*#__PURE__*/React.createElement("input", {
-    ref: importRef,
-    type: "file",
-    accept: ".csv,.xlsx,.xls,text/csv",
-    style: {
-      display: "none"
-    },
-    onChange: function onChange(e) {
-      var _e$target$files;
-      var f = (_e$target$files = e.target.files) === null || _e$target$files === void 0 ? void 0 : _e$target$files[0];
-      if (!f) return;
-      var toYMD = function toYMD(v) {
-        if (!v && v !== 0) return "";
-        if (typeof v === "number") {
-          var d = new Date(Math.round((v - 25569) * 86400 * 1000));
-          return d.toISOString().slice(0, 10);
-        }
-        var s = String(v).trim();
-        if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
-        var dm = s.match(/^(\d{1,2})[.\-\/](\d{1,2})[.\-\/](\d{4})$/);
-        if (dm) return "".concat(dm[3], "-").concat(dm[2].padStart(2, "0"), "-").concat(dm[1].padStart(2, "0"));
-        return s;
-      };
-      var processRows = function processRows(rawRows) {
-        try {
-          if (rawRows.length < 2) {
-            setCsvError("Brak danych poza nagłówkiem");
-            setCsvRows([]);
-            return;
-          }
-          var rows = [],
-            errs = [];
-          var skadMap = {
-            "slawek": "slawek",
-            "sławek": "slawek",
-            "reklama": "reklama",
-            "szpital": "szpital",
-            "organicznie": "organicznie",
-            "organiczne": "organicznie",
-            "organic": "organicznie"
-          };
-          for (var i = 1; i < rawRows.length; i++) {
-            var cells = rawRows[i];
-            var rowHasData = cells.some(function (c) {
-              return String(c || "").trim() !== "";
-            });
-            if (!rowHasData) continue;
-            var adres = String(cells[2] || "").trim();
-            var pacjentRaw = String(cells[0] || "").trim();
-            var pacjent = pacjentRaw || adres || "(brak danych — wiersz " + (i + 1) + ")";
-            if (!pacjentRaw) errs.push("Wiersz " + (i + 1) + ": brak nazwiska — użyto adresu jako tymczasowej nazwy");
-            var sprzet = String(cells[3] || "").trim();
-            var dataOdRaw = toYMD(cells[4]);
-            var dataOd = /^\d{4}-\d{2}-\d{2}$/.test(dataOdRaw) ? dataOdRaw : "";
-            var dataDoRaw = toYMD(cells[5]);
-            var dataDo = /^\d{4}-\d{2}-\d{2}$/.test(dataDoRaw) ? dataDoRaw : "";
-            var skadRaw = String(cells[9] || "").trim().toLowerCase();
-            var num = function num(v) {
-              if (typeof v === "number") return v;
-              var n = parseFloat(String(v || "").replace(/\s/g, "").replace(",", "."));
-              return isNaN(n) ? 0 : n;
-            };
-            rows.push({
-              pacjent: pacjent,
-              telefon: String(cells[1] || "").trim(),
-              adres: adres,
-              sprzet: sprzet,
-              dataOd: dataOd,
-              dataDo: dataDo || dataOd,
-              kwota: num(cells[6]),
-              zaplacono: num(cells[7]),
-              dowoz: num(cells[8]),
-              skad: skadMap[skadRaw] || "",
-              notatki: String(cells[10] || "").trim()
-            });
-          }
-          setCsvRows(rows);
-          setCsvError(errs.length ? "⚠️ " + errs.join("\n") : "");
-          if (importRef.current) importRef.current.value = "";
-        } catch (ex) {
-          setCsvError("Błąd przetwarzania: " + ex.message);
-          setCsvRows([]);
-        }
-      };
-      var isExcel = f.name.match(/\.(xlsx|xls)$/i);
-      if (isExcel) {
-        var reader = new FileReader();
-        reader.onload = function (ev) {
-          try {
-            var wb = window.XLSX.read(new Uint8Array(ev.target.result), {
-              type: "array",
-              cellDates: false
-            });
-            var bodyRows = [];
-            wb.SheetNames.forEach(function (sn) {
-              var sheetRows = window.XLSX.utils.sheet_to_json(wb.Sheets[sn], {
-                header: 1,
-                raw: true,
-                defval: ""
-              });
-              if (sheetRows.length > 1) bodyRows = bodyRows.concat(sheetRows.slice(1)); // pomija nagłówek KAŻDEJ zakładki
-            });
-            processRows([[]].concat(_toConsumableArray(bodyRows))); // sztuczny nagłówek na pozycji 0, dane już bez nagłówków arkuszy
-          } catch (ex) {
-            setCsvError("Błąd odczytu Excela: " + ex.message);
-            setCsvRows([]);
-          }
-        };
-        reader.readAsArrayBuffer(f);
-      } else {
-        var _reader = new FileReader();
-        _reader.onload = function (ev) {
-          var text = ev.target.result;
-          var lines = text.trim().split(/\r?\n/).filter(function (l) {
-            return l.trim();
-          });
-          if (lines.length < 2) {
-            setCsvError("Plik jest pusty lub brak danych");
-            setCsvRows([]);
-            return;
-          }
-          var sep = lines[0].includes(";") ? ";" : ",";
-          var rawRows = lines.map(function (ln) {
-            var cells = [];
-            var cur = "",
-              inQ = false;
-            for (var c = 0; c < ln.length; c++) {
-              if (ln[c] === '"') {
-                inQ = !inQ;
-              } else if (ln[c] === sep && !inQ) {
-                cells.push(cur.trim().replace(/^"|"$/g, ""));
-                cur = "";
-              } else cur += ln[c];
-            }
-            cells.push(cur.trim().replace(/^"|"$/g, ""));
-            return cells;
-          });
-          processRows(rawRows);
-        };
-        _reader.readAsText(f, "UTF-8");
-      }
-    }
-  }), /*#__PURE__*/React.createElement("button", {
-    onClick: function onClick() {
-      return importRef.current && importRef.current.click();
-    },
-    style: {
-      width: "100%",
-      padding: "10px",
-      borderRadius: 10,
-      border: "2px dashed #3E6FB0",
-      background: "transparent",
-      color: "#3E6FB0",
-      fontWeight: 600,
-      fontSize: 14,
-      cursor: "pointer",
-      fontFamily: "inherit"
-    }
-  }, "\uD83D\uDCC2 Wybierz plik Excel (.xlsx) lub CSV")), csvError && /*#__PURE__*/React.createElement("div", {
-    style: {
-      marginBottom: 12,
-      background: "#FFF0F0",
-      borderRadius: 10,
-      padding: "10px 12px",
-      fontSize: 12,
-      color: "#E05C5C",
-      whiteSpace: "pre-wrap"
-    }
-  }, csvError), csvRows.length > 0 && /*#__PURE__*/React.createElement("div", {
-    style: {
-      marginBottom: 14
-    }
-  }, /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: 13,
-      fontWeight: 600,
-      marginBottom: 8,
-      color: "#3DAA72"
-    }
-  }, "\u2705 Za\u0142adowano ", csvRows.length, " wierszy:"), /*#__PURE__*/React.createElement("div", {
-    style: {
-      maxHeight: 180,
-      overflowY: "auto",
-      display: "flex",
-      flexDirection: "column",
-      gap: 5
-    }
-  }, csvRows.slice(0, 25).map(function (row, i) {
-    return /*#__PURE__*/React.createElement("div", {
-      key: i,
-      style: {
-        background: dk ? "#18202F" : "#F0F9F5",
-        borderRadius: 8,
-        padding: "7px 10px",
-        fontSize: 12,
-        display: "flex",
-        gap: 6,
-        flexWrap: "wrap",
-        alignItems: "center"
-      }
-    }, /*#__PURE__*/React.createElement("span", {
-      style: {
-        fontWeight: 600
-      }
-    }, row.pacjent), /*#__PURE__*/React.createElement("span", {
-      style: {
-        color: "#7A8FA6"
-      }
-    }, row.dataOd, "\u2192", row.dataDo), /*#__PURE__*/React.createElement("span", {
-      style: {
-        color: "#3DAA72",
-        fontWeight: 600
-      }
-    }, row.kwota, " z\u0142"), row.skad && /*#__PURE__*/React.createElement("span", {
-      style: {
-        color: "#7C6AF4",
-        fontSize: 11
-      }
-    }, "(", row.skad, ")"));
-  }), csvRows.length > 25 && /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: 12,
-      color: "#7A8FA6",
-      textAlign: "center",
-      padding: "4px"
-    }
-  }, "...i ", csvRows.length - 25, " wi\u0119cej"))), /*#__PURE__*/React.createElement(Btn, {
-    disabled: csvRows.length === 0,
-    style: {
-      width: "100%",
-      justifyContent: "center"
-    },
-    onClick: function onClick() {
-      var now = Date.now();
-      // ta sama osoba + ten sam start: to samo wypożyczenie tylko gdy ten sam sprzęt (albo któraś strona nie ma sprzętu)
-      var findExisting = function findExisting(row) {
-        var m = rentals.filter(function (r) {
-          return (r.patientName || "") === (row.pacjent || "") && (r.startDate || "") === (row.dataOd || "") && (!r.equipment || !row.sprzet || r.equipment === row.sprzet);
-        });
-        return m.find(function (r) {
-          return r.equipment === row.sprzet;
-        }) || m[0];
-      };
-      var newRentals = [];
-      var updatedMap = {};
-      var financeUpserts = [];
-      var seenInBatch = new Set();
-      var dupSkipped = 0;
-      csvRows.forEach(function (row, i) {
-        var k = (row.pacjent || "") + "|" + (row.dataOd || "") + "|" + (row.sprzet || "");
-        if (seenInBatch.has(k)) {
-          dupSkipped++;
-          return;
-        } // ten sam pacjent+data już w tym imporcie — pomija powtórzony wiersz
-        seenInBatch.add(k);
-        var paid = +row.zaplacono;
-        var existing = findExisting(row);
-        if (existing) {
-          var payId = existing.payments && existing.payments[0] && existing.payments[0].id || now + i * 100 + 1;
-          updatedMap[existing.id] = _objectSpread(_objectSpread({}, existing), {}, {
-            phone: row.telefon || existing.phone,
-            address: row.adres || existing.address,
-            equipment: row.sprzet || existing.equipment,
-            endDate: row.dataDo || existing.endDate,
-            amount: row.kwota ? +row.kwota : existing.amount,
-            amountPaid: paid || existing.amountPaid,
-            payments: paid > 0 ? [{
-              id: payId,
-              amount: paid,
-              date: row.dataOd
-            }] : existing.payments || [],
-            transport: row.dowoz ? +row.dowoz : existing.transport,
-            source: row.skad || existing.source,
-            notes: row.notatki || existing.notes
-          });
-          if (paid > 0) financeUpserts.push({
-            sourceId: "payment-" + payId,
-            date: row.dataOd,
-            amount: paid,
-            description: "Wypożyczenie – " + row.pacjent + " (import)"
-          });
-        } else {
-          var _payId = now + i * 100 + 1;
-          newRentals.push({
-            id: now + i * 100,
-            patientId: null,
-            patientName: row.pacjent,
-            phone: row.telefon,
-            address: row.adres,
-            equipment: row.sprzet || "",
-            startDate: row.dataOd,
-            endDate: row.dataDo,
-            amount: +row.kwota,
-            amountPaid: paid,
-            payments: paid > 0 ? [{
-              id: _payId,
-              amount: paid,
-              date: row.dataOd
-            }] : [],
-            cycles: [],
-            status: "zakończone",
-            renewable: false,
-            startAllDay: true,
-            endAllDay: true,
-            transport: +row.dowoz,
-            source: row.skad,
-            notes: row.notatki
-          });
-          if (paid > 0) financeUpserts.push({
-            sourceId: "payment-" + _payId,
-            date: row.dataOd,
-            amount: paid,
-            description: "Wypożyczenie – " + row.pacjent + " (import)"
-          });
-        }
-      });
-      var updatedCount = Object.keys(updatedMap).length;
-      setRentals(function (rs) {
-        return [].concat(newRentals, _toConsumableArray(rs.map(function (r) {
-          return updatedMap[r.id] || r;
-        })));
-      });
-      setFinances(function (fs) {
-        var existingSids = new Set(fs.map(function (f) {
-          return f.sourceId;
-        }));
-        var merged = fs.map(function (f) {
-          var u = financeUpserts.find(function (x) {
-            return x.sourceId === f.sourceId;
-          });
-          return u ? _objectSpread(_objectSpread({}, f), {}, {
-            date: u.date,
-            amount: u.amount,
-            description: u.description
-          }) : f;
-        });
-        var toAdd = financeUpserts.filter(function (u) {
-          return !existingSids.has(u.sourceId);
-        }).map(function (u, i) {
-          return {
-            id: now + 90000 + i,
-            sourceId: u.sourceId,
-            date: u.date,
-            type: "przychód",
-            category: "Wypożyczalnia",
-            amount: u.amount,
-            description: u.description
-          };
-        });
-        return [].concat(_toConsumableArray(toAdd), _toConsumableArray(merged));
-      });
-      setShowImport(false);
-      setCsvRows([]);
-      setCsvError("");
-      setToast("Zaimportowano " + newRentals.length + (updatedCount > 0 ? ", zaktualizowano " + updatedCount : "") + (dupSkipped > 0 ? ", pominięto " + dupSkipped + " duplikatów" : "") + " ✅");
-    }
-  }, "Importuj ", csvRows.length > 0 ? csvRows.length + " " : "", "wypo\u017Cycze\u0144 \u2192")), toast && /*#__PURE__*/React.createElement(Toast, {
+  }, "Zapisz wypo\u017Cyczenie")), toast && /*#__PURE__*/React.createElement(Toast, {
     msg: toast,
     onDone: function onDone() {
       return setToast(null);

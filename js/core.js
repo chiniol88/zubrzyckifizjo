@@ -386,6 +386,41 @@ const visitStatus = v => {
   return new Date(v.date+"T"+(v.time||"00:00")+":00") <= new Date() ? "zakończona" : "zaplanowana";
 };
 const emptyVisit = () => ({date:todayLocal(),time:"15:00",type:"Rehabilitacja domowa",price:"150",status:"zaplanowana",patientName:"",patientId:null,notes:""});
+// kopia wizyty ("Powiel"): bez numeru, znacznika pominięcia w Finansach i pól pomocniczych listy
+const visitCopy = v => {
+  const c={...v};
+  ["id","skipFinance","_t","_d","_time"].forEach(k=>delete c[k]);
+  return {...c,date:todayLocal(),status:"zaplanowana",price:String(v.price)};
+};
+// wizyty bez numeru dostają numer, a te z tym samym numerem (dawne "Powiel") dostają osobne. Nic nie jest kasowane.
+// Stary numer zostaje przy wizycie pasującej do wiersza w Finansach, a gdy takiej nie ma, przy najstarszej.
+const uniqueVisitIds = (visits,finances) => {
+  const list=visits||[], byId=new Map(), keep=new Set();
+  list.forEach((v,i)=>{if(v&&v.id)byId.set(v.id,[...(byId.get(v.id)||[]),i]);});
+  byId.forEach((idx,id)=>{
+    const row=(finances||[]).find(f=>f.sourceId==="visit-"+id);
+    const match=row?idx.find(i=>list[i].date===row.date&&+list[i].price===+row.amount):undefined;
+    keep.add(match===undefined?idx.reduce((a,b)=>(list[b].date||"")<(list[a].date||"")?b:a):match);
+  });
+  if(!list.some((v,i)=>v&&!keep.has(i)))return visits;
+  const taken=new Set(byId.keys());
+  return list.map((v,i)=>{
+    if(!v||keep.has(i))return v;
+    if(!v.id)return {...v,id:Date.now()+Math.random()};
+    // zdublowany numer: nowy wynika ze starego, więc dwa urządzenia otwarte naraz nadadzą ten sam i przychód nie dopisze się dwa razy
+    let id=+v.id||Date.now();do{id+=1/1024;}while(taken.has(id));
+    taken.add(id);
+    return {...v,id};
+  });
+};
+// karta pacjenta dla formularza: wybrana z listy (po numerze), a przy nazwisku wpisanym ręcznie po nazwisku
+const pickPatient = (patients,pid,name) => (patients||[]).find(p=>p.id===pid&&p.name===name)||(patients||[]).find(p=>p.name===name);
+// kwoty wpisywane ręcznie nie mogą być ujemne
+const negativeAmount = (...vals) => {
+  if(!vals.some(v=>+v<0))return false;
+  window.alert("Kwota nie może być ujemna.");
+  return true;
+};
 const emptyRental = () => ({equipment:"",patientName:"",phone:"",address:"",startDate:todayLocal(),startTime:"10:00",startAllDay:false,endDate:"",endTime:"10:00",endAllDay:true,renewable:false,amount:"",amountPaid:"",transport:"",notes:"",source:"",machineId:null});
 
 const VISIT_TYPES = ["Rehabilitacja domowa","Kinezyterapia","Masaż leczniczy","Krioterapia","Elektroterapia","Konsultacja","Inne"];
@@ -442,7 +477,7 @@ const cityOfPatient = (p,K) => { const d=cityFromAddress(p&&p.address,K); if(d.c
 // miasto wypożyczenia: z adresu wypożyczenia, a gdy go nie ma lub nie ma w nim miasta, z adresu pacjenta
 function cityOfRental(r,patients,K){
   const d=cityFromAddress(r&&r.address,K); if(d.city)return {city:d.city,conf:d.conf};
-  const pat=(patients||[]).find(p=>r&&((r.patientId!=null&&p.id===r.patientId)||(r.patientName&&p.name===r.patientName)));
+  const pat=r&&((patients||[]).find(p=>r.patientId!=null&&p.id===r.patientId)||(patients||[]).find(p=>r.patientName&&p.name===r.patientName));
   if(pat)return cityOfPatient(pat,K);
   const c=cityStored(r); return c?{city:c,conf:"ok"}:{city:"",conf:""};
 }
@@ -625,11 +660,15 @@ const calcTransportPaid = r => (r&&r.transportPaid)?(+r.transport||0):0;
 const TRANSPORT_OWN_FROM = "2026-11-09";
 const transportCharge = r => { const t=+(r&&r.transport)||0; if(t<=0)return 0; if(r.transportPaid)return t; return (r.startDate&&r.startDate<TRANSPORT_OWN_FROM)?0:t; };
 const transportDue = r => (r&&r.transportPaid)?0:transportCharge(r);
+// przedłużenia: najstarsze wpisy miały tylko "amount" i "paid", nowsze "amountDue" i "amountPaid"
+const extDueOf = e => +e.amountDue||+e.amount||0;
+const extPaidOf = e => e.amountPaid!=null ? +e.amountPaid||0 : (e.paid ? +e.amount||0 : 0);
+const calcExtDue = r => (r.extensions||[]).reduce((s,e)=>s+extDueOf(e),0);
 const calcRentalPaid = r => {
   const tp=r.renewable?calcTransportPaid(r):0;
   if(r.renewable) return tp+(r.cycles||[]).filter(c=>c.paid&&!c.cancelled).reduce((s,c)=>s+(+c.amount||0),0);
   const pp=(r.payments||[]).reduce((s,p)=>s+(+p.amount||0),0);
-  const ep=(r.extensions||[]).reduce((s,e)=>s+(+e.amountPaid||0),0);
+  const ep=(r.extensions||[]).reduce((s,e)=>s+extPaidOf(e),0);
   return tp+(pp||(+r.amountPaid||0))+ep;
 };
 const RENTAL_SOURCES = [
@@ -642,10 +681,13 @@ const RENTAL_SOURCES = [
 // ── SYNC KONTAKTU (telefon/adres tej samej osoby: Pacjenci/Wypożyczenia/Wózki NFZ) ─
 const CONTACT_FIELDS = {phone:"Telefon",address:"Adres"};
 
-// Wszystkie miejsca (poza edytowanym rekordem) należące do tej samej osoby —
-// po patientId gdy znane, inaczej po dokładnej zgodności imienia i nazwiska.
+// Wszystkie miejsca (poza edytowanym rekordem) należące do tej samej osoby:
+// po numerze karty, a po samym nazwisku tylko wtedy, gdy nie noszą go dwie karty (imiennicy).
 function findContactRefs(patientId, patientName, {patients, rentals, nfzCases}, exclude) {
-  const belongs = (pid, name) => (patientId && pid===patientId) || name===patientName;
+  const ids = new Set((patients||[]).map(p=>p.id));
+  const own = ids.has(patientId) ? patientId : null;
+  const namesakes = (patients||[]).filter(p=>p.name===patientName).length>1;
+  const belongs = (pid, name) => own && ids.has(pid) ? pid===own : !namesakes && name===patientName;
   const refs = [];
   (patients||[]).forEach(p=>{
     if(exclude.kind==="patient"&&p.id===exclude.id) return;

@@ -894,6 +894,77 @@ var emptyVisit = function emptyVisit() {
     notes: ""
   };
 };
+// kopia wizyty ("Powiel"): bez numeru, znacznika pominięcia w Finansach i pól pomocniczych listy
+var visitCopy = function visitCopy(v) {
+  var c = _objectSpread({}, v);
+  ["id", "skipFinance", "_t", "_d", "_time"].forEach(function (k) {
+    return delete c[k];
+  });
+  return _objectSpread(_objectSpread({}, c), {}, {
+    date: todayLocal(),
+    status: "zaplanowana",
+    price: String(v.price)
+  });
+};
+// wizyty bez numeru dostają numer, a te z tym samym numerem (dawne "Powiel") dostają osobne. Nic nie jest kasowane.
+// Stary numer zostaje przy wizycie pasującej do wiersza w Finansach, a gdy takiej nie ma, przy najstarszej.
+var uniqueVisitIds = function uniqueVisitIds(visits, finances) {
+  var list = visits || [],
+    byId = new Map(),
+    keep = new Set();
+  list.forEach(function (v, i) {
+    if (v && v.id) byId.set(v.id, [].concat(_toConsumableArray(byId.get(v.id) || []), [i]));
+  });
+  byId.forEach(function (idx, id) {
+    var row = (finances || []).find(function (f) {
+      return f.sourceId === "visit-" + id;
+    });
+    var match = row ? idx.find(function (i) {
+      return list[i].date === row.date && +list[i].price === +row.amount;
+    }) : undefined;
+    keep.add(match === undefined ? idx.reduce(function (a, b) {
+      return (list[b].date || "") < (list[a].date || "") ? b : a;
+    }) : match);
+  });
+  if (!list.some(function (v, i) {
+    return v && !keep.has(i);
+  })) return visits;
+  var taken = new Set(byId.keys());
+  return list.map(function (v, i) {
+    if (!v || keep.has(i)) return v;
+    if (!v.id) return _objectSpread(_objectSpread({}, v), {}, {
+      id: Date.now() + Math.random()
+    });
+    // zdublowany numer: nowy wynika ze starego, więc dwa urządzenia otwarte naraz nadadzą ten sam i przychód nie dopisze się dwa razy
+    var id = +v.id || Date.now();
+    do {
+      id += 1 / 1024;
+    } while (taken.has(id));
+    taken.add(id);
+    return _objectSpread(_objectSpread({}, v), {}, {
+      id: id
+    });
+  });
+};
+// karta pacjenta dla formularza: wybrana z listy (po numerze), a przy nazwisku wpisanym ręcznie po nazwisku
+var pickPatient = function pickPatient(patients, pid, name) {
+  return (patients || []).find(function (p) {
+    return p.id === pid && p.name === name;
+  }) || (patients || []).find(function (p) {
+    return p.name === name;
+  });
+};
+// kwoty wpisywane ręcznie nie mogą być ujemne
+var negativeAmount = function negativeAmount() {
+  for (var _len = arguments.length, vals = new Array(_len), _key = 0; _key < _len; _key++) {
+    vals[_key] = arguments[_key];
+  }
+  if (!vals.some(function (v) {
+    return +v < 0;
+  })) return false;
+  window.alert("Kwota nie może być ujemna.");
+  return true;
+};
 var emptyRental = function emptyRental() {
   return {
     equipment: "",
@@ -1060,9 +1131,11 @@ function cityOfRental(r, patients, K) {
     city: d.city,
     conf: d.conf
   };
-  var pat = (patients || []).find(function (p) {
-    return r && (r.patientId != null && p.id === r.patientId || r.patientName && p.name === r.patientName);
-  });
+  var pat = r && ((patients || []).find(function (p) {
+    return r.patientId != null && p.id === r.patientId;
+  }) || (patients || []).find(function (p) {
+    return r.patientName && p.name === r.patientName;
+  }));
   if (pat) return cityOfPatient(pat, K);
   var c = cityStored(r);
   return c ? {
@@ -1484,6 +1557,18 @@ var transportCharge = function transportCharge(r) {
 var transportDue = function transportDue(r) {
   return r && r.transportPaid ? 0 : transportCharge(r);
 };
+// przedłużenia: najstarsze wpisy miały tylko "amount" i "paid", nowsze "amountDue" i "amountPaid"
+var extDueOf = function extDueOf(e) {
+  return +e.amountDue || +e.amount || 0;
+};
+var extPaidOf = function extPaidOf(e) {
+  return e.amountPaid != null ? +e.amountPaid || 0 : e.paid ? +e.amount || 0 : 0;
+};
+var calcExtDue = function calcExtDue(r) {
+  return (r.extensions || []).reduce(function (s, e) {
+    return s + extDueOf(e);
+  }, 0);
+};
 var calcRentalPaid = function calcRentalPaid(r) {
   var tp = r.renewable ? calcTransportPaid(r) : 0;
   if (r.renewable) return tp + (r.cycles || []).filter(function (c) {
@@ -1495,7 +1580,7 @@ var calcRentalPaid = function calcRentalPaid(r) {
     return s + (+p.amount || 0);
   }, 0);
   var ep = (r.extensions || []).reduce(function (s, e) {
-    return s + (+e.amountPaid || 0);
+    return s + extPaidOf(e);
   }, 0);
   return tp + (pp || +r.amountPaid || 0) + ep;
 };
@@ -1523,14 +1608,21 @@ var CONTACT_FIELDS = {
   address: "Adres"
 };
 
-// Wszystkie miejsca (poza edytowanym rekordem) należące do tej samej osoby —
-// po patientId gdy znane, inaczej po dokładnej zgodności imienia i nazwiska.
+// Wszystkie miejsca (poza edytowanym rekordem) należące do tej samej osoby:
+// po numerze karty, a po samym nazwisku tylko wtedy, gdy nie noszą go dwie karty (imiennicy).
 function findContactRefs(patientId, patientName, _ref4, exclude) {
   var patients = _ref4.patients,
     rentals = _ref4.rentals,
     nfzCases = _ref4.nfzCases;
+  var ids = new Set((patients || []).map(function (p) {
+    return p.id;
+  }));
+  var own = ids.has(patientId) ? patientId : null;
+  var namesakes = (patients || []).filter(function (p) {
+    return p.name === patientName;
+  }).length > 1;
   var belongs = function belongs(pid, name) {
-    return patientId && pid === patientId || name === patientName;
+    return own && ids.has(pid) ? pid === own : !namesakes && name === patientName;
   };
   var refs = [];
   (patients || []).forEach(function (p) {

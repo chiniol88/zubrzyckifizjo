@@ -109,7 +109,7 @@
     // Kwoty wypożyczenia na karcie historii pacjenta: cena łączna (pierwotna + przedłużenia) i to, co wpłacono (z przedłużeniami)
     function rentalMoney(r) {
       const exts=(Array.isArray(r.extensions)?r.extensions:[]).filter(e=>e&&typeof e==="object");
-      const extDue=exts.reduce((s,e)=>s+(+e.amountDue||+e.amount||0),0);
+      const extDue=exts.reduce((s,e)=>s+extDueOf(e),0);
       return {exts,total:(+r.amount||0)+extDue,paid:calcRentalPaid(r)};
     }
 
@@ -179,8 +179,7 @@
       // rekordy należące do pacjenta: po numerze, a po nazwisku tylko gdy rekord nie ma numeru (starsze wpisy)
       const ownerOf=(pid,pn)=>privOwner(pid,pn,new Set((patients||[]).map(x=>x&&x.id)));
       // czy wiersz finansów (po sourceId) pochodzi z wizyty/wypożyczenia/wózka tego pacjenta
-      const ownSidMatcher=(pid,pn)=>{
-        const mineR=ownerOf(pid,pn);
+      const ownSidMatcher=mineR=>{
         const vids=new Set(visits.filter(mineR).map(v=>"visit-"+v.id));
         const pr=rentals.filter(mineR);
         const pids=new Set(pr.flatMap(r=>(r.payments||[]).map(p=>"payment-"+p.id)));
@@ -220,9 +219,10 @@
       const pat = selId ? patients.find(p=>p.id===selId) : null;
       if(selId && !pat) { setSelId(null); return null; }
 
-      const patVisits = pat ? visits.filter(v=>v.patientId===pat.id||(v.patientName===pat.name&&!v.patientId)) : [];
-      const patRentals = pat ? rentals.filter(r=>r.patientId===pat.id||r.patientName===pat.name) : [];
-      const patWozki = pat ? (nfzCases||[]).filter(c=>c.patientId===pat.id||c.patientName===pat.name) : [];
+      const patOwns = pat ? ownerOf(pat.id,pat.name) : null;
+      const patVisits = pat ? visits.filter(patOwns) : [];
+      const patRentals = pat ? rentals.filter(patOwns) : [];
+      const patWozki = pat ? (nfzCases||[]).filter(patOwns) : [];
       const history = [...patVisits.map(v=>({...v,_t:"v",_d:v.date||"",_time:v.time||"00:00"})),...patRentals.map(r=>({...r,_t:"r",_d:r.startDate||"",_time:"00:00"})),...patWozki.map(c=>({...c,_t:"w",_d:c.orderDate||"",_time:"00:00"}))].sort((a,b)=>(b._d||"").localeCompare(a._d||"")||(b._time||"").localeCompare(a._time||""));
 
       const patTotalVisits = pat ? patVisits.filter(v=>visitStatus(v)==="zakończona").reduce((s,v)=>s+(+v.price||0),0) : 0;
@@ -353,7 +353,7 @@
                       <div style={{textAlign:"right"}}><div style={{fontWeight:600,marginBottom:4}}>{maskAmt(demo,shown)} zł</div><Badge color={item.status==="zakończone"?"#7A8FA6":"#7C6AF4"}>{item.status}</Badge></div>
                     </div>
                     {!item.renewable&&mo.exts.length>0&&<div style={{fontSize:12,marginTop:8,paddingTop:8,borderTop:"1px solid #E3DDFB"}}>
-                      {mo.exts.map((e,i)=>{const due=+e.amountDue||+e.amount||0,pd=+e.amountPaid||0;
+                      {mo.exts.map((e,i)=>{const due=extDueOf(e),pd=extPaidOf(e);
                         return <div key={e.id||i} style={{display:"flex",justifyContent:"space-between",gap:8,marginBottom:3}}>
                           <span style={{color:"#7A8FA6"}}>↪ przedłużenie do {e.newEndDate||"?"}</span>
                           <span style={{fontWeight:600,color:pd>0?"#3DAA72":due>0?"#E05C5C":"#7A8FA6",textAlign:"right"}}>{pd>0?"wpłacono "+maskAmt(demo,pd)+" zł":due>0?"do zapłaty "+maskAmt(demo,due)+" zł":"kwota nieznana"}</span>
@@ -398,14 +398,18 @@
                     const _phone=_phones[0]?.number||"";
                     const _emails=(editForm.emails||[]).map(e=>({...e,address:String(e.address||"").trim(),label:String(e.label||"").trim()})).filter(e=>e.address);
                     setPatients(ps=>ps.map(p=>p.id===_pid?{...p,...editForm,phones:_phones,phone:_phone,emails:_emails,email:_emails[0]?.address||""}:p));
+                    // rekordy tej karty: po numerze, a bez numeru po starej nazwie, o ile nie nosi jej też druga karta (imiennik)
+                    const twin=patients.some(p=>p.id!==_pid&&p.name===_old);
+                    const mine=twin?x=>x.patientId===_pid:ownerOf(_pid,_old);
+                    const relink=x=>mine(x)?{...x,patientName:_new,patientId:_pid}:x;
                     if(_new!==_old){
-                      setVisits(vs=>vs.map(v=>v.patientId===_pid?{...v,patientName:_new}:v));
-                      const _mineSid=ownSidMatcher(_pid,_old);
+                      setVisits(vs=>vs.map(relink));
+                      const _mineSid=ownSidMatcher(mine);
                       setFinances(fs=>fs.map(f=>(f.description&&_old&&_mineSid(f.sourceId))?{...f,description:f.description.split(_old).join(_new)}:f));
                     }
-                    // dowiąż patientId + zaktualizuj nazwę wszędzie, gdzie ta osoba jest rozpoznana (po ID lub starej nazwie)
-                    setRentals(rs=>rs.map(r=>(r.patientId===_pid||r.patientName===_old)?{...r,patientName:_new,patientId:_pid}:r));
-                    if(setNfzCases)setNfzCases(cs=>(cs||[]).map(c=>(c.patientId===_pid||c.patientName===_old)?{...c,patientName:_new,patientId:_pid}:c));
+                    // dowiąż patientId + zaktualizuj nazwę w wypożyczeniach i wózkach
+                    setRentals(rs=>rs.map(relink));
+                    if(setNfzCases)setNfzCases(cs=>(cs||[]).map(relink));
                     const pending=syncContactOnSave(
                       {kind:"patient",id:_pid,patientId:_pid,patientName:_new,original:{phone:orig?.phone||"",address:orig?.address||""},updated:{phone:_phone,address:editForm.address||""}},
                       {patients,setPatients,rentals,setRentals,nfzCases,setNfzCases}
@@ -464,7 +468,7 @@
             <Inp label="Cena (zł)" value={vf.price} onChange={v=>setVf(f=>({...f,price:v}))} type="number"/>
             <Sel label="Status" value={vf.status} onChange={v=>setVf(f=>({...f,status:v}))} options={[{value:"zaplanowana",label:"📅 Zaplanowana"},{value:"zakończona",label:"✅ Zakończona"}]}/>
             <Txa label="Notatka" value={vf.notes||""} onChange={v=>setVf(f=>({...f,notes:v}))} rows={2} placeholder="Przebieg wizyty, zalecenia..."/>
-            <Btn onClick={()=>{const nv={id:Date.now(),patientId:pat.id,patientName:pat.name,...vf,price:+vf.price};setVisits(vs=>[...vs,nv]);syncFinance(nv,true);setShowAddV(false);setToast("Wizyta dodana");}} style={{width:"100%",justifyContent:"center"}}>Zapisz wizytę</Btn>
+            <Btn onClick={()=>{if(negativeAmount(vf.price))return;const nv={...vf,id:Date.now(),patientId:pat.id,patientName:pat.name,price:+vf.price};setVisits(vs=>[...vs,nv]);syncFinance(nv,true);setShowAddV(false);setToast("Wizyta dodana");}} style={{width:"100%",justifyContent:"center"}}>Zapisz wizytę</Btn>
           </Modal>}
 
           {editV&&<Modal title="Edytuj wizytę" onClose={()=>setEditV(null)}>
@@ -474,8 +478,8 @@
             <Inp label="Cena (zł)" value={editV.price} onChange={v=>setEditV(f=>({...f,price:v}))} type="number"/>
             <Sel label="Status" value={editV.status||"zaplanowana"} onChange={v=>setEditV(f=>({...f,status:v}))} options={[{value:"zaplanowana",label:"📅 Zaplanowana"},{value:"zakończona",label:"✅ Zakończona"}]}/>
             <Txa label="Notatka" value={editV.notes||""} onChange={v=>setEditV(f=>({...f,notes:v}))} rows={2} placeholder="Przebieg wizyty, zalecenia..."/>
-            <Btn onClick={()=>{const u={...editV,price:+editV.price};setVisits(vs=>vs.map(v=>v.id===u.id?{...v,...u}:v));syncFinance(u,false);setEditV(null);setToast("Zmiany zapisane");}} style={{width:"100%",justifyContent:"center",marginBottom:8}}>Zapisz zmiany</Btn>
-            <Btn variant="secondary" style={{width:"100%",justifyContent:"center",marginBottom:8}} onClick={()=>{setVf({...editV,date:todayLocal(),status:"zaplanowana",price:String(editV.price)});setEditV(null);setShowAddV(true);}}>📋 Powiel wizytę</Btn>
+            <Btn onClick={()=>{if(negativeAmount(editV.price))return;const u={...editV,price:+editV.price};setVisits(vs=>vs.map(v=>v.id===u.id?{...v,...u}:v));syncFinance(u,false);setEditV(null);setToast("Zmiany zapisane");}} style={{width:"100%",justifyContent:"center",marginBottom:8}}>Zapisz zmiany</Btn>
+            <Btn variant="secondary" style={{width:"100%",justifyContent:"center",marginBottom:8}} onClick={()=>{setVf(visitCopy(editV));setEditV(null);setShowAddV(true);}}>📋 Powiel wizytę</Btn>
             <Btn variant="danger" onClick={()=>setConfirmDelV(editV.id||"__DEL__")} style={{width:"100%",justifyContent:"center"}}>🗑️ Usuń wizytę</Btn>
           </Modal>}
 
@@ -592,6 +596,7 @@
           <Sel label="Status" value={quickV.status} onChange={v=>setQuickV(f=>({...f,status:v}))} options={[{value:"zaplanowana",label:"📅 Zaplanowana"},{value:"zakończona",label:"✅ Zakończona"}]}/>
           <Txa label="Notatka" value={quickV.notes||""} onChange={v=>setQuickV(f=>({...f,notes:v}))} rows={2} placeholder="Przebieg wizyty, zalecenia..."/>
           <Btn style={{width:"100%",justifyContent:"center"}} onClick={()=>{
+            if(negativeAmount(quickV.price))return;
             const nv={...quickV,id:Date.now(),price:+quickV.price};
             setVisits(vs=>[...vs,nv]);
             const done=nv.status==="zakończona"||new Date(nv.date+"T"+(nv.time||"00:00")+":00")<=new Date();

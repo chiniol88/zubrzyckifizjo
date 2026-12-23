@@ -209,11 +209,11 @@ function WealthCategoriesModal(_ref) {
       });
     });
   };
-  var Section = function Section(_ref3) {
-    var kind = _ref3.kind,
-      label = _ref3.label,
-      color = _ref3.color;
+
+  // zwykła funkcja, nie komponent: komponent tworzony w środku powstawałby od nowa przy każdej literze i kursor skakał na koniec
+  var section = function section(kind, label, color) {
     return /*#__PURE__*/React.createElement("div", {
+      key: kind,
       style: {
         marginBottom: 20
       }
@@ -408,21 +408,13 @@ function WealthCategoriesModal(_ref) {
   return /*#__PURE__*/React.createElement(Modal, {
     title: "Zarz\u0105dzaj kategoriami",
     onClose: onClose
-  }, /*#__PURE__*/React.createElement(Section, {
-    kind: "assets",
-    label: "Aktywa",
-    color: "#3DAA72"
-  }), /*#__PURE__*/React.createElement(Section, {
-    kind: "liabilities",
-    label: "Zobowi\u0105zania",
-    color: "#E05C5C"
-  }));
+  }, section("assets", "Aktywa", "#3DAA72"), section("liabilities", "Zobowiązania", "#E05C5C"));
 }
-function WealthSnapshotForm(_ref4) {
-  var wealth = _ref4.wealth,
-    setWealth = _ref4.setWealth,
-    initial = _ref4.initial,
-    onClose = _ref4.onClose;
+function WealthSnapshotForm(_ref3) {
+  var wealth = _ref3.wealth,
+    setWealth = _ref3.setWealth,
+    initial = _ref3.initial,
+    onClose = _ref3.onClose;
   var dk = useContext(DarkCtx);
   var border = dk ? "#2A3A56" : "#D9E2F0";
   var sub = "#7A8FA6";
@@ -938,9 +930,9 @@ function WealthSnapshotForm(_ref4) {
     onClick: del
   }, "Tak, usu\u0144"))));
 }
-function Wealth(_ref5) {
-  var wealth = _ref5.wealth,
-    setWealth = _ref5.setWealth;
+function Wealth(_ref4) {
+  var wealth = _ref4.wealth,
+    setWealth = _ref4.setWealth;
   var dk = useContext(DarkCtx);
   var demo = useDemo();
   var border = dk ? "#2A3A56" : "#EFF3FA";
@@ -983,10 +975,10 @@ function Wealth(_ref5) {
     var total = Object.values(map).reduce(function (s, v) {
       return s + v;
     }, 0);
-    return Object.entries(map).map(function (_ref6) {
-      var _ref7 = _slicedToArray(_ref6, 2),
-        catId = _ref7[0],
-        v = _ref7[1];
+    return Object.entries(map).map(function (_ref5) {
+      var _ref6 = _slicedToArray(_ref5, 2),
+        catId = _ref6[0],
+        v = _ref6[1];
       return {
         catId: catId,
         name: catName("assets", catId),

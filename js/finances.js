@@ -1260,13 +1260,6 @@
 
       const weekEnd=useMemo(()=>{const d=new Date(weekStart+"T12:00:00");d.setDate(d.getDate()+6);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");},[weekStart]);
 
-      // visitMap: sourceId -> actual visit date
-      const visitMap=useMemo(()=>{
-        const m={};
-        (visits||[]).forEach(v=>{if(v.id)m["visit-"+v.id]=v.date;});
-        return m;
-      },[visits]);
-
       const inPeriod=(date)=>{
         if(!date)return false;
         if(viewMode==="month")return date.startsWith(month);
@@ -1282,41 +1275,28 @@
         return date.startsWith(String(+year-1));
       };
 
-      const inc=useMemo(()=>finances.filter(f=>{
-        if(f.type!=="przychód")return false;
-        const d=(f.sourceId||"").startsWith("visit-")?(visitMap[f.sourceId]||f.date):f.date;
-        return inPeriod(d);
-      }).reduce((s,f)=>s+(+f.amount||0),0),[finances,visits,visitMap,viewMode,month,year,weekStart,weekEnd,rangeFrom,rangeTo]);
-      const prevInc=useMemo(()=>finances.filter(f=>{
-        if(f.type!=="przychód")return false;
-        const d=(f.sourceId||"").startsWith("visit-")?(visitMap[f.sourceId]||f.date):f.date;
-        return inPrevPeriod(d);
-      }).reduce((s,f)=>s+(+f.amount||0),0),[finances,visits,visitMap,viewMode,month,year,weekStart,weekEnd,rangeFrom,rangeTo]);
-      const diff=prevInc>0?Math.round((inc-prevInc)/prevInc*100):null; // prevInc still from finances for comparison
       // ── SPÓJNA LOGIKA FILTROWANIA ────────────────────────────────────────────
-      // Reguła: dla wpisów visit-* data = visits[id].date (aktualna data wizyty)
-      //         dla reszty (payment, cycle, extend, wozek) = f.date z finances
-      // visitMap już zbudowany wyżej
+      // Przychód z wizyt liczymy z samych wizyt (aktualna data i cena), resztę (payment, cycle, extend, wozek, ręczne) z Finansów.
+      // Ta sama reguła dla bieżącego i poprzedniego okresu, żeby procent "vs poprz." porównywał to samo.
+      const incomeVisits=inRange=>(visits||[]).filter(v=>inRange(v.date)&&v.status!=="anulowana"&&!v.skipFinance&&visitStatus(v)==="zakończona");
+      const incomeOther=inRange=>finances.filter(f=>f.type==="przychód"&&!(f.sourceId||"").startsWith("visit-")&&inRange(f.date));
+      const sumOf=(list,key)=>list.reduce((s,x)=>s+(+x[key]||0),0);
 
       // Wizyty w okresie (źródło: visits)
-      const periodVisits=useMemo(()=>(visits||[]).filter(v=>inPeriod(v.date)&&v.status!=="anulowana"&&!v.skipFinance&&visitStatus(v)==="zakończona"),[visits,viewMode,month,year,weekStart,weekEnd,rangeFrom,rangeTo]);
+      const periodVisits=useMemo(()=>incomeVisits(inPeriod),[visits,viewMode,month,year,weekStart,weekEnd,rangeFrom,rangeTo]);
       const visitCount=periodVisits.length;
       const visitAvg=visitCount>0?periodVisits.reduce((s,v)=>s+(+v.price||0),0)/visitCount:0;
       // Liczba wizyt przy kategorii Wizyta (karta Kategorie)
       const plWiz=n=>n===1?"wizyta":(n%10>=2&&n%10<=4&&!(n%100>=12&&n%100<=14))?"wizyty":"wizyt";
 
       // Finanse nie-wizytowe w okresie (payment, cycle, extend, wozek, ręczne)
-      const periodNonVisitFinances=useMemo(()=>finances.filter(f=>{
-        if(f.type!=="przychód")return false;
-        if((f.sourceId||"").startsWith("visit-"))return false; // wizyty liczymy z visits
-        return inPeriod(f.date);
-      }),[finances,viewMode,month,year,weekStart,weekEnd,rangeFrom,rangeTo]);
+      const periodNonVisitFinances=useMemo(()=>incomeOther(inPeriod),[finances,viewMode,month,year,weekStart,weekEnd,rangeFrom,rangeTo]);
 
-      // Łączny przychód: wizyty (z visits.price) + reszta (z finances)
-      // inc już wyliczony wyżej przez finances — nadpisujemy spójnie
-      const incVisits=periodVisits.reduce((s,v)=>s+(+v.price||0),0);
-      const incOther=periodNonVisitFinances.reduce((s,f)=>s+(+f.amount||0),0);
-      const incTotal=incVisits+incOther;
+      // Łączny przychód: wizyty + reszta
+      const incVisits=sumOf(periodVisits,"price");
+      const inc=incVisits+sumOf(periodNonVisitFinances,"amount");
+      const prevInc=useMemo(()=>sumOf(incomeVisits(inPrevPeriod),"price")+sumOf(incomeOther(inPrevPeriod),"amount"),[visits,finances,viewMode,month,year,weekStart,weekEnd,rangeFrom,rangeTo]);
+      const diff=prevInc>0?Math.round((inc-prevInc)/prevInc*100):null;
 
       // Kategorie
       const catBreakdown=useMemo(()=>{
@@ -1403,6 +1383,25 @@
         setFinances(fs=>fs.filter(f=>f.id!==entry.id));
       };
 
+      // Edycja wpisu: kwota i data muszą zgadzać się też u źródła (wizyta, wpłata, przedłużenie, okres, transport)
+      const updateSource=(sid,amount,date)=>{
+        if(sid.startsWith("visit-")){const vid=+sid.slice(6);setVisits(vs=>vs.map(v=>+v.id===vid?{...v,price:amount,date}:v));}
+        else if(sid.startsWith("payment-")){const pid=+sid.slice(8);setRentals(rs=>rs.map(r=>{if(!(r.payments||[]).some(p=>+p.id===pid))return r;const payments=r.payments.map(p=>+p.id===pid?{...p,amount,date}:p);return {...r,payments,amountPaid:payments.reduce((s,p)=>s+(+p.amount||0),0)};}));}
+        else if(sid.startsWith("extend-")){const [rid,eid]=sid.slice(7).split("-").map(Number);setRentals(rs=>rs.map(r=>+r.id!==rid?r:{...r,extensions:(r.extensions||[]).map(e=>+e.id===eid?{...e,amountPaid:amount,paidDate:date}:e)}));}
+        else if(sid.startsWith("cycle-")){const {rentalId,cycleKey}=parseCycleSourceId(sid);setRentals(rs=>rs.map(r=>+r.id!==rentalId?r:{...r,cycles:(r.cycles||[]).map(c=>(c.dueDate||c.month)===cycleKey?{...c,amount,paidDate:date}:c)}));}
+        else if(sid.startsWith("transport-")){const rid=+sid.slice(10);setRentals(rs=>rs.map(r=>+r.id===rid?{...r,transport:amount,transportPaidDate:date}:r));}
+      };
+      // wiersze wizyt na liście powstają z samych wizyt, więc ich wpis w Finansach znajdujemy po sourceId
+      const editsVisit=!!editE&&(editE.sourceId||"").startsWith("visit-");
+      const saveEntry=()=>{
+        const amount=+editE.amount,sid=editE.sourceId||"";
+        if(negativeAmount(amount))return;
+        const patch=editsVisit?{amount,date:editE.date}:{...editE,amount};
+        setFinances(fs=>fs.map(f=>(editsVisit?f.sourceId===sid:f.id===editE.id)?{...f,...patch}:f));
+        updateSource(sid,amount,editE.date);
+        setEditE(null);setToast("Zmiany zapisane");
+      };
+
       const bg2=dk?"#18202F":"#fff";
       const border=dk?"#2A3A56":"#D9E2F0";
       const sub="#7A8FA6";
@@ -1458,7 +1457,7 @@
                 <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:4}}>
                   <div>
                     <div style={{fontSize:11,color:sub,fontWeight:600,textTransform:"uppercase",letterSpacing:.5,marginBottom:4}}>Przychód</div>
-                    <div style={{fontFamily:"'Syne',sans-serif",fontWeight:800,fontSize:28,color:"#3DAA72",lineHeight:1}}>{demo?"****":incTotal.toFixed(2)} zł</div>
+                    <div style={{fontFamily:"'Syne',sans-serif",fontWeight:800,fontSize:28,color:"#3DAA72",lineHeight:1}}>{demo?"****":inc.toFixed(2)} zł</div>
                     {visitCount>0&&<div style={{fontSize:12,color:sub,marginTop:6}}>{visitCount} {visitCount===1?"wizyta":visitCount<5?"wizyty":"wizyt"} · śr. <b style={{color:dk?"#C8E8E8":"#1C2B3A"}}>{demo?"**":Math.round(visitAvg)} zł</b></div>}
                   </div>
                   {diff!==null&&<div style={{background:diff>=0?"#3DAA7220":"#E05C5C20",borderRadius:10,padding:"6px 10px",textAlign:"center"}}>
@@ -1543,326 +1542,15 @@
         </div>
 
         {editE&&<Modal title="Edytuj wpis" onClose={()=>setEditE(null)}>
-          <Sel label="Kategoria" value={editE.category||"Wizyta"} onChange={v=>setEditE(f=>({...f,category:v}))} options={cats.map(c=>({value:c,label:c}))}/>
+          {editsVisit
+            ?<div style={{fontSize:13,color:sub,marginBottom:14}}>{demo?"Wizyta":editE.description}. Zmiana zapisze się też w wizycie.</div>
+            :<Sel label="Kategoria" value={editE.category||"Wizyta"} onChange={v=>setEditE(f=>({...f,category:v}))} options={cats.map(c=>({value:c,label:c}))}/>}
           <Inp label="Kwota (zł)" value={editE.amount} onChange={v=>setEditE(f=>({...f,amount:v}))} type="number"/>
-          <Inp label="Opis" value={editE.description||""} onChange={v=>setEditE(f=>({...f,description:v}))}/>
+          {!editsVisit&&<Inp label="Opis" value={editE.description||""} onChange={v=>setEditE(f=>({...f,description:v}))}/>}
           <Inp label="Data" value={editE.date} onChange={v=>setEditE(f=>({...f,date:v}))} type="date"/>
-          <Btn style={{width:"100%",justifyContent:"center",marginBottom:8}} onClick={()=>{
-            setFinances(fs=>fs.map(f=>f.id===editE.id?{...f,...editE,amount:+editE.amount}:f));
-            if((editE.sourceId||"").startsWith("cycle-")){
-              const {rentalId,cycleKey}=parseCycleSourceId(editE.sourceId);
-              setRentals(rs=>rs.map(r=>+r.id!==rentalId?r:{...r,cycles:(r.cycles||[]).map(c=>(c.dueDate||c.month)===cycleKey?{...c,amount:+editE.amount,paidDate:editE.date}:c)}));
-            }
-            setEditE(null);setToast("Zmiany zapisane");
-          }}>Zapisz zmiany</Btn>
+          <Btn style={{width:"100%",justifyContent:"center",marginBottom:8}} onClick={saveEntry}>Zapisz zmiany</Btn>
           <Btn variant="danger" style={{width:"100%",justifyContent:"center"}} onClick={()=>{if(deleteWithSource(editE)!==false)setEditE(null);}}>🗑️ Usuń wpis</Btn>
         </Modal>}
         {toast&&<Toast msg={toast} onDone={()=>setToast(null)}/>}
       </>;
     }
-
-    
-
-    // ── RECEIPT SCANNER ───────────────────────────────────────────────────────
-    function ReceiptScanner({onClose,onConfirm,expCats,incCats,memory,setMemory,selMonth,existingExpenses}) {
-      const dk=useContext(DarkCtx);
-      const bg2=dk?"#18202F":"#fff";
-      const border=dk?"#2A3A56":"#D9E2F0";
-      const sub="#7A8FA6";
-
-      const [images,setImages]=useState([]); // base64 strings
-      const [step,setStep]=useState("upload"); // upload | analyzing | review | done
-      const [items,setItems]=useState([]); // {id, name, amount, cat, subcat, confidence, discount, isDiscount}
-      const [receiptDate,setReceiptDate]=useState(todayLocal());
-      const [receiptTotal,setReceiptTotal]=useState("");
-      const [aiError,setAiError]=useState(null);
-      const [dupWarning,setDupWarning]=useState(false);
-
-      const allExpCatNames=expCats.flatMap(c=>[c.name,...(c.subs||[]).map(s=>c.name+"/"+s)]);
-
-      const addImage=(e)=>{
-        const files=Array.from(e.target.files);
-        files.forEach(file=>{
-          const reader=new FileReader();
-          reader.onload=ev=>{
-            const b64=ev.target.result.split(",")[1];
-            setImages(prev=>[...prev,{b64,mime:file.type,preview:ev.target.result}]);
-          };
-          reader.readAsDataURL(file);
-        });
-      };
-
-      const removeImage=(i)=>setImages(prev=>prev.filter((_,j)=>j!==i));
-
-      const analyze=async()=>{
-        if(!images.length)return;
-        setStep("analyzing");
-        setAiError(null);
-
-        const memoryHints=Object.entries(memory||{}).slice(0,40).map(([k,v])=>`"${k}" => "${v}"`).join(", ");
-        const catList=allExpCatNames.join(", ");
-
-        const prompt=`Jesteś asystentem do analizy paragonów. Przeanalizuj paragon(y) na zdjęciach.
-
-Dostępne kategorie kosztów: ${catList}
-${memoryHints?`Zapamiętane przypisania produktów: ${memoryHints}`:""}
-
-Zwróć TYLKO JSON (bez markdown) w formacie:
-{
-  "date": "YYYY-MM-DD lub null jeśli nieczytelna",
-  "total": liczba (suma z paragonu, pole SUMA/RAZEM/DO ZAPŁATY),
-  "items": [
-    {
-      "name": "nazwa z paragonu",
-      "amount": liczba (kwota po rabacie),
-      "cat": "kategoria z listy lub null",
-      "subcat": "podkategoria lub null",
-      "confidence": "high|medium|low",
-      "isDiscount": false,
-      "discountApplied": liczba lub 0
-    }
-  ],
-  "unreadable": ["linia której nie mogłem odczytać"]
-}
-
-Zasady:
-- Jeśli pozycja to rabat/promocja/zniżka: isDiscount=true, amount=wartość rabatu (ujemna liczba), odejmij od poprzedniej pozycji
-- Nie wliczaj linii z VAT, numerem NIP, adresem sklepu, podsumowaniami
-- Dla pozycji ilość×cena: amount = wynik mnożenia
-- Jeśli nie możesz przypisać kategorii: cat=null
-- Data: szukaj na paragonie w formatach DD.MM.YYYY, DD-MM-YYYY, YYYY-MM-DD — zwróć jako YYYY-MM-DD. Jeśli data nieczytelna lub jej nie ma — zwróć null (NIE zgaduj daty)`;
-
-        try {
-          const content=[
-            {type:"text",text:prompt},
-            ...images.map(img=>({type:"image",source:{type:"base64",media_type:img.mime,data:img.b64}}))
-          ];
-
-          const resp=await fetch("/api/scan-receipt",{
-            method:"POST",
-            headers:getHeaders(),
-            body:JSON.stringify({content})
-          });
-
-          const data=await resp.json();
-          if(!resp.ok||data.error){
-            setAiError("Błąd API: "+(data.error?.message||data.error||resp.status));
-            setStep("upload");
-            return;
-          }
-          const text=data.content?.[0]?.text||"";
-          if(!text){
-            setAiError("Pusta odpowiedź — spróbuj ponownie");
-            setStep("upload");
-            return;
-          }
-          // Extract JSON - find first { and last }
-          const jsonStart=text.indexOf("{");
-          const jsonEnd=text.lastIndexOf("}");
-          if(jsonStart===-1||jsonEnd===-1){
-            setAiError("AI nie zwrócił poprawnych danych. Spróbuj z wyraźniejszym zdjęciem.");
-            setStep("upload");
-            return;
-          }
-          const clean=text.slice(jsonStart,jsonEnd+1);
-          let parsed;
-          try {
-            parsed=JSON.parse(clean);
-          } catch(pe) {
-            setAiError("Błąd parsowania. Spróbuj z lepszym zdjęciem.");
-            setStep("upload");
-            return;
-          }
-
-          // Build items list
-          const newItems=(parsed.items||[]).filter(i=>!i.isDiscount).map((i,idx)=>({
-            id:idx,
-            name:i.name||"?",
-            amount:Math.max(0,+i.amount||0),
-            cat:i.cat||null,
-            subcat:i.subcat||null,
-            confidence:i.confidence||"low",
-            discountApplied:i.discountApplied||0,
-            unreadable:false
-          }));
-
-          // Add unreadable items
-          (parsed.unreadable||[]).forEach((line,idx)=>{
-            newItems.push({id:1000+idx,name:line,amount:0,cat:null,subcat:null,confidence:"low",unreadable:true});
-          });
-
-          setItems(newItems);
-          if(parsed.date)setReceiptDate(parsed.date);
-          else setReceiptDate(todayLocal());
-          if(parsed.total)setReceiptTotal(String(parsed.total));
-
-          // Check duplicate — sprawdź w miesiącu daty paragonu
-          const day=parsed.date||receiptDate;
-          const sameDayTotal=existingExpenses.filter(e=>e.date===day).reduce((s,e)=>s+(+e.amount||0),0);
-          if(parsed.total&&sameDayTotal>0&&day.slice(0,7)===selMonth)setDupWarning(true);
-
-          setStep("review");
-        } catch(err) {
-          setAiError("Błąd analizy: "+err.message);
-          setStep("upload");
-        }
-      };
-
-      const updateItem=(id,field,val)=>{
-        setItems(prev=>prev.map(i=>i.id===id?{...i,[field]:val}:i));
-      };
-      const updateItemFields=(id,fields)=>{
-        setItems(prev=>prev.map(i=>i.id===id?{...i,...fields}:i));
-      };
-      const removeItem=(id)=>setItems(prev=>prev.filter(i=>i.id!==id));
-      const addItem=()=>setItems(prev=>[...prev,{id:Date.now(),name:"",amount:0,cat:null,subcat:null,confidence:"high",unreadable:false,discountApplied:0}]);
-
-      const itemsSum=items.reduce((s,i)=>s+(+i.amount||0),0);
-      const totalNum=+receiptTotal||0;
-      const diff=totalNum>0?Math.abs(itemsSum-totalNum):0;
-      const diffOk=diff<=0.05;
-
-      const confirm=()=>{
-        // Group by cat/subcat
-        const groups={};
-        items.forEach(i=>{
-          if(!i.amount||!i.cat)return;
-          const key=(i.cat+(i.subcat?"/"+i.subcat:""));
-          groups[key]=(groups[key]||{cat:i.cat,subcat:i.subcat||"",total:0});
-          groups[key].total+=(+i.amount||0);
-        });
-
-        // Save memory — only high/medium confidence corrections
-        const newMem={...memory};
-        items.forEach(i=>{
-          if(i.cat&&i.name&&i.name!=="?")newMem[i.name.toUpperCase()]=i.cat+(i.subcat?"/"+i.subcat:"");
-        });
-        setMemory(newMem);
-
-        const store=Object.values(groups)
-          .filter(g=>g.total>0)
-          .map(g=>({
-            id:Date.now()+Math.random(),
-            cat:g.cat,subcat:g.subcat,
-            desc:"Paragon "+receiptDate,
-            amount:Math.round(g.total*100)/100,
-            date:receiptDate
-          }));
-
-        onConfirm(store,receiptDate);
-      };
-
-      const catOptions=(type)=>{
-        const cats=type==="exp"?expCats:incCats;
-        const opts=[{value:"",label:"— wybierz —"}];
-        cats.forEach(c=>{
-          opts.push({value:c.name,label:c.name});
-          (c.subs||[]).forEach(s=>opts.push({value:c.name+"\x1F"+s,label:"  ↳ "+s}));
-        });
-        return opts;
-      };
-
-      const inputStyle={padding:"6px 10px",borderRadius:8,border:`1.5px solid ${border}`,background:dk?"#111826":"#FAFCFD",color:dk?"#E8F5F5":"#1C2B3A",fontSize:13,fontFamily:"inherit",width:"100%"};
-
-      return <Modal title="📷 Skanuj paragon" onClose={onClose}>
-        {step==="upload"&&<>
-          <div style={{marginBottom:12}}>
-            <div style={{fontSize:13,color:sub,marginBottom:10}}>Dodaj zdjęcie(a) paragonu. Możesz dodać kilka dla długich paragonów.</div>
-            <label style={{display:"block",border:`2px dashed ${border}`,borderRadius:12,padding:"20px",textAlign:"center",cursor:"pointer",background:dk?"#111826":"#F4F7FC"}}>
-              <div style={{fontSize:24,marginBottom:4}}>📷</div>
-              <div style={{fontSize:13,fontWeight:600,color:"#3E6FB0"}}>Dodaj zdjęcie</div>
-              <div style={{fontSize:11,color:sub,marginTop:2}}>lub kilka zdjęć naraz</div>
-              <input type="file" accept="image/*" multiple onChange={addImage} style={{display:"none"}}/>
-            </label>
-          </div>
-          {images.length>0&&<>
-            <div style={{display:"flex",gap:8,flexWrap:"wrap",marginBottom:12}}>
-              {images.map((img,i)=><div key={i} style={{position:"relative",width:70,height:70}}>
-                <img src={img.preview} style={{width:70,height:70,objectFit:"cover",borderRadius:8,border:`1px solid ${border}`}}/>
-                <button onClick={()=>removeImage(i)} style={{position:"absolute",top:-6,right:-6,width:20,height:20,borderRadius:10,background:"#E05C5C",color:"#fff",border:"none",cursor:"pointer",fontSize:12,display:"flex",alignItems:"center",justifyContent:"center",lineHeight:1}}>×</button>
-              </div>)}
-            </div>
-            <Btn style={{width:"100%",justifyContent:"center"}} onClick={analyze}>Analizuj paragon{images.length>1?"y":""}</Btn>
-          </>}
-          {aiError&&<div style={{color:"#E05C5C",fontSize:13,marginTop:8,padding:"10px 12px",background:"#FEE2E2",borderRadius:10}}>{aiError}</div>}
-        </>}
-
-        {step==="analyzing"&&<div style={{textAlign:"center",padding:"40px 20px"}}>
-          <div style={{fontSize:32,marginBottom:12}}>🔍</div>
-          <div style={{fontWeight:600,fontSize:15,marginBottom:6}}>Analizuję paragon...</div>
-          <div style={{fontSize:13,color:sub}}>Rozpoznaję pozycje i przypisuję kategorie</div>
-        </div>}
-
-        {step==="review"&&<>
-          {dupWarning&&<div style={{background:"#FEF3C7",borderRadius:10,padding:"10px 14px",marginBottom:12,fontSize:13,color:"#92400E"}}>
-            ⚠️ W tym dniu masz już wpisy kosztów. Możliwy duplikat — sprawdź.
-          </div>}
-
-          <div style={{display:"flex",gap:8,marginBottom:12,alignItems:"center"}}>
-            <div style={{flex:1}}>
-              <div style={{fontSize:11,color:sub,fontWeight:600,marginBottom:3}}>DATA PARAGONU</div>
-              <input type="date" value={receiptDate} onChange={e=>setReceiptDate(e.target.value)} style={inputStyle}/>
-            </div>
-            <div style={{flex:1}}>
-              <div style={{fontSize:11,color:sub,fontWeight:600,marginBottom:3}}>KWOTA Z PARAGONU</div>
-              <input type="number" value={receiptTotal} onChange={e=>setReceiptTotal(e.target.value)} placeholder="0.00" style={inputStyle}/>
-            </div>
-          </div>
-
-          <div style={{marginBottom:12}}>
-            <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:6}}>
-              <div style={{fontSize:11,color:sub,fontWeight:600}}>POZYCJE ({items.length})</div>
-              <button onClick={addItem} style={{background:"#3E6FB0",color:"#fff",border:"none",borderRadius:8,padding:"4px 10px",fontSize:12,fontWeight:700,cursor:"pointer",fontFamily:"inherit"}}>+ Dodaj</button>
-            </div>
-            {items.map(item=>(
-              <div key={item.id} style={{background:item.unreadable?(dk?"#2A1A1A":"#FFF5F5"):(item.cat?( dk?"#111826":"#F7FAF9"):(dk?"#1A1A2A":"#F5F5FF")),borderRadius:10,padding:"10px 12px",marginBottom:6,border:`1px solid ${item.unreadable?"#E05C5C":item.cat?border:"#A78BFA"}`}}>
-                <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:8,marginBottom:6}}>
-                  <div style={{flex:1}}>
-                    <input value={item.name} onChange={e=>updateItem(item.id,"name",e.target.value)} style={{width:"100%",padding:"4px 8px",borderRadius:7,border:`1px solid ${border}`,background:"transparent",color:dk?"#E8F5F5":"#1C2B3A",fontSize:12,fontWeight:600,fontFamily:"inherit"}}/>
-                    {item.discountApplied>0&&<div style={{fontSize:10,color:"#3DAA72"}}>rabat: -{item.discountApplied.toFixed(2)} zł</div>}
-                    {item.unreadable&&<div style={{fontSize:10,color:"#E05C5C"}}>⚠️ Nieodczytana pozycja — wpisz kwotę ręcznie</div>}
-                  </div>
-                  <div style={{display:"flex",alignItems:"center",gap:4}}>
-                    <input type="number" value={item.amount||""} onChange={e=>updateItem(item.id,"amount",+e.target.value)} placeholder="0.00"
-                      style={{width:75,padding:"4px 8px",borderRadius:7,border:`1.5px solid ${border}`,background:dk?"#111826":"#fff",color:dk?"#E8F5F5":"#1C2B3A",fontSize:13,fontFamily:"inherit",textAlign:"right"}}/>
-                    <button onClick={()=>removeItem(item.id)} style={{width:26,height:26,borderRadius:7,background:"#FEE2E2",border:"none",color:"#E05C5C",cursor:"pointer",fontSize:14,display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}>×</button>
-                  </div>
-                </div>
-                <select value={(item.cat&&item.subcat)?item.cat+"\x1F"+item.subcat:(item.cat||"")}
-                  onChange={e=>{const val=e.target.value;if(!val){updateItemFields(item.id,{cat:null,subcat:null});}else if(val.includes("\x1F")){const idx=val.indexOf("\x1F");updateItemFields(item.id,{cat:val.slice(0,idx),subcat:val.slice(idx+1)});}else{updateItemFields(item.id,{cat:val,subcat:null});}}}
-                  style={{...inputStyle,fontSize:12}}>
-                  {catOptions("exp").map(o=><option key={o.value} value={o.value}>{o.label}</option>)}
-                </select>
-                {item.confidence==="low"&&item.cat&&<div style={{fontSize:10,color:"#F59E0B",marginTop:3}}>⚡ Niska pewność — sprawdź kategorię</div>}
-              </div>
-            ))}
-          </div>
-
-          <div style={{background:dk?"#18202F":"#F0F9F5",borderRadius:10,padding:"12px 14px",marginBottom:12}}>
-            <div style={{display:"flex",justifyContent:"space-between",marginBottom:4}}>
-              <span style={{fontSize:13,color:sub}}>Suma pozycji:</span>
-              <span style={{fontWeight:700,fontSize:13,color:dk?"#E8F5F5":"#1C2B3A"}}>{itemsSum.toFixed(2)} zł</span>
-            </div>
-            {totalNum>0&&<div style={{display:"flex",justifyContent:"space-between"}}>
-              <span style={{fontSize:13,color:sub}}>Kwota z paragonu:</span>
-              <span style={{fontWeight:700,fontSize:13,color:dk?"#E8F5F5":"#1C2B3A"}}>{totalNum.toFixed(2)} zł</span>
-            </div>}
-            {totalNum>0&&!diffOk&&<div style={{marginTop:6,padding:"6px 10px",background:"#FEF3C7",borderRadius:8,fontSize:12,color:"#92400E"}}>
-              ⚠️ Różnica: {diff.toFixed(2)} zł — sprawdź pozycje lub skoryguj kwoty
-            </div>}
-            {totalNum>0&&diffOk&&<div style={{marginTop:6,fontSize:12,color:"#3DAA72",fontWeight:600}}>✓ Kwoty się zgadzają</div>}
-          </div>
-
-          {items.some(i=>!i.cat&&i.amount>0)&&<div style={{background:"#FEF3C7",borderRadius:10,padding:"10px 14px",marginBottom:12,fontSize:12,color:"#92400E"}}>
-            ⚠️ {items.filter(i=>!i.cat&&i.amount>0).length} pozycji bez kategorii — nie zostaną dodane do budżetu
-          </div>}
-
-          <div style={{display:"flex",gap:8}}>
-            <Btn variant="secondary" style={{flex:1,justifyContent:"center"}} onClick={()=>setStep("upload")}>← Wróć</Btn>
-            <Btn style={{flex:1,justifyContent:"center"}} onClick={confirm}>Dodaj do budżetu ✓</Btn>
-          </div>
-        </>}
-      </Modal>;
-    }
-
-

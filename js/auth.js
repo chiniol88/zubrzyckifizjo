@@ -205,13 +205,6 @@
       const dataReady=unlocked&&(cryptoState==="off"||cryptoState==="on");
       const [visits,setVisits,v1]=usePersistedState("fizjo-visits",[],dataReady);
       const [patients,setPatients,v2]=usePersistedState("fizjo-patients",[],dataReady);
-      // Migracja: nadaj id wizytom które go nie mają — uruchamia się po załadowaniu z Supabase
-      // Zapis tylko gdy naprawdę jest co uzupełnić (inaczej każde otwarcie apki przepisywałoby dane w bazie)
-      React.useEffect(()=>{
-        if(!v1) return; // czekaj na załadowanie
-        if(!(visits||[]).some(v=>!v.id)) return;
-        setVisits(vs=>vs.map(v=>v.id?v:{...v,id:Date.now()+Math.random()}));
-      },[v1]);
       React.useEffect(()=>{
         if(!v2) return;
         if(!(patients||[]).some(p=>!p.id)) return;
@@ -219,6 +212,13 @@
       },[v2]);
       const [rentals,setRentals,v3]=usePersistedState("fizjo-rentals",[],dataReady);
       const [finances,setFinances,v4]=usePersistedState("fizjo-finances",[],dataReady);
+      // Migracja: każda wizyta ma mieć własny numer (brakujące i zdublowane po dawnym "Powiel") — po załadowaniu z Supabase
+      // Zapis tylko gdy naprawdę jest co poprawić (inaczej każde otwarcie apki przepisywałoby dane w bazie)
+      React.useEffect(()=>{
+        if(!v1||!v4) return; // czekaj na załadowanie
+        if(uniqueVisitIds(visits,finances)===visits) return;
+        setVisits(vs=>uniqueVisitIds(vs,finances));
+      },[v1,v4]);
       const [stock,setStock,v5]=usePersistedState("fizjo-stock",{},dataReady);
       const [nfzCases,setNfzCases,v6]=usePersistedState("fizjo-nfz",[],dataReady);
       const [todos,setTodos,v7]=usePersistedState("fizjo-todos",[],dataReady);
@@ -231,8 +231,8 @@
       const [dark,setDark]=useState(false);
       const [demo,setDemo]=useState(false);
 
-      // Jednorazowe czyszczenie: klucz Anthropic API nie jest już trzymany w bazie
-      // (przeniesiony na serwer w api/scan-receipt.js) — usuń stary, jeśli został zapisany wcześniej
+      // Jednorazowe czyszczenie: klucz Anthropic API nie jest trzymany w bazie (skaner paragonów usunięty)
+      // — usuń stary, jeśli został zapisany wcześniej
       React.useEffect(()=>{
         if(settings&&settings.anthropicKey!==undefined){
           setSettings(s=>{const {anthropicKey,...rest}=s;return rest;});

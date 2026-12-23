@@ -32,6 +32,25 @@
       useEffect(()=>{if(initialSel!=null){setSelId(initialSel);}}, [initialSel]);
       const closeDetail=()=>{setSelId(null);if(onSelCleared)onSelCleared();};
 
+      // zaznaczenie "zrealizowany" pyta o kwotę przychodu; odznaczenie usuwa przychód, więc najpierw pyta
+      const toggleRealized = cas => {
+        if(!cas.realized){setPayModal({casId:cas.id,date:cas.orderDate||todayLocal(),name:cas.patientName});setPayAmount("");return;}
+        if(!window.confirm("Cofnąć realizację?\n\nPrzychód za ten wózek zniknie z Finansów."))return;
+        setNfzCases(cs=>cs.map(x=>x.id===cas.id?{...x,realized:false}:x));
+        setFinances(fs=>fs.filter(f=>f.sourceId!=="wozek-"+cas.id));
+        setToast("Cofnięto realizację");
+      };
+      const payWindow = payModal&&<Modal title="Kwota przychodu" onClose={()=>setPayModal(null)}>
+        <div style={{fontSize:14,color:"#7A8FA6",marginBottom:14}}>{demo?"Pacjent":payModal.name} · {payModal.date}</div>
+        <Inp label="Kwota (zł) *" value={payAmount} onChange={setPayAmount} type="number" placeholder="0"/>
+        <Btn disabled={!payAmount||+payAmount<=0} style={{width:"100%",justifyContent:"center"}} onClick={()=>{
+          const sid="wozek-"+payModal.casId;
+          setFinances(fs=>[{id:Date.now(),sourceId:sid,date:payModal.date,type:"przychód",category:"Wózek",amount:+payAmount,description:"Wózek – "+payModal.name},...(fs||[])]);
+          setNfzCases(cs=>cs.map(x=>x.id===payModal.casId?{...x,realized:true}:x));
+          setPayModal(null);setPayAmount("");setToast("Dodano do finansów");
+        }}>Zapisz i oznacz jako zrealizowany</Btn>
+      </Modal>;
+
       const cases = nfzCases || [];
       const today = todayLocal();
 
@@ -99,7 +118,7 @@
                   <div><span style={{fontSize:12,color:"#7A8FA6"}}>Data zamówienia: </span><span style={{fontWeight:600,fontSize:14}}>{cas.orderDate}</span></div>
                   <div style={{display:"flex",alignItems:"center",gap:8}}>
                     {cas.realized&&<span style={{fontSize:12,color:"#3DAA72",fontWeight:600}}>✓ Zrealizowano</span>}
-                    <div onClick={()=>{if(!cas.realized){setPayModal({casId:cas.id,date:cas.orderDate,name:cas.patientName});setPayAmount("");}else{setNfzCases(cs=>cs.map(x=>x.id===cas.id?{...x,realized:false}:x));setFinances(fs=>fs.filter(f=>f.sourceId!=="wozek-"+cas.id));setToast("Cofnięto realizację");}}}
+                    <div onClick={()=>toggleRealized(cas)}
                       style={{width:24,height:24,borderRadius:7,border:`2px solid ${cas.realized?"#3DAA72":"#D9E2F0"}`,background:cas.realized?"#3DAA72":"#fff",display:"flex",alignItems:"center",justifyContent:"center",cursor:"pointer",flexShrink:0}}>
                       {cas.realized&&<span style={{color:"#fff",fontSize:13}}>✓</span>}
                     </div>
@@ -159,16 +178,7 @@
               <Btn variant="danger" style={{flex:1,justifyContent:"center"}} onClick={()=>{setFinances(fs=>fs.filter(f=>f.sourceId!=="wozek-"+selId));setNfzCases(cs=>cs.filter(x=>x.id!==selId));setConfirmDel(false);setSelId(null);}}>Usuń</Btn>
             </div>
           </Modal>}
-          {payModal&&<Modal title="Kwota przychodu" onClose={()=>setPayModal(null)}>
-            <div style={{fontSize:14,color:"#7A8FA6",marginBottom:14}}>{demo?"Pacjent":payModal.name} · {payModal.date}</div>
-            <Inp label="Kwota (zł) *" value={payAmount} onChange={setPayAmount} type="number" placeholder="0"/>
-            <Btn disabled={!payAmount||+payAmount<=0} style={{width:"100%",justifyContent:"center"}} onClick={()=>{
-              const sid="wozek-"+payModal.casId;
-              setFinances(fs=>[{id:Date.now(),sourceId:sid,date:payModal.date,type:"przychód",category:"Wózek",amount:+payAmount,description:"Wózek – "+payModal.name},...(fs||[])]);
-              setNfzCases(cs=>cs.map(x=>x.id===payModal.casId?{...x,realized:true}:x));
-              setPayModal(null);setPayAmount("");setToast("Dodano do finansów");
-            }}>Zapisz i oznacz jako zrealizowany</Btn>
-          </Modal>}
+          {payWindow}
           {toast&&<Toast msg={toast} onDone={()=>setToast(null)}/>}
         </>;
       }
@@ -208,7 +218,7 @@
                   </div>
                 </div>
                 <div style={{display:"flex",alignItems:"center",gap:10,flexShrink:0,paddingLeft:10}}>
-                  <div onClick={e=>{e.stopPropagation();if(!cas.realized){setPayModal({casId:cas.id,date:cas.orderDate||"",name:cas.patientName});setPayAmount("");}else{setNfzCases(cs=>cs.map(x=>x.id===cas.id?{...x,realized:false}:x));setFinances(fs=>fs.filter(f=>f.sourceId!=="wozek-"+cas.id));}}}
+                  <div onClick={e=>{e.stopPropagation();toggleRealized(cas);}}
                     style={{width:24,height:24,borderRadius:7,border:`2px solid ${cas.realized?"#3DAA72":"#D9E2F0"}`,background:cas.realized?"#3DAA72":"#fff",display:"flex",alignItems:"center",justifyContent:"center",cursor:"pointer"}}>
                     {cas.realized&&<span style={{color:"#fff",fontSize:13}}>✓</span>}
                   </div>
@@ -238,6 +248,7 @@
           <Txa label="Notatki" value={form.notes} onChange={v=>setForm(f=>({...f,notes:v}))} rows={2}/>
           <Btn disabled={!form.patientName} style={{width:"100%",justifyContent:"center"}} onClick={()=>{if(!form.patientName)return;const {email:emailTyped,...formSave}=form;setNfzCases(cs=>[{...formSave,id:Date.now()},...(cs||[])]);if(setPatients&&!patOf(form)){const em=String(emailTyped||"").trim();setPatients(ps=>[...(ps||[]),{id:Date.now()+1,name:form.patientName,phone:form.phone||"",address:form.address||"",...(em?{emails:[{id:Date.now()+3,address:em,label:""}],email:em}:{}),diagnosis:"",notes:"",defaultPrice:"",birthday:""}]);}else emailToCard(form,emailTyped);setForm(emptyNFZ());setShowAdd(false);setToast("Dodano");}}>Dodaj</Btn>
         </Modal>}
+        {payWindow}
         {toast&&<Toast msg={toast} onDone={()=>setToast(null)}/>}
       </div>;
     }

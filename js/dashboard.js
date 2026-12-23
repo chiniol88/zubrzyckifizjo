@@ -41,7 +41,7 @@ function evtByDay(events,from,to){
   return m;
 }
 
-function MiniCalendar({visits,rentals,today,onEditVisit,onAddVisit,onGoToRental,onAddRental,events,setEvents,patients}) {
+function MiniCalendar({visits,rentals,today,onEditVisit,onAddVisit,onGoToRental,onAddRental,events,setEvents,patients,openEvent,onEventOpened}) {
   const dk=useContext(DarkCtx);
   const demo=useDemo();
   const durs=useContext(DurCtx);
@@ -51,6 +51,11 @@ function MiniCalendar({visits,rentals,today,onEditVisit,onAddVisit,onGoToRental,
   const [showEvtModal,setShowEvtModal]=useState(false);
   const [evtForm,setEvtForm]=useState(()=>evtBlank(""));
   const [quickRental,setQuickRental]=useState(null);
+  // wydarzenie wybrane w wyszukiwarce na pulpicie
+  useEffect(()=>{
+    if(!openEvent)return;
+    setEvtForm(evtFromRecord(openEvent));setShowEvtModal(true);onEventOpened();
+  },[openEvent]);
   // Zajęcia dzieci są osobno od reszty dnia (nie mieszają się z Twoimi wpisami). Włączenie/wyłączenie pamiętane na tym urządzeniu.
   const [showKids,setShowKids]=useState(()=>{try{return localStorage.getItem("fizjo-show-kids")!=="0";}catch{return true;}});
   const [kidsOpen,setKidsOpen]=useState(false);
@@ -334,8 +339,7 @@ function MiniCalendar({visits,rentals,today,onEditVisit,onAddVisit,onGoToRental,
           </div>
         </div>;}
         if(item._kind==="rental"){const ev=item.ev;const label=ev.type==="start"?"📦 Wydanie":ev.type==="end"?"🔙 Zwrot":ev.type==="plannedReturn"?"🔙 Planowany odbiór":"🔄 Opłata";
-          const extDue2=(ev.r.extensions||[]).reduce((s,e)=>s+(+e.amountDue||0),0);
-          const totalAmt2=(+ev.r.amount||0)+extDue2;
+          const totalAmt2=(+ev.r.amount||0)+calcExtDue(ev.r);
           const totalPaid2=calcRentalPaid(ev.r);
           const trC2=transportCharge(ev.r),remaining2=totalAmt2-totalPaid2+transportDue(ev.r);
           const isEndType=ev.type==="end"||ev.type==="plannedReturn";
@@ -368,8 +372,7 @@ function MiniCalendar({visits,rentals,today,onEditVisit,onAddVisit,onGoToRental,
         if(item._kind==="rental"){const ev=item.ev;
           const label=ev.type==="start"?"📦 Wydanie":ev.type==="end"?"🔙 Zwrot":ev.type==="plannedReturn"?"🔙 Planowany odbiór":ev.type==="cycle"?"💳 Opłata cykliczna":ev.type==="cyclePreview"?"👀 Podgląd":"🔄 Opłata";
           const isEndType2=ev.type==="end"||ev.type==="plannedReturn";
-          const extDue=(ev.r.extensions||[]).reduce((s,e)=>s+(+e.amountDue||0),0);
-          const totalAmt=(+ev.r.amount||0)+extDue;
+          const totalAmt=(+ev.r.amount||0)+calcExtDue(ev.r);
           const totalPaid=calcRentalPaid(ev.r);
           const trC=transportCharge(ev.r),remaining=totalAmt-totalPaid+transportDue(ev.r);
           const isPaidEnd2=isEndType2&&remaining<=0;
@@ -409,8 +412,7 @@ function MiniCalendar({visits,rentals,today,onEditVisit,onAddVisit,onGoToRental,
     </div>}
 
     {quickRental&&(()=>{const r=quickRental;
-      const extDue=(r.extensions||[]).reduce((s,e)=>s+(+e.amountDue||0),0);
-      const totalAmt=r.renewable?(+r.amount||0):(+r.amount||0)+extDue;
+      const totalAmt=r.renewable?(+r.amount||0):(+r.amount||0)+calcExtDue(r);
       const totalPaid=calcRentalPaid(r);
       const trC=transportCharge(r),trPaid=calcTransportPaid(r),remaining=totalAmt-totalPaid+transportDue(r);
       const statusColor=r.status==="aktywne"?"#3DAA72":r.status==="zakończone"?"#7A8FA6":"#F4A261";
@@ -478,7 +480,7 @@ function MiniCalendar({visits,rentals,today,onEditVisit,onAddVisit,onGoToRental,
 }
 
 // ── DASHBOARD ─────────────────────────────────────────────────────────────
-function Dashboard({visits,setVisits,rentals,setRentals,finances,setFinances,patients,allClients,goToRental,onAddRental,nfzCases,goToWozki,todos,setTodos,events,setEvents,stock,machines,goToMagazyn}) {
+function Dashboard({visits,setVisits,rentals,setRentals,finances,setFinances,patients,allClients,goToRental,onAddRental,nfzCases,goToWozki,goToPatient,todos,setTodos,events,setEvents,stock,machines,goToMagazyn}) {
   const demo=useDemo();
   const today = todayLocal();
   const dk=useContext(DarkCtx);
@@ -512,7 +514,7 @@ function Dashboard({visits,setVisits,rentals,setRentals,finances,setFinances,pat
           if(due<today)add(r,{kind:"cykl",since:due,amount:+c.amount||0,overdue:true});
         });
       } else {
-        const total=(+r.amount||0)+(r.extensions||[]).reduce((x,e)=>x+(+e.amountDue||+e.amount||0),0);
+        const total=(+r.amount||0)+calcExtDue(r);
         const paid=calcRentalPaid(r);
         add(r,{kind:"jednorazowe",since:r.endDate||r.startDate||"",amount:total-paid,paid,total,overdue:r.status==="zakończone"||!!(r.endDate&&r.endDate<today)});
       }
@@ -552,7 +554,7 @@ function Dashboard({visits,setVisits,rentals,setRentals,finances,setFinances,pat
       const days=Math.round((b-t)/86400000);
       const hasYear=p.birthday.length===10;
       const age=hasYear?+todayLocal().slice(0,4)-+p.birthday.slice(0,4)-(mmdd<todayLocal().slice(5)?0:mmdd===todayLocal().slice(5)?0:1):null;
-      return {...p,_days:days,_age:age};
+      return {...p,_days:days,_age:age,_mmdd:mmdd};
     }).sort((a,b)=>a._days-b._days);
   },[patients,today]);
 
@@ -571,15 +573,15 @@ function Dashboard({visits,setVisits,rentals,setRentals,finances,setFinances,pat
   };
 
   const saveNew = () => {
-    if(!vf.patientName) return;
-    const pat=patients.find(p=>p.name===vf.patientName);
-    const nv={id:Date.now(),...vf,price:+vf.price,patientId:pat?.id||null};
+    if(!vf.patientName||negativeAmount(vf.price)) return;
+    const pat=pickPatient(patients,vf.patientId,vf.patientName);
+    const nv={...vf,id:Date.now(),price:+vf.price,patientId:pat?.id||null};
     setVisits(vs=>[...vs,nv]);
     syncFinance(nv,true);
     setShowAdd(false); setVf(emptyVisit()); setToast("Wizyta zapisana");
   };
   const saveEdit = () => {
-    if(!editV) return;
+    if(!editV||negativeAmount(editV.price)) return;
     const u={...editV,price:+editV.price};
     if(u.id) {
       setVisits(vs=>vs.map(v=>v.id===u.id?{...v,...u}:v));
@@ -602,6 +604,15 @@ function Dashboard({visits,setVisits,rentals,setRentals,finances,setFinances,pat
   };
 
   const [searchQ,setSearchQ]=useState("");
+  const [eventToOpen,setEventToOpen]=useState(null);
+  // klient bez karty (tylko z wypożyczenia albo wózka) otwiera swój sprzęt
+  const openClient=c=>{
+    if((patients||[]).some(p=>p.id===c.id)){goToPatient(c.id);return;}
+    const r=rentals.find(x=>x.patientName===c.name);
+    if(r){goToRental(r.id);return;}
+    const cas=(nfzCases||[]).find(x=>x.patientName===c.name);
+    if(cas)goToWozki(cas.id);
+  };
   const searchResults=useMemo(()=>{
     const q=(searchQ||"").trim().toLowerCase();
     if(q.length<2) return null;
@@ -646,7 +657,9 @@ function Dashboard({visits,setVisits,rentals,setRentals,finances,setFinances,pat
         {searchResults&&searchResults.length>0&&<div style={{background:dk?"#18202F":"#fff",borderRadius:12,boxShadow:dk?"0 4px 20px rgba(0,0,0,.3)":"0 4px 20px rgba(16,40,40,.1)",marginTop:6,overflow:"hidden"}}>
           {searchResults.map((r,i)=><div key={i} onClick={()=>{
             if(r.kind==="rental") goToRental(r.item.id);
-            else if(r.kind==="visit") setEditV(r.item);
+            else if(r.kind==="visit") setEditV({...r.item,price:String(r.item.price)});
+            else if(r.kind==="patient") openClient(r.item);
+            else if(r.kind==="event") setEventToOpen(r.item);
             setSearchQ("");
           }} style={{padding:"10px 14px",borderBottom:i<searchResults.length-1?"1px solid "+(dk?"#2A3A56":"#F0F4F8"):"none",cursor:"pointer"}}>
             <div style={{display:"flex",alignItems:"center",gap:6}}>
@@ -758,6 +771,7 @@ function Dashboard({visits,setVisits,rentals,setRentals,finances,setFinances,pat
           })()}
         </Modal>}
         <MiniCalendar visits={visits} rentals={rentals} today={today} events={events} setEvents={setEvents} patients={patients}
+          openEvent={eventToOpen} onEventOpened={()=>setEventToOpen(null)}
           onEditVisit={v=>setEditV({...v,price:String(v.price)})}
           onAddVisit={date=>{ setVf({...emptyVisit(),date}); setShowAdd(true); }}
           onGoToRental={goToRental}
@@ -784,14 +798,13 @@ function Dashboard({visits,setVisits,rentals,setRentals,finances,setFinances,pat
             <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:8}}>
               <div style={{minWidth:0,overflow:"hidden"}}>
                 <span style={{fontWeight:600,fontSize:13}}>🎂 {demo?"Pacjent":p.name}</span>
-                <span style={{fontSize:12,color:"#7A8FA6"}}> · {demo?"••••••":<>{p._age} lat · {p.birthday.slice(5).split("-").reverse().join(".")}</>}</span>
+                <span style={{fontSize:12,color:"#7A8FA6"}}> · {demo?"••••••":(p._age===null?"":p._age+" lat · ")+p._mmdd.split("-").reverse().join(".")}</span>
               </div>
               <Badge color={p._days===0?"#F4A261":p._days<=3?"#F4A261":"#3DAA72"}>{p._days===0?"Dziś!":p._days===1?"Jutro":"Za "+p._days+" dni"}</Badge>
             </div>
           </Card>)}
           {upcoming.map(({kind,r,date})=>{const d=dateDiff(today,date);
-            const extDue=(r.extensions||[]).reduce((s,e)=>s+(+e.amountDue||0),0);
-            const totalAmt=(+r.amount||0)+extDue;
+            const totalAmt=(+r.amount||0)+calcExtDue(r);
             const totalPaid=calcRentalPaid(r);
             const remaining=(r.renewable?(r.cycles||[]).filter(c=>!c.paid&&!c.cancelled).reduce((s,c)=>s+(+c.amount||0),0):totalAmt-totalPaid)+transportDue(r);
             const icon=kind==="return"?"🔙 ":kind==="cykl"?"🔁 ":"";
@@ -850,7 +863,7 @@ function Dashboard({visits,setVisits,rentals,setRentals,finances,setFinances,pat
       <Inp label="Cena (zł)" value={editV.price} onChange={v=>setEditV(f=>({...f,price:v}))} type="number"/>
       <Sel label="Status" value={editV.status||"zaplanowana"} onChange={v=>setEditV(f=>({...f,status:v}))} options={[{value:"zaplanowana",label:"📅 Zaplanowana"},{value:"zakończona",label:"✅ Zakończona"}]}/>
       <Txa label="Notatka" value={editV.notes||""} onChange={v=>setEditV(f=>({...f,notes:v}))} rows={2} placeholder="Przebieg wizyty, zalecenia..."/>          <Btn onClick={saveEdit} style={{width:"100%",justifyContent:"center",marginBottom:8}}>Zapisz zmiany</Btn>
-      <Btn variant="secondary" style={{width:"100%",justifyContent:"center",marginBottom:8}} onClick={()=>{setVf({...editV,id:undefined,date:todayLocal(),status:"zaplanowana",price:String(editV.price)});setEditV(null);setShowAdd(true);}}>📋 Powiel wizytę</Btn>
+      <Btn variant="secondary" style={{width:"100%",justifyContent:"center",marginBottom:8}} onClick={()=>{setVf(visitCopy(editV));setEditV(null);setShowAdd(true);}}>📋 Powiel wizytę</Btn>
       <Btn variant="danger" onClick={()=>setConfirmDel(editV.id||"__DEL__")} style={{width:"100%",justifyContent:"center"}}>🗑️ Usuń wizytę</Btn>
     </Modal>}
 

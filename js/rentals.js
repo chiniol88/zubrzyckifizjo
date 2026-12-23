@@ -33,7 +33,7 @@
       const [amt,setAmt]=useState("");
       const [date,setDate]=useState(todayLocal);
       const add=()=>{
-        const v=+amt; if(!v) return;
+        const v=+amt; if(negativeAmount(v)||!v) return;
         const rem=rentalAmount-(amountPaid||0);
         if(v>rem+0.01){alert(`Wpłata (${v} zł) przekracza pozostałą kwotę (${rem} zł)`);return;}
         const np={id:Date.now(),amount:v,date};
@@ -133,6 +133,7 @@
           })}
         </div>
         <Btn style={{width:"100%",justifyContent:"center"}} onClick={()=>{
+          if(negativeAmount(...months.map(x=>amounts[x.month])))return;
           const newCycles=months.map(x=>({month:x.month,dueDate:x.dueDate,amount:+(amounts[x.month]||0),paid:!!checked[x.month],paidDate:checked[x.month]?x.paidDate:null}));
           setRentals(rs=>rs.map(rr=>rr.id===r.id?{...rr,cycles:newCycles}:rr));
           const newFinances=months.filter(x=>checked[x.month]&&+(amounts[x.month]||0)>0).map(x=>{
@@ -225,6 +226,7 @@
         const toggleDoc=k=>updateCycle({doc:cycle.doc===k?null:k});
         const savePaidAmount=()=>{
           const v=+paidAmtDraft||0;
+          if(negativeAmount(v))return;
           const pd=paidDateDraft||todayLocal();
           updateCycle({amount:v,paidDate:pd});
           setFinances(fs=>{
@@ -254,7 +256,7 @@
                 </div>
               </div>
               <div style={{display:"flex",gap:6,alignItems:"center",flexShrink:0}}>
-                <button onClick={()=>{updateCycle({paid:false,paidDate:null});setFinances(fs=>fs.filter(f=>f.sourceId!==sid));}} style={{background:"#FEE2E2",border:"none",borderRadius:8,padding:"5px 10px",fontSize:12,fontWeight:600,color:"#E05C5C",cursor:"pointer",fontFamily:"inherit"}}>Anuluj</button>
+                <button onClick={()=>{if(!window.confirm("Cofnąć opłatę za okres "+rangeLabel+"?"+(cycle.amount>0?"\n\nWpis zniknie też z Finansów.":"")))return;updateCycle({paid:false,paidDate:null});setFinances(fs=>fs.filter(f=>f.sourceId!==sid));}} style={{background:"#FEE2E2",border:"none",borderRadius:8,padding:"5px 10px",fontSize:12,fontWeight:600,color:"#E05C5C",cursor:"pointer",fontFamily:"inherit"}}>Anuluj</button>
                 {delBtn}
               </div>
             </div>
@@ -285,7 +287,7 @@
             <input type="date" value={payDate} onChange={e=>setPayDate(e.target.value)} style={{flex:1,padding:"10px 14px",border:"1.5px solid #D9E2F0",borderRadius:12,fontSize:14,outline:"none",background:"#FAFCFD",fontFamily:"inherit"}}/>
           </div>
           <div style={{display:"flex",gap:8}}>
-            <button onClick={()=>{const v=+amt;if(!v)return;const pd=payDate||todayLocal();setRentals(rs=>rs.map(x=>x.id===r.id?{...x,cycles:(x.cycles||[]).map(c=>(c.dueDate||c.month)===key?{...c,amount:v,paid:true,paidDate:pd}:c)}:x));setFinances(fs=>[{id:Date.now()+Math.random(),sourceId:sid,date:pd,type:"przychód",category:"Wypożyczalnia",amount:v,description:"Wypożyczenie – "+r.patientName+" ("+(r.equipment||"Do ustalenia")+") "+label},...fs]);}} style={{flex:1,background:"#3E6FB0",color:"#fff",border:"none",borderRadius:12,padding:"10px 16px",fontSize:14,fontWeight:600,cursor:"pointer",fontFamily:"inherit"}}>✓ Opłać</button>
+            <button onClick={()=>{const v=+amt;if(negativeAmount(v)||!v)return;const pd=payDate||todayLocal();setRentals(rs=>rs.map(x=>x.id===r.id?{...x,cycles:(x.cycles||[]).map(c=>(c.dueDate||c.month)===key?{...c,amount:v,paid:true,paidDate:pd}:c)}:x));setFinances(fs=>[{id:Date.now()+Math.random(),sourceId:sid,date:pd,type:"przychód",category:"Wypożyczalnia",amount:v,description:"Wypożyczenie – "+r.patientName+" ("+(r.equipment||"Do ustalenia")+") "+label},...fs]);}} style={{flex:1,background:"#3E6FB0",color:"#fff",border:"none",borderRadius:12,padding:"10px 16px",fontSize:14,fontWeight:600,cursor:"pointer",fontFamily:"inherit"}}>✓ Opłać</button>
             <button onClick={()=>{const pd=payDate||todayLocal();setRentals(rs=>rs.map(x=>x.id===r.id?{...x,cycles:(x.cycles||[]).map(c=>(c.dueDate||c.month)===key?{...c,amount:0,paid:true,paidDate:pd}:c)}:x));}} style={{background:"#FFF3E0",border:"none",borderRadius:12,padding:"10px 12px",fontSize:13,fontWeight:600,color:"#F4A261",cursor:"pointer",fontFamily:"inherit",whiteSpace:"nowrap"}}>🏥 NFZ (0 zł)</button>
             <button onClick={()=>updateCycle({cancelled:true})} style={{background:"#FEE2E2",border:"none",borderRadius:12,padding:"10px 14px",fontSize:14,fontWeight:600,color:"#E05C5C",cursor:"pointer",fontFamily:"inherit"}}>Anuluj</button>
           </div>
@@ -305,8 +307,7 @@
       const waitDays=r.reserved&&r.reservedAt?dateDiff(r.reservedAt,today):0;
       const startDl=r.reserved&&r.startDate?dateDiff(today,r.startDate):null;
       const unpaid=(r.cycles||[]).filter(c=>!c.paid&&!c.cancelled).length;
-      const extDue=(r.extensions||[]).reduce((s,e)=>s+(+e.amountDue||0),0);
-      const totalAmount=(+r.amount||0)+extDue;
+      const totalAmount=(+r.amount||0)+calcExtDue(r);
       const totalPaid=calcRentalPaid(r);
 
       // Zbierz wszystkie dokumenty (z payments + extensions)
@@ -367,14 +368,10 @@
       const [closeSet,setCloseSet]=useState(false);   // true, gdy użytkownik sam ruszył datę (wtedy pole może być też puste); inaczej pole pokazuje podpowiedź
       const [toast,setToast]=useState(null);
       const [zakSubView,setZakSubView]=useState("wszystkie");
-      const [showImport,setShowImport]=useState(false);
-      const [csvRows,setCsvRows]=useState([]);
-      const [csvError,setCsvError]=useState("");
       const [contactSyncPending,setContactSyncPending]=useState(null);
       const [showAddCycle,setShowAddCycle]=useState(false);
       const [addCycleForm,setAddCycleForm]=useState({date:"",amount:"",paid:false,payDate:"",note:""});
       const [transportPayDate,setTransportPayDate]=useState(todayLocal);
-      const importRef=useRef(null);
       const activeEq=getActiveEquipmentNames(stock);
       const eqSub=name=>{
         const sw=(stock&&stock.seatWidth&&stock.seatWidth[name])||"";
@@ -413,7 +410,7 @@
                   {r.renewable?<Badge color="#7C6AF4">🔄 Odnawialne miesięcznie</Badge>:dl!==null&&<Badge color={ov?"#E05C5C":dl<7?"#F4A261":"#3DAA72"}>{ov?Math.abs(dl)+"d po terminie":dl===0?"Termin dziś!":dl+" dni"}</Badge>}
                 </div>
                 <div style={{display:"flex",gap:6}}>
-                  <Btn small variant="secondary" onClick={()=>{setEf({...r,amount:String(r.amount),amountPaid:String(calcRentalPaid(r)),email:patientFirstEmail((patients||[]).find(p=>p.id===r.patientId)||(patients||[]).find(p=>p.name===r.patientName))});setShowEdit(true);}}>✏️ Edytuj</Btn>
+                  <Btn small variant="secondary" onClick={()=>{setEf({...r,amount:String(r.amount),amountPaid:String(+r.amountPaid||0),email:patientFirstEmail((patients||[]).find(p=>p.id===r.patientId)||(patients||[]).find(p=>p.name===r.patientName))});setShowEdit(true);}}>✏️ Edytuj</Btn>
                 </div>
               </div>
 
@@ -480,13 +477,14 @@
                     <div style={{flex:1}}>
                       <div style={{fontSize:13,color:"#3E6FB0",fontWeight:600}}>Przedłużenie {i+1}</div>
                       <div style={{fontSize:13}}>{ext.prevEndDate} → {ext.newEndDate}</div>
-                      {(ext.amountDue||ext.amount||0)>0&&<div style={{fontSize:12,marginTop:2}}>
-                        <span style={{color:"#7A8FA6"}}>Należne: </span><span style={{fontWeight:600}}>{maskAmt(demo,ext.amountDue||ext.amount)} zł</span>
+                      {extDueOf(ext)>0&&<div style={{fontSize:12,marginTop:2}}>
+                        <span style={{color:"#7A8FA6"}}>Należne: </span><span style={{fontWeight:600}}>{maskAmt(demo,extDueOf(ext))} zł</span>
                         {(()=>{
-                          const cd=(+r.amount||0)+(r.extensions||[]).slice(0,i+1).reduce((s,e)=>s+(+e.amountDue||+e.amount||0),0);
+                          const cd=(+r.amount||0)+calcExtDue({extensions:(r.extensions||[]).slice(0,i+1)});
                           const cov=calcRentalPaid(r)>=cd;
-                          return (ext.amountPaid||0)>0
-                            ? <><span style={{color:"#3DAA72",marginLeft:8}}>✓ Zapłacono: {maskAmt(demo,ext.amountPaid)} zł</span>{(ext.amountPaid)<(ext.amountDue||ext.amount||0)&&<span style={{color:"#E05C5C",marginLeft:8}}>Pozostało: {maskAmt(demo,(ext.amountDue||ext.amount||0)-ext.amountPaid)} zł</span>}</>
+                          const due=extDueOf(ext),paid=extPaidOf(ext);
+                          return paid>0
+                            ? <><span style={{color:"#3DAA72",marginLeft:8}}>✓ Zapłacono: {maskAmt(demo,paid)} zł</span>{paid<due&&<span style={{color:"#E05C5C",marginLeft:8}}>Pozostało: {maskAmt(demo,due-paid)} zł</span>}</>
                             : cov
                               ? <span style={{color:"#3DAA72",marginLeft:8}}>✓ pokryte wpłatą</span>
                               : <span style={{color:"#F4A261",marginLeft:8}}>· do zapłaty</span>;
@@ -495,9 +493,9 @@
                       {ext.notes&&<div style={{fontSize:12,color:"#7A8FA6",marginTop:2,fontStyle:"italic",whiteSpace:"pre-wrap"}}>{maskText(demo,ext.notes)}</div>}
                     </div>
                     <div style={{display:"flex",gap:6,flexShrink:0}}>
-                      <button onClick={()=>{setExtForm({newEndDate:ext.newEndDate,endTime:ext.endTime||"10:00",amountDue:String(ext.amountDue||ext.amount||""),amountPaid:String(ext.amountPaid||""),payDate:ext.paidDate||"",notes:ext.notes||"",editId:ext.id||i});setShowExtend(true);}} style={{background:"#E1E9F5",border:"none",borderRadius:8,padding:"5px 9px",fontSize:12,fontWeight:600,color:"#3E6FB0",cursor:"pointer",fontFamily:"inherit"}}>✏️</button>
+                      <button onClick={()=>{setExtForm({newEndDate:ext.newEndDate,endTime:ext.endTime||"10:00",amountDue:String(extDueOf(ext)||""),amountPaid:String(extPaidOf(ext)||""),payDate:ext.paidDate||"",notes:ext.notes||"",editId:ext.id||i});setShowExtend(true);}} style={{background:"#E1E9F5",border:"none",borderRadius:8,padding:"5px 9px",fontSize:12,fontWeight:600,color:"#3E6FB0",cursor:"pointer",fontFamily:"inherit"}}>✏️</button>
                       <button onClick={()=>{
-                        if(!window.confirm("Usunąć przedłużenie "+ext.prevEndDate+" → "+ext.newEndDate+"?"+((ext.amountPaid||0)>0&&!demo?" Wpłata "+ext.amountPaid+" zł zniknie też z Finansów.":""))) return;
+                        if(!window.confirm("Usunąć przedłużenie "+ext.prevEndDate+" → "+ext.newEndDate+"?"+(extPaidOf(ext)>0&&!demo?" Wpłata "+extPaidOf(ext)+" zł zniknie też z Finansów.":""))) return;
                         const prevEnd = i===0 ? (r.extensions||[])[0].prevEndDate : (r.extensions||[])[i-1].newEndDate;
                         const newExts = (r.extensions||[]).filter((_,j)=>j!==i);
                         const newEndDate = newExts.length>0 ? newExts[newExts.length-1].newEndDate : prevEnd;
@@ -538,23 +536,19 @@
                       setShowAddCycle(true);
                     }} style={{marginTop:8,width:"100%",padding:"10px",borderRadius:10,border:"1.5px dashed #D9E2F0",background:"none",color:"#3E6FB0",fontWeight:600,fontSize:13,cursor:"pointer",fontFamily:"inherit"}}>{(r.cycles||[]).length>0?"✓ Pacjent przedłuża — dodaj kolejny okres":"+ Dodaj okres"}</button>
                   </> : (()=>{
-                    // Łączna należność = oryginał + amountDue ze wszystkich przedłużeń
-                    const extDue = (r.extensions||[]).reduce((s,e)=>s+(+e.amountDue||+e.amount||0),0);
-                    const totalAmount = (+r.amount||0) + extDue;
-                    // Zapłacono = wpłaty z payments + amountPaid z przedłużeń
-                    const paymentsPaid = (r.payments||[]).reduce((s,p)=>s+p.amount,0);
-                    const extPaid = (r.extensions||[]).reduce((s,e)=>s+(e.amountPaid||0),0);
+                    // Łączna należność = oryginał + wszystkie przedłużenia
+                    const totalAmount = (+r.amount||0) + calcExtDue(r);
                     const totalPaid = calcRentalPaid(r);
                     const remaining = totalAmount - totalPaid;
 
-                    // Historia wpłat: normalne wpłaty + przedłużenia które mają amountPaid>0
+                    // Historia wpłat: normalne wpłaty + opłacone przedłużenia
                     const allPayments = [
                       ...(r.payments||[]).map(p=>({...p,_type:"payment"})),
-                      ...(r.extensions||[]).filter(e=>(e.amountPaid||0)>0).map(e=>({
-                        id:"ext-"+e.id, amount:e.amountPaid, date:e.paidDate||e.date||r.startDate,
+                      ...(r.extensions||[]).filter(e=>extPaidOf(e)>0).map(e=>({
+                        id:"ext-"+e.id, amount:extPaidOf(e), date:e.paidDate||e.date||r.startDate,
                         doc:e.doc, _type:"extension", _extId:e.id,
                         _label:"Przedłużenie → "+e.newEndDate,
-                        _due:e.amountDue||e.amount||0
+                        _due:extDueOf(e)
                       }))
                     ].sort((a,b)=>b.date.localeCompare(a.date));
 
@@ -697,13 +691,11 @@
                   </div>;
                 })()}
                 <Btn style={{width:"100%",justifyContent:"center",marginBottom:10}} onClick={()=>{
-                  const extTotal=(r.extensions||[]).reduce((s,e)=>s+(+e.amountDue||0),0);
-                  const totalAmount=(+r.amount||0)+extTotal;
-                  const paymentsPaid=(r.payments||[]).reduce((s,p)=>s+p.amount,0);
-                  const extPaid=(r.extensions||[]).reduce((s,e)=>s+(+e.amountPaid||0),0);
-                  const remaining=totalAmount-calcRentalPaid(r)+transportDue(r);
                   const effectiveCloseDate=closeSet?closeDate:(r.plannedReturn||"");
                   if(r.renewable&&!effectiveCloseDate){alert("Podaj datę zakończenia");return;}
+                  // odnawialne: dług to nieopłacone okresy, które zostaną po zakończeniu (do miesiąca zakończenia włącznie)
+                  const openCycles=()=>(r.cycles||[]).filter(c=>!c.paid&&!c.cancelled&&c.month<=effectiveCloseDate.slice(0,7)).reduce((s,c)=>s+(+c.amount||0),0);
+                  const remaining=(r.renewable?openCycles():(+r.amount||0)+calcExtDue(r)-calcRentalPaid(r))+transportDue(r);
                   // jednorazowe: koniec wypożyczenia zostaje pierwotny, także przy wcześniejszym zwrocie (klient zapłacił za cały okres); bez daty końca = dziś
                   const now=todayLocal();
                   const oneRet=r.renewable?null:(r.endDate||now);
@@ -779,16 +771,21 @@
             <Sel label="Skąd dowiedział się o wypożyczeniu?" value={ef.source||""} onChange={v=>setEf(f=>({...f,source:v}))} options={[{value:"",label:"— nie wiem / nie podał"},...RENTAL_SOURCES.map(s=>({value:s.value,label:s.label}))]}/>
             <Btn style={{width:"100%",justifyContent:"center"}} onClick={()=>{
               if(ef.endDate&&ef.startDate&&ef.endDate<ef.startDate){alert("Data zakończenia jest wcześniejsza niż data rozpoczęcia — popraw datę.");return;}
-              const raw=+ef.amount,pat=patients.find(p=>p.name===ef.patientName);
+              const raw=+ef.amount,pat=pickPatient(patients,ef.patientId,ef.patientName);
               const cur=rentals.find(x=>x.id===effectiveDetail);
-              const newPaid=ef.renewable?(cur?.amountPaid||0):((cur&&(cur.payments||[]).length>0)?(cur.payments||[]).reduce((t,q)=>t+(+q.amount||0),0):Math.min(+(ef.amountPaid||0),raw));
-              const u={...ef,amount:raw,amountPaid:newPaid,patientId:pat?.id||ef.patientId||null,machineId:whValidMachineId(machines,ef.equipment,ef.machineId)};
+              const hasPayments=cur&&(cur.payments||[]).length>0;
+              if(negativeAmount(ef.amount,ef.transport,ef.renewable||hasPayments?0:ef.amountPaid))return;
+              const newPaid=ef.renewable?(cur?.amountPaid||0):(hasPayments?cur.payments.reduce((t,q)=>t+(+q.amount||0),0):Math.min(+(ef.amountPaid||0),raw));
+              // wpłata (i wpis w Finansach) powstaje tylko wtedy, gdy w polu "Zapłacono" wpisano nową kwotę
+              const paidTyped=+(ef.amountPaid||0)!==+(cur?.amountPaid||0);
+              // nazwisko zmienione na osobę bez karty: nie zostawiamy numeru poprzedniej
+              const patientId=pat?.id||(ef.patientName===cur?.patientName?ef.patientId:null)||null;
+              const u={...ef,amount:raw,amountPaid:newPaid,patientId,machineId:whValidMachineId(machines,ef.equipment,ef.machineId)};
               const emailTyped=u.email;delete u.email;   // e-mail idzie do karty pacjenta, nie do wypożyczenia
               if(cur&&cur.transportPaid&&!(+u.transport>0)){u.transportPaid=false;u.transportPaidDate=null;}   // transport wyzerowany po opłaceniu: wpis finansowy znika (niżej), opłacenie się cofa
               rentalEmailToPatient(setPatients,u.patientId,u.patientName,emailTyped);
               // Dla jednorazowych bez payments: jeśli wpisano zapłacono → utwórz wpłatę i wpis finansowy
-              const hasPayments=cur&&(cur.payments||[]).length>0;
-              if(!ef.renewable&&!hasPayments&&newPaid>0){
+              if(!ef.renewable&&!hasPayments&&paidTyped&&newPaid>0){
                 const npid=Date.now();
                 const np={id:npid,amount:newPaid,date:u.startDate||todayLocal()};
                 setRentals(rs=>rs.map(x=>x.id===effectiveDetail?{...x,...u,payments:[np]}:x));
@@ -836,13 +833,13 @@
             <Inp label="Data zapłaty" value={extForm.payDate||""} onChange={v=>setExtForm(f=>({...f,payDate:v}))} type="date" placeholder=""/>
             <Txa label="Notatka" value={extForm.notes||""} onChange={v=>setExtForm(f=>({...f,notes:v}))} rows={2} placeholder="np. pacjent prosi o fakturę..."/>
             <Btn disabled={!extForm.newEndDate} style={{width:"100%",justifyContent:"center"}} onClick={()=>{
+              if(negativeAmount(extForm.amountDue,extForm.amountPaid))return;
               const due = +extForm.amountDue||0;
               const paid = Math.min(+extForm.amountPaid||0, due||Infinity);
-              const sid = extForm.editId!=null ? "extend-"+r.id+"-"+extForm.editId : "extend-"+r.id+"-"+Date.now();
 
               if(extForm.editId!=null){
                 const oldExt = (r.extensions||[]).find(e=>(e.id||e._fallbackId)===extForm.editId)||{};
-                const oldPaid = oldExt.amountPaid||0;
+                const oldPaid = extPaidOf(oldExt);
                 const isLast = (r.extensions||[]).at(-1)?.id===extForm.editId;
                 setRentals(rs=>rs.map(x=>x.id===r.id?{
                   ...x,
@@ -893,6 +890,7 @@
               if(!d)return;
               const conflict=(r.cycles||[]).some(c=>!c.cancelled&&(c.dueDate?c.dueDate===d:c.month===d.slice(0,7)));
               if(conflict){alert("Okres z tą datą już istnieje w tym wypożyczeniu. Edytuj istniejący zamiast dodawać nowy.");return;}
+              if(negativeAmount(addCycleForm.amount))return;
               const amount=+addCycleForm.amount||0;
               const label=new Date(d+"T12:00:00").toLocaleDateString("pl-PL",{day:"numeric",month:"long",year:"numeric"});
               const nc={dueDate:d,month:d.slice(0,7),amount,paid:!!addCycleForm.paid,paidDate:addCycleForm.paid?(addCycleForm.payDate||todayLocal()):null,note:addCycleForm.note||""};
@@ -912,7 +910,6 @@
         <div style={{padding:"28px 20px 12px",display:"flex",justifyContent:"space-between",alignItems:"center",gap:8}}>
           <div style={{minWidth:0}}><div style={{fontFamily:"'Syne',sans-serif",fontSize:18,fontWeight:800}}>Wypożyczalnia</div><div style={{fontSize:13,color:"#7A8FA6"}}>{cnt.aktywne+cnt.odnawialne+cnt.oczekujace} aktywnych</div></div>
           <div style={{display:"flex",gap:6,flexShrink:0}}>
-            <button onClick={()=>{setCsvRows([]);setCsvError("");setShowImport(true);}} style={{height:34,padding:"0 12px",borderRadius:20,border:"1.5px solid #3E6FB0",background:"transparent",color:"#3E6FB0",fontWeight:600,fontSize:13,cursor:"pointer",fontFamily:"inherit",whiteSpace:"nowrap"}}>📥 Import</button>
             <Btn small onClick={()=>{setForm(emptyRental());setShowAdd(true);}}><Ico d={I.plus} s={16} c="#fff"/> Nowe</Btn>
           </div>
         </div>
@@ -964,8 +961,9 @@
             const cpmOn=cpmApplies(form.equipment)&&cpmHas(form.cpm);
             const cpmFinal=cpmOn?cpmPack(form.cpm,form.equipment):null;
             if(cpmOn&&!cpmFinal.brand){alert("Wybierz markę szyny (Artromot lub Kinetec) w ustawieniach szyny albo wyczyść pola udo i podudzie.");return;}
+            if(negativeAmount(form.amount,form.transport,form.renewable?0:form.amountPaid))return;
             const pid=Date.now(),rid=Date.now()+1,paid=form.renewable?0:+(form.amountPaid||0);
-            const pat=patients.find(p=>p.name===form.patientName);
+            const pat=pickPatient(patients,form.patientId,form.patientName);
             const firstCycle=form.renewable?[{dueDate:form.startDate,month:form.startDate.slice(0,7),amount:+form.amount||0,paid:false,paidDate:null}]:[];
             const emailTyped=form.email;
             const nr={...form,email:undefined,machineId:whValidMachineId(machines,form.equipment,form.machineId),id:rid,patientId:pat?.id||null,amount:+form.amount,amountPaid:paid,payments:paid>0?[{id:pid,amount:paid,date:form.startDate}]:[],cycles:firstCycle,status:"aktywne",startAllDay:form.startAllDay||false,endAllDay:form.endAllDay||false,allDay:undefined,cpm:cpmFinal};
@@ -975,148 +973,6 @@
             else if(pat)rentalEmailToPatient(setPatients,pat.id,pat.name,emailTyped);
             setShowAdd(false);setToast("Wypożyczenie dodane");
           }}>Zapisz wypożyczenie</Btn>
-        </Modal>}
-        {showImport&&<Modal title="Import CSV" onClose={()=>{setShowImport(false);setCsvRows([]);setCsvError("");}}>
-          <div style={{marginBottom:14,background:dk?"#0F2020":"#F0F9F5",borderRadius:12,padding:"12px 14px"}}>
-            <div style={{fontSize:13,fontWeight:600,marginBottom:4}}>1. Pobierz szablon Excel/CSV</div>
-            <div style={{fontSize:12,color:"#7A8FA6",marginBottom:10}}>Otwórz w Excelu, uzupełnij, zapisz jako CSV UTF-8</div>
-            <button onClick={()=>{
-              const h="Pacjent;Telefon;Adres;Sprzęt;Data od;Data do;Kwota;Zapłacono;Dowóz;Skąd;Notatki";
-              const ex1="Jan Kowalski;600123456;Ulica 1 Katowice;Artromot K1 2025;09-01-2025;23-01-2025;540;540;0;slawek;przykład";
-              const ex2="Anna Nowak;601234567;Nowa 5 Sosnowiec;;01-02-2025;14-02-2025;480;480;50;reklama;";
-              const ex3=";;Sprzęt: Artromot K1 2025 / Artromot K1 I / Kinetec Spectra / Kinetec Spectra SZ / Optiflex;;;;;;Skąd: slawek / reklama / szpital / organicznie;;";
-              const blob=new Blob(["﻿"+h+"\n"+ex1+"\n"+ex2+"\n"+ex3],{type:"text/csv;charset=utf-8"});
-              const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="szablon_wypozyczenia.csv";a.click();URL.revokeObjectURL(url);
-            }} style={{width:"100%",padding:"10px",borderRadius:10,border:"none",background:"#3E6FB0",color:"#fff",fontWeight:600,fontSize:14,cursor:"pointer",fontFamily:"inherit"}}>📥 Pobierz szablon</button>
-          </div>
-          <div style={{marginBottom:14,background:dk?"#0F2020":"#F0F9F5",borderRadius:12,padding:"12px 14px"}}>
-            <div style={{fontSize:13,fontWeight:600,marginBottom:4}}>2. Wgraj wypełniony plik</div>
-            <input ref={importRef} type="file" accept=".csv,.xlsx,.xls,text/csv" style={{display:"none"}} onChange={e=>{
-              const f=e.target.files?.[0];if(!f)return;
-              const toYMD=v=>{
-                if(!v&&v!==0)return"";
-                if(typeof v==="number"){const d=new Date(Math.round((v-25569)*86400*1000));return d.toISOString().slice(0,10);}
-                const s=String(v).trim();
-                if(/^\d{4}-\d{2}-\d{2}$/.test(s))return s;
-                const dm=s.match(/^(\d{1,2})[.\-\/](\d{1,2})[.\-\/](\d{4})$/);
-                if(dm)return`${dm[3]}-${dm[2].padStart(2,"0")}-${dm[1].padStart(2,"0")}`;
-                return s;
-              };
-              const processRows=rawRows=>{
-                try{
-                  if(rawRows.length<2){setCsvError("Brak danych poza nagłówkiem");setCsvRows([]);return;}
-                  const rows=[],errs=[];
-                  const skadMap={"slawek":"slawek","sławek":"slawek","reklama":"reklama","szpital":"szpital","organicznie":"organicznie","organiczne":"organicznie","organic":"organicznie"};
-                  for(let i=1;i<rawRows.length;i++){
-                    const cells=rawRows[i];
-                    const rowHasData=cells.some(c=>String(c||"").trim()!=="");
-                    if(!rowHasData)continue;
-                    const adres=String(cells[2]||"").trim();
-                    const pacjentRaw=String(cells[0]||"").trim();
-                    const pacjent=pacjentRaw||adres||"(brak danych — wiersz "+(i+1)+")";
-                    if(!pacjentRaw)errs.push("Wiersz "+(i+1)+": brak nazwiska — użyto adresu jako tymczasowej nazwy");
-                    const sprzet=String(cells[3]||"").trim();
-                    const dataOdRaw=toYMD(cells[4]);
-                    const dataOd=/^\d{4}-\d{2}-\d{2}$/.test(dataOdRaw)?dataOdRaw:"";
-                    const dataDoRaw=toYMD(cells[5]);
-                    const dataDo=/^\d{4}-\d{2}-\d{2}$/.test(dataDoRaw)?dataDoRaw:"";
-                    const skadRaw=String(cells[9]||"").trim().toLowerCase();
-                    const num=v=>{if(typeof v==="number")return v;const n=parseFloat(String(v||"").replace(/\s/g,"").replace(",","."));return isNaN(n)?0:n;};
-                    rows.push({pacjent,telefon:String(cells[1]||"").trim(),adres,sprzet,dataOd,dataDo:dataDo||dataOd,kwota:num(cells[6]),zaplacono:num(cells[7]),dowoz:num(cells[8]),skad:skadMap[skadRaw]||"",notatki:String(cells[10]||"").trim()});
-                  }
-                  setCsvRows(rows);setCsvError(errs.length?"⚠️ "+errs.join("\n"):"");
-                  if(importRef.current)importRef.current.value="";
-                }catch(ex){setCsvError("Błąd przetwarzania: "+ex.message);setCsvRows([]);}
-              };
-              const isExcel=f.name.match(/\.(xlsx|xls)$/i);
-              if(isExcel){
-                const reader=new FileReader();
-                reader.onload=ev=>{
-                  try{
-                    const wb=window.XLSX.read(new Uint8Array(ev.target.result),{type:"array",cellDates:false});
-                    let bodyRows=[];
-                    wb.SheetNames.forEach(sn=>{
-                      const sheetRows=window.XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,raw:true,defval:""});
-                      if(sheetRows.length>1)bodyRows=bodyRows.concat(sheetRows.slice(1)); // pomija nagłówek KAŻDEJ zakładki
-                    });
-                    processRows([[],...bodyRows]); // sztuczny nagłówek na pozycji 0, dane już bez nagłówków arkuszy
-                  }catch(ex){setCsvError("Błąd odczytu Excela: "+ex.message);setCsvRows([]);}
-                };
-                reader.readAsArrayBuffer(f);
-              }else{
-                const reader=new FileReader();
-                reader.onload=ev=>{
-                  const text=ev.target.result;
-                  const lines=text.trim().split(/\r?\n/).filter(l=>l.trim());
-                  if(lines.length<2){setCsvError("Plik jest pusty lub brak danych");setCsvRows([]);return;}
-                  const sep=lines[0].includes(";")?";":",";
-                  const rawRows=lines.map(ln=>{const cells=[];let cur="",inQ=false;for(let c=0;c<ln.length;c++){if(ln[c]==='"'){inQ=!inQ;}else if(ln[c]===sep&&!inQ){cells.push(cur.trim().replace(/^"|"$/g,""));cur="";}else cur+=ln[c];}cells.push(cur.trim().replace(/^"|"$/g,""));return cells;});
-                  processRows(rawRows);
-                };
-                reader.readAsText(f,"UTF-8");
-              }
-            }}/>
-            <button onClick={()=>importRef.current&&importRef.current.click()} style={{width:"100%",padding:"10px",borderRadius:10,border:"2px dashed #3E6FB0",background:"transparent",color:"#3E6FB0",fontWeight:600,fontSize:14,cursor:"pointer",fontFamily:"inherit"}}>📂 Wybierz plik Excel (.xlsx) lub CSV</button>
-          </div>
-          {csvError&&<div style={{marginBottom:12,background:"#FFF0F0",borderRadius:10,padding:"10px 12px",fontSize:12,color:"#E05C5C",whiteSpace:"pre-wrap"}}>{csvError}</div>}
-          {csvRows.length>0&&<div style={{marginBottom:14}}>
-            <div style={{fontSize:13,fontWeight:600,marginBottom:8,color:"#3DAA72"}}>✅ Załadowano {csvRows.length} wierszy:</div>
-            <div style={{maxHeight:180,overflowY:"auto",display:"flex",flexDirection:"column",gap:5}}>
-              {csvRows.slice(0,25).map((row,i)=><div key={i} style={{background:dk?"#18202F":"#F0F9F5",borderRadius:8,padding:"7px 10px",fontSize:12,display:"flex",gap:6,flexWrap:"wrap",alignItems:"center"}}>
-                <span style={{fontWeight:600}}>{row.pacjent}</span>
-                <span style={{color:"#7A8FA6"}}>{row.dataOd}→{row.dataDo}</span>
-                <span style={{color:"#3DAA72",fontWeight:600}}>{row.kwota} zł</span>
-                {row.skad&&<span style={{color:"#7C6AF4",fontSize:11}}>({row.skad})</span>}
-              </div>)}
-              {csvRows.length>25&&<div style={{fontSize:12,color:"#7A8FA6",textAlign:"center",padding:"4px"}}>...i {csvRows.length-25} więcej</div>}
-            </div>
-          </div>}
-          <Btn disabled={csvRows.length===0} style={{width:"100%",justifyContent:"center"}} onClick={()=>{
-            const now=Date.now();
-            // ta sama osoba + ten sam start: to samo wypożyczenie tylko gdy ten sam sprzęt (albo któraś strona nie ma sprzętu)
-            const findExisting=row=>{const m=rentals.filter(r=>(r.patientName||"")===(row.pacjent||"")&&(r.startDate||"")===(row.dataOd||"")&&(!r.equipment||!row.sprzet||r.equipment===row.sprzet));return m.find(r=>r.equipment===row.sprzet)||m[0];};
-            const newRentals=[];
-            const updatedMap={};
-            const financeUpserts=[];
-            const seenInBatch=new Set();
-            let dupSkipped=0;
-            csvRows.forEach((row,i)=>{
-              const k=(row.pacjent||"")+"|"+(row.dataOd||"")+"|"+(row.sprzet||"");
-              if(seenInBatch.has(k)){dupSkipped++;return;} // ten sam pacjent+data już w tym imporcie — pomija powtórzony wiersz
-              seenInBatch.add(k);
-              const paid=+row.zaplacono;
-              const existing=findExisting(row);
-              if(existing){
-                const payId=(existing.payments&&existing.payments[0]&&existing.payments[0].id)||(now+i*100+1);
-                updatedMap[existing.id]={...existing,
-                  phone:row.telefon||existing.phone,
-                  address:row.adres||existing.address,
-                  equipment:row.sprzet||existing.equipment,
-                  endDate:row.dataDo||existing.endDate,
-                  amount:row.kwota?+row.kwota:existing.amount,
-                  amountPaid:paid||existing.amountPaid,
-                  payments:paid>0?[{id:payId,amount:paid,date:row.dataOd}]:(existing.payments||[]),
-                  transport:row.dowoz?+row.dowoz:existing.transport,
-                  source:row.skad||existing.source,
-                  notes:row.notatki||existing.notes};
-                if(paid>0)financeUpserts.push({sourceId:"payment-"+payId,date:row.dataOd,amount:paid,description:"Wypożyczenie – "+row.pacjent+" (import)"});
-              }else{
-                const payId=now+i*100+1;
-                newRentals.push({id:now+i*100,patientId:null,patientName:row.pacjent,phone:row.telefon,address:row.adres,equipment:row.sprzet||"",startDate:row.dataOd,endDate:row.dataDo,amount:+row.kwota,amountPaid:paid,payments:paid>0?[{id:payId,amount:paid,date:row.dataOd}]:[],cycles:[],status:"zakończone",renewable:false,startAllDay:true,endAllDay:true,transport:+row.dowoz,source:row.skad,notes:row.notatki});
-                if(paid>0)financeUpserts.push({sourceId:"payment-"+payId,date:row.dataOd,amount:paid,description:"Wypożyczenie – "+row.pacjent+" (import)"});
-              }
-            });
-            const updatedCount=Object.keys(updatedMap).length;
-            setRentals(rs=>[...newRentals,...rs.map(r=>updatedMap[r.id]||r)]);
-            setFinances(fs=>{
-              const existingSids=new Set(fs.map(f=>f.sourceId));
-              const merged=fs.map(f=>{const u=financeUpserts.find(x=>x.sourceId===f.sourceId);return u?{...f,date:u.date,amount:u.amount,description:u.description}:f;});
-              const toAdd=financeUpserts.filter(u=>!existingSids.has(u.sourceId)).map((u,i)=>({id:now+90000+i,sourceId:u.sourceId,date:u.date,type:"przychód",category:"Wypożyczalnia",amount:u.amount,description:u.description}));
-              return [...toAdd,...merged];
-            });
-            setShowImport(false);setCsvRows([]);setCsvError("");
-            setToast("Zaimportowano "+newRentals.length+(updatedCount>0?", zaktualizowano "+updatedCount:"")+(dupSkipped>0?", pominięto "+dupSkipped+" duplikatów":"")+" ✅");
-          }}>Importuj {csvRows.length > 0 ? csvRows.length+" " : ""}wypożyczeń →</Btn>
         </Modal>}
         {toast&&<Toast msg={toast} onDone={()=>setToast(null)}/>}
       </div>;

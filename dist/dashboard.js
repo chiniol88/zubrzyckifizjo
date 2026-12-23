@@ -161,7 +161,9 @@ function MiniCalendar(_ref) {
     onAddRental = _ref.onAddRental,
     events = _ref.events,
     setEvents = _ref.setEvents,
-    patients = _ref.patients;
+    patients = _ref.patients,
+    openEvent = _ref.openEvent,
+    onEventOpened = _ref.onEventOpened;
   var dk = useContext(DarkCtx);
   var demo = useDemo();
   var durs = useContext(DurCtx);
@@ -197,6 +199,13 @@ function MiniCalendar(_ref) {
     _useState10 = _slicedToArray(_useState1, 2),
     quickRental = _useState10[0],
     setQuickRental = _useState10[1];
+  // wydarzenie wybrane w wyszukiwarce na pulpicie
+  useEffect(function () {
+    if (!openEvent) return;
+    setEvtForm(evtFromRecord(openEvent));
+    setShowEvtModal(true);
+    onEventOpened();
+  }, [openEvent]);
   // Zajęcia dzieci są osobno od reszty dnia (nie mieszają się z Twoimi wpisami). Włączenie/wyłączenie pamiętane na tym urządzeniu.
   var _useState11 = useState(function () {
       try {
@@ -1303,10 +1312,7 @@ function MiniCalendar(_ref) {
     if (item._kind === "rental") {
       var ev = item.ev;
       var label = ev.type === "start" ? "📦 Wydanie" : ev.type === "end" ? "🔙 Zwrot" : ev.type === "plannedReturn" ? "🔙 Planowany odbiór" : "🔄 Opłata";
-      var extDue2 = (ev.r.extensions || []).reduce(function (s, e) {
-        return s + (+e.amountDue || 0);
-      }, 0);
-      var totalAmt2 = (+ev.r.amount || 0) + extDue2;
+      var totalAmt2 = (+ev.r.amount || 0) + calcExtDue(ev.r);
       var totalPaid2 = calcRentalPaid(ev.r);
       var trC2 = transportCharge(ev.r),
         remaining2 = totalAmt2 - totalPaid2 + transportDue(ev.r);
@@ -1443,10 +1449,7 @@ function MiniCalendar(_ref) {
       var ev = item.ev;
       var label = ev.type === "start" ? "📦 Wydanie" : ev.type === "end" ? "🔙 Zwrot" : ev.type === "plannedReturn" ? "🔙 Planowany odbiór" : ev.type === "cycle" ? "💳 Opłata cykliczna" : ev.type === "cyclePreview" ? "👀 Podgląd" : "🔄 Opłata";
       var isEndType2 = ev.type === "end" || ev.type === "plannedReturn";
-      var extDue = (ev.r.extensions || []).reduce(function (s, e) {
-        return s + (+e.amountDue || 0);
-      }, 0);
-      var totalAmt = (+ev.r.amount || 0) + extDue;
+      var totalAmt = (+ev.r.amount || 0) + calcExtDue(ev.r);
       var totalPaid = calcRentalPaid(ev.r);
       var trC = transportCharge(ev.r),
         remaining = totalAmt - totalPaid + transportDue(ev.r);
@@ -1578,10 +1581,7 @@ function MiniCalendar(_ref) {
     return renderEvt(ev, !ev.allDay);
   }))), quickRental && function () {
     var r = quickRental;
-    var extDue = (r.extensions || []).reduce(function (s, e) {
-      return s + (+e.amountDue || 0);
-    }, 0);
-    var totalAmt = r.renewable ? +r.amount || 0 : (+r.amount || 0) + extDue;
+    var totalAmt = r.renewable ? +r.amount || 0 : (+r.amount || 0) + calcExtDue(r);
     var totalPaid = calcRentalPaid(r);
     var trC = transportCharge(r),
       trPaid = calcTransportPaid(r),
@@ -2129,6 +2129,7 @@ function Dashboard(_ref3) {
     onAddRental = _ref3.onAddRental,
     nfzCases = _ref3.nfzCases,
     goToWozki = _ref3.goToWozki,
+    goToPatient = _ref3.goToPatient,
     todos = _ref3.todos,
     setTodos = _ref3.setTodos,
     events = _ref3.events,
@@ -2235,9 +2236,7 @@ function Dashboard(_ref3) {
           });
         });
       } else {
-        var total = (+r.amount || 0) + (r.extensions || []).reduce(function (x, e) {
-          return x + (+e.amountDue || +e.amount || 0);
-        }, 0);
+        var total = (+r.amount || 0) + calcExtDue(r);
         var paid = calcRentalPaid(r);
         add(r, {
           kind: "jednorazowe",
@@ -2317,7 +2316,8 @@ function Dashboard(_ref3) {
       var age = hasYear ? +todayLocal().slice(0, 4) - +p.birthday.slice(0, 4) - (mmdd < todayLocal().slice(5) ? 0 : mmdd === todayLocal().slice(5) ? 0 : 1) : null;
       return _objectSpread(_objectSpread({}, p), {}, {
         _days: days,
-        _age: age
+        _age: age,
+        _mmdd: mmdd
       });
     }).sort(function (a, b) {
       return a._days - b._days;
@@ -2362,13 +2362,10 @@ function Dashboard(_ref3) {
     });
   };
   var saveNew = function saveNew() {
-    if (!vf.patientName) return;
-    var pat = patients.find(function (p) {
-      return p.name === vf.patientName;
-    });
-    var nv = _objectSpread(_objectSpread({
-      id: Date.now()
-    }, vf), {}, {
+    if (!vf.patientName || negativeAmount(vf.price)) return;
+    var pat = pickPatient(patients, vf.patientId, vf.patientName);
+    var nv = _objectSpread(_objectSpread({}, vf), {}, {
+      id: Date.now(),
       price: +vf.price,
       patientId: (pat === null || pat === void 0 ? void 0 : pat.id) || null
     });
@@ -2381,7 +2378,7 @@ function Dashboard(_ref3) {
     setToast("Wizyta zapisana");
   };
   var saveEdit = function saveEdit() {
-    if (!editV) return;
+    if (!editV || negativeAmount(editV.price)) return;
     var u = _objectSpread(_objectSpread({}, editV), {}, {
       price: +editV.price
     });
@@ -2432,6 +2429,30 @@ function Dashboard(_ref3) {
     _useState34 = _slicedToArray(_useState33, 2),
     searchQ = _useState34[0],
     setSearchQ = _useState34[1];
+  var _useState35 = useState(null),
+    _useState36 = _slicedToArray(_useState35, 2),
+    eventToOpen = _useState36[0],
+    setEventToOpen = _useState36[1];
+  // klient bez karty (tylko z wypożyczenia albo wózka) otwiera swój sprzęt
+  var openClient = function openClient(c) {
+    if ((patients || []).some(function (p) {
+      return p.id === c.id;
+    })) {
+      goToPatient(c.id);
+      return;
+    }
+    var r = rentals.find(function (x) {
+      return x.patientName === c.name;
+    });
+    if (r) {
+      goToRental(r.id);
+      return;
+    }
+    var cas = (nfzCases || []).find(function (x) {
+      return x.patientName === c.name;
+    });
+    if (cas) goToWozki(cas.id);
+  };
   var searchResults = useMemo(function () {
     var q = (searchQ || "").trim().toLowerCase();
     if (q.length < 2) return null;
@@ -2491,22 +2512,22 @@ function Dashboard(_ref3) {
     });
     return res;
   }, [searchQ, visits, rentals, patients, events, demo]);
-  var _useState35 = useState(""),
-    _useState36 = _slicedToArray(_useState35, 2),
-    todoInput = _useState36[0],
-    setTodoInput = _useState36[1];
-  var _useState37 = useState(false),
+  var _useState37 = useState(""),
     _useState38 = _slicedToArray(_useState37, 2),
-    todoOpen = _useState38[0],
-    setTodoOpen = _useState38[1];
-  var _useState39 = useState(null),
+    todoInput = _useState38[0],
+    setTodoInput = _useState38[1];
+  var _useState39 = useState(false),
     _useState40 = _slicedToArray(_useState39, 2),
-    editTodoId = _useState40[0],
-    setEditTodoId = _useState40[1];
-  var _useState41 = useState(""),
+    todoOpen = _useState40[0],
+    setTodoOpen = _useState40[1];
+  var _useState41 = useState(null),
     _useState42 = _slicedToArray(_useState41, 2),
-    editTodoText = _useState42[0],
-    setEditTodoText = _useState42[1];
+    editTodoId = _useState42[0],
+    setEditTodoId = _useState42[1];
+  var _useState43 = useState(""),
+    _useState44 = _slicedToArray(_useState43, 2),
+    editTodoText = _useState44[0],
+    setEditTodoText = _useState44[1];
   return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
     style: {
       padding: "28px 20px 18px"
@@ -2599,7 +2620,9 @@ function Dashboard(_ref3) {
     return /*#__PURE__*/React.createElement("div", {
       key: i,
       onClick: function onClick() {
-        if (r.kind === "rental") goToRental(r.item.id);else if (r.kind === "visit") setEditV(r.item);
+        if (r.kind === "rental") goToRental(r.item.id);else if (r.kind === "visit") setEditV(_objectSpread(_objectSpread({}, r.item), {}, {
+          price: String(r.item.price)
+        }));else if (r.kind === "patient") openClient(r.item);else if (r.kind === "event") setEventToOpen(r.item);
         setSearchQ("");
       },
       style: {
@@ -3117,6 +3140,10 @@ function Dashboard(_ref3) {
     events: events,
     setEvents: setEvents,
     patients: patients,
+    openEvent: eventToOpen,
+    onEventOpened: function onEventOpened() {
+      return setEventToOpen(null);
+    },
     onEditVisit: function onEditVisit(v) {
       return setEditV(_objectSpread(_objectSpread({}, v), {}, {
         price: String(v.price)
@@ -3207,7 +3234,7 @@ function Dashboard(_ref3) {
         fontSize: 12,
         color: "#7A8FA6"
       }
-    }, " \xB7 ", demo ? "••••••" : /*#__PURE__*/React.createElement(React.Fragment, null, p._age, " lat \xB7 ", p.birthday.slice(5).split("-").reverse().join(".")))), /*#__PURE__*/React.createElement(Badge, {
+    }, " \xB7 ", demo ? "••••••" : (p._age === null ? "" : p._age + " lat · ") + p._mmdd.split("-").reverse().join("."))), /*#__PURE__*/React.createElement(Badge, {
       color: p._days === 0 ? "#F4A261" : p._days <= 3 ? "#F4A261" : "#3DAA72"
     }, p._days === 0 ? "Dziś!" : p._days === 1 ? "Jutro" : "Za " + p._days + " dni")));
   }), upcoming.map(function (_ref4) {
@@ -3215,10 +3242,7 @@ function Dashboard(_ref3) {
       r = _ref4.r,
       date = _ref4.date;
     var d = dateDiff(today, date);
-    var extDue = (r.extensions || []).reduce(function (s, e) {
-      return s + (+e.amountDue || 0);
-    }, 0);
-    var totalAmt = (+r.amount || 0) + extDue;
+    var totalAmt = (+r.amount || 0) + calcExtDue(r);
     var totalPaid = calcRentalPaid(r);
     var remaining = (r.renewable ? (r.cycles || []).filter(function (c) {
       return !c.paid && !c.cancelled;
@@ -3600,12 +3624,7 @@ function Dashboard(_ref3) {
       marginBottom: 8
     },
     onClick: function onClick() {
-      setVf(_objectSpread(_objectSpread({}, editV), {}, {
-        id: undefined,
-        date: todayLocal(),
-        status: "zaplanowana",
-        price: String(editV.price)
-      }));
+      setVf(visitCopy(editV));
       setEditV(null);
       setShowAdd(true);
     }

@@ -179,12 +179,82 @@ function SocialLinks(_ref) {
     }
   }, "+ Dodaj kolejny"));
 }
-function SecuritySection(_ref2) {
-  var dk = _ref2.dk,
-    txt = _ref2.txt,
-    sub = _ref2.sub,
-    Row = _ref2.Row,
-    Sec = _ref2.Sec;
+
+// Ramki Ustawień. Zdefiniowane poza Settings: komponent tworzony w środku powstawałby od nowa przy każdej zmianie
+// ustawień i zabierał fokus z pola, w którym właśnie się pisze
+function SettingsSec(_ref2) {
+  var title = _ref2.title,
+    children = _ref2.children;
+  var dk = useContext(DarkCtx);
+  return /*#__PURE__*/React.createElement("div", {
+    style: {
+      background: dk ? "#111826" : "#fff",
+      borderRadius: 16,
+      padding: "4px 16px",
+      marginBottom: 12
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 11,
+      fontWeight: 700,
+      color: "#7A8FA6",
+      letterSpacing: 1,
+      paddingTop: 12,
+      paddingBottom: 4
+    }
+  }, title), children);
+}
+function SettingsRow(_ref3) {
+  var label = _ref3.label,
+    children = _ref3.children;
+  var dk = useContext(DarkCtx);
+  return /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      justifyContent: "space-between",
+      alignItems: "center",
+      padding: "14px 0",
+      borderBottom: "1px solid ".concat(dk ? "#1A2840" : "#F0F4F8")
+    }
+  }, /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontSize: 14,
+      color: dk ? "#E8F5F5" : "#1C2B3A"
+    }
+  }, label), children);
+}
+function SettingsToggle(_ref4) {
+  var val = _ref4.val,
+    onToggle = _ref4.onToggle;
+  return /*#__PURE__*/React.createElement("div", {
+    onClick: onToggle,
+    style: {
+      width: 44,
+      height: 24,
+      borderRadius: 12,
+      background: val ? "#3E6FB0" : "#D0DCE8",
+      cursor: "pointer",
+      position: "relative",
+      transition: "background 0.2s"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      position: "absolute",
+      top: 3,
+      left: val ? 23 : 3,
+      width: 18,
+      height: 18,
+      borderRadius: "50%",
+      background: "#fff",
+      transition: "left 0.2s",
+      boxShadow: "0 1px 4px rgba(0,0,0,0.2)"
+    }
+  }));
+}
+function SecuritySection(_ref5) {
+  var dk = _ref5.dk,
+    txt = _ref5.txt,
+    sub = _ref5.sub;
   var sec = useContext(SecCtx);
   var _useState = useState(null),
     _useState2 = _slicedToArray(_useState, 2),
@@ -280,7 +350,7 @@ function SecuritySection(_ref2) {
     });
   };
   var next = /*#__PURE__*/function () {
-    var _ref3 = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee() {
+    var _ref6 = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee() {
       var w, prepared, _t;
       return _regenerator().w(function (_context) {
         while (1) switch (_context.p = _context.n) {
@@ -342,11 +412,11 @@ function SecuritySection(_ref2) {
       }, _callee, null, [[3, 5]]);
     }));
     return function next() {
-      return _ref3.apply(this, arguments);
+      return _ref6.apply(this, arguments);
     };
   }();
   var runEncrypt = /*#__PURE__*/function () {
-    var _ref4 = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee2() {
+    var _ref7 = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee2() {
       var _t2;
       return _regenerator().w(function (_context2) {
         while (1) switch (_context2.p = _context2.n) {
@@ -397,11 +467,11 @@ function SecuritySection(_ref2) {
       }, _callee2, null, [[1, 3]]);
     }));
     return function runEncrypt() {
-      return _ref4.apply(this, arguments);
+      return _ref7.apply(this, arguments);
     };
   }();
   var runDisable = /*#__PURE__*/function () {
-    var _ref5 = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee3() {
+    var _ref8 = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee3() {
       var _t3;
       return _regenerator().w(function (_context3) {
         while (1) switch (_context3.p = _context3.n) {
@@ -435,11 +505,11 @@ function SecuritySection(_ref2) {
       }, _callee3, null, [[2, 4]]);
     }));
     return function runDisable() {
-      return _ref5.apply(this, arguments);
+      return _ref8.apply(this, arguments);
     };
   }();
   var runAudit = /*#__PURE__*/function () {
-    var _ref6 = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee4() {
+    var _ref9 = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee4() {
       var _t4, _t5;
       return _regenerator().w(function (_context4) {
         while (1) switch (_context4.p = _context4.n) {
@@ -468,11 +538,11 @@ function SecuritySection(_ref2) {
       }, _callee4, null, [[1, 3]]);
     }));
     return function runAudit() {
-      return _ref6.apply(this, arguments);
+      return _ref9.apply(this, arguments);
     };
   }();
   var savePw = /*#__PURE__*/function () {
-    var _ref7 = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee5() {
+    var _ref0 = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee5() {
       var _t6;
       return _regenerator().w(function (_context5) {
         while (1) switch (_context5.p = _context5.n) {
@@ -524,11 +594,11 @@ function SecuritySection(_ref2) {
       }, _callee5, null, [[3, 5]]);
     }));
     return function savePw() {
-      return _ref7.apply(this, arguments);
+      return _ref0.apply(this, arguments);
     };
   }();
   var loadSnaps = /*#__PURE__*/function () {
-    var _ref8 = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee6() {
+    var _ref1 = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee6() {
       var _t7, _t8;
       return _regenerator().w(function (_context6) {
         while (1) switch (_context6.p = _context6.n) {
@@ -555,7 +625,7 @@ function SecuritySection(_ref2) {
       }, _callee6, null, [[1, 3]]);
     }));
     return function loadSnaps() {
-      return _ref8.apply(this, arguments);
+      return _ref1.apply(this, arguments);
     };
   }();
   var downloadRecovery = function downloadRecovery() {
@@ -577,9 +647,9 @@ function SecuritySection(_ref2) {
       }
     }, children);
   };
-  return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(Sec, {
+  return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(SettingsSec, {
     title: "BEZPIECZE\u0143STWO DANYCH"
-  }, /*#__PURE__*/React.createElement(Row, {
+  }, /*#__PURE__*/React.createElement(SettingsRow, {
     label: "Szyfrowanie danych w bazie"
   }, on ? /*#__PURE__*/React.createElement("span", {
     style: {
@@ -600,7 +670,7 @@ function SecuritySection(_ref2) {
     style: _objectSpread(_objectSpread({}, note), {}, {
       paddingTop: 10
     })
-  }, "Dane s\u0105 dzi\u015B zapisane w bazie jawnym tekstem (chroni je logowanie). Szyfrowanie sprawia, \u017Ce w bazie, w historii zmian i w kopiach le\u017Cy nieczytelny szyfr, a klucz masz tylko Ty."), on && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(Row, {
+  }, "Dane s\u0105 dzi\u015B zapisane w bazie jawnym tekstem (chroni je logowanie). Szyfrowanie sprawia, \u017Ce w bazie, w historii zmian i w kopiach le\u017Cy nieczytelny szyfr, a klucz masz tylko Ty."), on && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(SettingsRow, {
     label: "Sprawd\u017A szyfrowanie"
   }, /*#__PURE__*/React.createElement("button", {
     onClick: runAudit,
@@ -610,7 +680,7 @@ function SecuritySection(_ref2) {
     style: _objectSpread(_objectSpread({}, note), {}, {
       paddingTop: 8
     })
-  }, audit.error ? "Nie udało się sprawdzić." : "Zaszyfrowane: " + audit.enc.length + " zbiorów" + (audit.plain.length ? " · NIEzaszyfrowane: " + audit.plain.join(", ") : "") + (audit.missing.length ? " · jeszcze puste: " + audit.missing.length : "") + (audit.unreadable.length ? " · nieodczytane: " + audit.unreadable.length : "")), /*#__PURE__*/React.createElement(Row, {
+  }, audit.error ? "Nie udało się sprawdzić." : "Zaszyfrowane: " + audit.enc.length + " zbiorów" + (audit.plain.length ? " · NIEzaszyfrowane: " + audit.plain.join(", ") : "") + (audit.missing.length ? " · jeszcze puste: " + audit.missing.length : "") + (audit.unreadable.length ? " · nieodczytane: " + audit.unreadable.length : "")), /*#__PURE__*/React.createElement(SettingsRow, {
     label: "Zmie\u0144 has\u0142o szyfrowania"
   }, /*#__PURE__*/React.createElement("button", {
     onClick: function onClick() {
@@ -667,21 +737,21 @@ function SecuritySection(_ref2) {
     onClick: savePw,
     disabled: busy || !pw.old || !pw.n1,
     style: big
-  }, busy ? "Zapisuję…" : "Zapisz nowe hasło")), /*#__PURE__*/React.createElement(Row, {
+  }, busy ? "Zapisuję…" : "Zapisz nowe hasło")), /*#__PURE__*/React.createElement(SettingsRow, {
     label: "Zapomnij klucz na tym urz\u0105dzeniu"
   }, /*#__PURE__*/React.createElement("button", {
     onClick: function onClick() {
       if (window.confirm("Na tym urządzeniu apka znów poprosi o hasło szyfrowania. Kontynuować?")) sec.forgetKey();
     },
     style: btn("#E1E9F5", "#3E6FB0")
-  }, "Zapomnij")), /*#__PURE__*/React.createElement(Row, {
+  }, "Zapomnij")), /*#__PURE__*/React.createElement(SettingsRow, {
     label: "Kopia jawna (bez szyfrowania)"
   }, /*#__PURE__*/React.createElement("button", {
     onClick: function onClick() {
       if (window.confirm("Plik będzie zawierał dane pacjentów jawnym tekstem. Zadbaj o jego bezpieczne przechowywanie i usuń, gdy przestanie być potrzebny. Pobrać?")) sec.exportPlain();
     },
     style: btn("#FEE2E2", "#E05C5C")
-  }, "Pobierz")), /*#__PURE__*/React.createElement(Row, {
+  }, "Pobierz")), /*#__PURE__*/React.createElement(SettingsRow, {
     label: "Wy\u0142\u0105cz szyfrowanie"
   }, /*#__PURE__*/React.createElement("button", {
     onClick: runDisable,
@@ -691,13 +761,13 @@ function SecuritySection(_ref2) {
     style: _objectSpread(_objectSpread({}, note), {}, {
       paddingTop: 8
     })
-  }, msg)), /*#__PURE__*/React.createElement(Sec, {
+  }, msg)), /*#__PURE__*/React.createElement(SettingsSec, {
     title: "KOPIE AUTOMATYCZNE W BAZIE"
   }, /*#__PURE__*/React.createElement("div", {
     style: _objectSpread(_objectSpread({}, note), {}, {
       paddingTop: 10
     })
-  }, "Raz dziennie apka zapisuje w bazie kopi\u0119 wszystkich danych (ostatnie 7 dni). Chroni przed b\u0142\u0119dem aplikacji i pomy\u0142k\u0105. To nie zast\u0119puje kopii poza baz\u0105."), /*#__PURE__*/React.createElement(Row, {
+  }, "Raz dziennie apka zapisuje w bazie kopi\u0119 wszystkich danych (ostatnie 7 dni). Chroni przed b\u0142\u0119dem aplikacji i pomy\u0142k\u0105. To nie zast\u0119puje kopii poza baz\u0105."), /*#__PURE__*/React.createElement(SettingsRow, {
     label: "Zr\xF3b kopi\u0119 teraz"
   }, /*#__PURE__*/React.createElement("button", {
     disabled: busy,
@@ -719,7 +789,7 @@ function SecuritySection(_ref2) {
       }, _callee7);
     })),
     style: btn("#E1E9F5", "#3E6FB0")
-  }, "Zapisz")), /*#__PURE__*/React.createElement(Row, {
+  }, "Zapisz")), /*#__PURE__*/React.createElement(SettingsRow, {
     label: "Dost\u0119pne kopie"
   }, /*#__PURE__*/React.createElement("button", {
     onClick: loadSnaps,
@@ -950,16 +1020,15 @@ function SecuritySection(_ref2) {
 // pole "minuty" z zatwierdzaniem po wyjściu z pola (żeby wpisywanie np. "45" nie skakało po drodze)
 // ── Miasta: podgląd, co apka wyłuskuje z adresów (do wspólnego kalendarza rodzinnego idzie samo miasto, bez ulicy) ──
 // Nic się tu nie zapisuje: miasto jest zawsze z adresu. Jeśli go nie widać, wystarczy dopisać je do adresu pacjenta.
-// Własna ramka i własne komponenty (nie "Sec"/"Row" z Settings), żeby nie odtwarzały się przy każdej zmianie ustawień.
-function CitySection(_ref0) {
-  var patients = _ref0.patients,
-    rentals = _ref0.rentals,
-    goToPatient = _ref0.goToPatient,
-    dk = _ref0.dk,
-    txt = _ref0.txt,
-    sub = _ref0.sub,
-    bg = _ref0.bg,
-    demo = _ref0.demo;
+function CitySection(_ref11) {
+  var patients = _ref11.patients,
+    rentals = _ref11.rentals,
+    goToPatient = _ref11.goToPatient,
+    dk = _ref11.dk,
+    txt = _ref11.txt,
+    sub = _ref11.sub,
+    bg = _ref11.bg,
+    demo = _ref11.demo;
   var _useState11 = useState(false),
     _useState12 = _slicedToArray(_useState11, 2),
     open = _useState12[0],
@@ -1182,15 +1251,14 @@ function CitySection(_ref0) {
     }
   }, showAll ? "Ukryj rozpoznane" : "Pokaż rozpoznane (" + sure.length + ")"), showAll && sure.map(line))));
 }
-// Sekcja domyślnych czasów trwania. Celowo osobny komponent z własną ramką (a nie "Sec"/"Row" zdefiniowane wewnątrz Settings,
-// które po każdej zmianie ustawień tworzą się na nowo i zabierałyby fokus z pola, do którego użytkownik właśnie przeszedł)
-function DurSection(_ref1) {
-  var settings = _ref1.settings,
-    setSettings = _ref1.setSettings,
-    dk = _ref1.dk,
-    txt = _ref1.txt,
-    sub = _ref1.sub,
-    bg = _ref1.bg;
+// Sekcja domyślnych czasów trwania
+function DurSection(_ref12) {
+  var settings = _ref12.settings,
+    setSettings = _ref12.setSettings,
+    dk = _ref12.dk,
+    txt = _ref12.txt,
+    sub = _ref12.sub,
+    bg = _ref12.bg;
   var cur = durFromSettings(settings);
   var changed = JSON.stringify(cur) !== JSON.stringify(DUR_DEFAULTS);
   return /*#__PURE__*/React.createElement("div", {
@@ -1249,12 +1317,12 @@ function DurSection(_ref1) {
     }
   }, "Przywr\xF3\u0107 domy\u015Blne (60 / 30 / 10 / 60)")));
 }
-function DurRow(_ref10) {
-  var kind = _ref10.kind,
-    cur = _ref10.cur,
-    setSettings = _ref10.setSettings,
-    dk = _ref10.dk,
-    txt = _ref10.txt;
+function DurRow(_ref13) {
+  var kind = _ref13.kind,
+    cur = _ref13.cur,
+    setSettings = _ref13.setSettings,
+    dk = _ref13.dk,
+    txt = _ref13.txt;
   var _useState15 = useState(String(cur)),
     _useState16 = _slicedToArray(_useState15, 2),
     val = _useState16[0],
@@ -1318,92 +1386,25 @@ function DurRow(_ref10) {
     }
   }, "min")));
 }
-function Settings(_ref11) {
-  var dark = _ref11.dark,
-    setDark = _ref11.setDark,
-    settings = _ref11.settings,
-    setSettings = _ref11.setSettings,
-    exportData = _ref11.exportData,
-    importData = _ref11.importData,
-    demo = _ref11.demo,
-    setDemo = _ref11.setDemo,
-    setRentals = _ref11.setRentals,
-    setFinances = _ref11.setFinances,
-    patients = _ref11.patients,
-    rentals = _ref11.rentals,
-    goToPatient = _ref11.goToPatient;
+function Settings(_ref14) {
+  var dark = _ref14.dark,
+    setDark = _ref14.setDark,
+    settings = _ref14.settings,
+    setSettings = _ref14.setSettings,
+    exportData = _ref14.exportData,
+    importData = _ref14.importData,
+    demo = _ref14.demo,
+    setDemo = _ref14.setDemo,
+    setRentals = _ref14.setRentals,
+    setFinances = _ref14.setFinances,
+    patients = _ref14.patients,
+    rentals = _ref14.rentals,
+    goToPatient = _ref14.goToPatient;
   var dk = dark;
   var bg = dk ? "#111826" : "#fff";
   var sec = dk ? "#0E141F" : "#EFF3FA";
   var txt = dk ? "#E8F5F5" : "#1C2B3A";
   var sub = "#7A8FA6";
-  var Row = function Row(_ref12) {
-    var label = _ref12.label,
-      children = _ref12.children;
-    return /*#__PURE__*/React.createElement("div", {
-      style: {
-        display: "flex",
-        justifyContent: "space-between",
-        alignItems: "center",
-        padding: "14px 0",
-        borderBottom: "1px solid ".concat(dk ? "#1A2840" : "#F0F4F8")
-      }
-    }, /*#__PURE__*/React.createElement("span", {
-      style: {
-        fontSize: 14,
-        color: txt
-      }
-    }, label), children);
-  };
-  var Toggle = function Toggle(_ref13) {
-    var val = _ref13.val,
-      onToggle = _ref13.onToggle;
-    return /*#__PURE__*/React.createElement("div", {
-      onClick: onToggle,
-      style: {
-        width: 44,
-        height: 24,
-        borderRadius: 12,
-        background: val ? "#3E6FB0" : "#D0DCE8",
-        cursor: "pointer",
-        position: "relative",
-        transition: "background 0.2s"
-      }
-    }, /*#__PURE__*/React.createElement("div", {
-      style: {
-        position: "absolute",
-        top: 3,
-        left: val ? 23 : 3,
-        width: 18,
-        height: 18,
-        borderRadius: "50%",
-        background: "#fff",
-        transition: "left 0.2s",
-        boxShadow: "0 1px 4px rgba(0,0,0,0.2)"
-      }
-    }));
-  };
-  var Sec = function Sec(_ref14) {
-    var title = _ref14.title,
-      children = _ref14.children;
-    return /*#__PURE__*/React.createElement("div", {
-      style: {
-        background: bg,
-        borderRadius: 16,
-        padding: "4px 16px",
-        marginBottom: 12
-      }
-    }, /*#__PURE__*/React.createElement("div", {
-      style: {
-        fontSize: 11,
-        fontWeight: 700,
-        color: sub,
-        letterSpacing: 1,
-        paddingTop: 12,
-        paddingBottom: 4
-      }
-    }, title), children);
-  };
   return /*#__PURE__*/React.createElement("div", {
     style: {
       padding: "16px 12px 20px",
@@ -1418,16 +1419,16 @@ function Settings(_ref11) {
       color: txt,
       marginBottom: 16
     }
-  }, "Ustawienia"), /*#__PURE__*/React.createElement(Sec, {
+  }, "Ustawienia"), /*#__PURE__*/React.createElement(SettingsSec, {
     title: "KONTO"
-  }, /*#__PURE__*/React.createElement(Row, {
+  }, /*#__PURE__*/React.createElement(SettingsRow, {
     label: "Zalogowany"
   }, /*#__PURE__*/React.createElement("span", {
     style: {
       fontSize: 13,
       color: sub
     }
-  }, "\u2713 aktywna sesja")), /*#__PURE__*/React.createElement(Row, {
+  }, "\u2713 aktywna sesja")), /*#__PURE__*/React.createElement(SettingsRow, {
     label: "Wyloguj si\u0119"
   }, /*#__PURE__*/React.createElement("button", {
     onClick: function onClick() {
@@ -1445,29 +1446,29 @@ function Settings(_ref11) {
       cursor: "pointer",
       fontFamily: "inherit"
     }
-  }, "Wyloguj"))), /*#__PURE__*/React.createElement(Sec, {
+  }, "Wyloguj"))), /*#__PURE__*/React.createElement(SettingsSec, {
     title: "WYGL\u0104D"
-  }, /*#__PURE__*/React.createElement(Row, {
+  }, /*#__PURE__*/React.createElement(SettingsRow, {
     label: "Tryb ciemny"
-  }, /*#__PURE__*/React.createElement(Toggle, {
+  }, /*#__PURE__*/React.createElement(SettingsToggle, {
     val: dark,
     onToggle: function onToggle() {
       return setDark(function (d) {
         return !d;
       });
     }
-  })), /*#__PURE__*/React.createElement(Row, {
+  })), /*#__PURE__*/React.createElement(SettingsRow, {
     label: "Tryb demo (ukryj dane)"
-  }, /*#__PURE__*/React.createElement(Toggle, {
+  }, /*#__PURE__*/React.createElement(SettingsToggle, {
     val: demo,
     onToggle: function onToggle() {
       return setDemo(function (d) {
         return !d;
       });
     }
-  }))), /*#__PURE__*/React.createElement(Sec, {
+  }))), /*#__PURE__*/React.createElement(SettingsSec, {
     title: "DANE"
-  }, /*#__PURE__*/React.createElement(Row, {
+  }, /*#__PURE__*/React.createElement(SettingsRow, {
     label: "Eksport kopii zapasowej"
   }, /*#__PURE__*/React.createElement("button", {
     onClick: exportData,
@@ -1482,7 +1483,7 @@ function Settings(_ref11) {
       cursor: "pointer",
       fontFamily: "inherit"
     }
-  }, "\u2B07\uFE0F Pobierz JSON")), /*#__PURE__*/React.createElement(Row, {
+  }, "\u2B07\uFE0F Pobierz JSON")), /*#__PURE__*/React.createElement(SettingsRow, {
     label: "Importuj kopi\u0119 zapasow\u0105"
   }, /*#__PURE__*/React.createElement("label", {
     style: {
@@ -1502,7 +1503,7 @@ function Settings(_ref11) {
     style: {
       display: "none"
     }
-  }))), /*#__PURE__*/React.createElement(Row, {
+  }))), /*#__PURE__*/React.createElement(SettingsRow, {
     label: "Ostatnia pobrana kopia"
   }, /*#__PURE__*/React.createElement("span", {
     style: {
@@ -1512,9 +1513,9 @@ function Settings(_ref11) {
   }, settings.lastBackupAt ? function () {
     var d = Math.floor((Date.now() - new Date(settings.lastBackupAt).getTime()) / 86400000);
     return (d <= 0 ? "dziś" : d === 1 ? "wczoraj" : d + " dni temu") + " (" + new Date(settings.lastBackupAt).toLocaleDateString("pl-PL") + ")";
-  }() : "jeszcze nie pobrano")), /*#__PURE__*/React.createElement(Row, {
+  }() : "jeszcze nie pobrano")), /*#__PURE__*/React.createElement(SettingsRow, {
     label: "Przypomnienie o kopii (raz w tygodniu)"
-  }, /*#__PURE__*/React.createElement(Toggle, {
+  }, /*#__PURE__*/React.createElement(SettingsToggle, {
     val: settings.backupReminder !== false,
     onToggle: function onToggle() {
       return setSettings(function (s) {
@@ -1542,10 +1543,8 @@ function Settings(_ref11) {
   }), /*#__PURE__*/React.createElement(SecuritySection, {
     dk: dk,
     txt: txt,
-    sub: sub,
-    Row: Row,
-    Sec: Sec
-  }), /*#__PURE__*/React.createElement(Sec, {
+    sub: sub
+  }), /*#__PURE__*/React.createElement(SettingsSec, {
     title: "LINKI \u2014 MEDIA SPO\u0141ECZNO\u015ACIOWE"
   }, /*#__PURE__*/React.createElement(SocialLinks, {
     settings: settings,
@@ -1554,9 +1553,9 @@ function Settings(_ref11) {
     txt: txt,
     sub: sub,
     border: dk ? "#2A3A56" : "#D9E2F0"
-  })), /*#__PURE__*/React.createElement(Sec, {
+  })), /*#__PURE__*/React.createElement(SettingsSec, {
     title: "INFORMACJE"
-  }, /*#__PURE__*/React.createElement(Row, {
+  }, /*#__PURE__*/React.createElement(SettingsRow, {
     label: "Wersja aplikacji"
   }, /*#__PURE__*/React.createElement("span", {
     style: {
