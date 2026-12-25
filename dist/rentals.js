@@ -165,6 +165,7 @@ function PaymentForm(_ref2) {
     placeholder: "Kwota wp\u0142aty...",
     style: {
       flex: 1,
+      minWidth: 0,
       padding: "10px 14px",
       border: "1.5px solid #D9E2F0",
       borderRadius: 12,
@@ -1174,6 +1175,7 @@ function CycleRow(_ref5) {
     placeholder: "Kwota...",
     style: {
       flex: 1,
+      minWidth: 0,
       padding: "10px 14px",
       border: "1.5px solid #D9E2F0",
       borderRadius: 12,
