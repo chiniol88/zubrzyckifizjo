@@ -344,7 +344,7 @@
       </Card>;
     }
 
-    function Rentals({rentals,setRentals,finances,setFinances,patients,setPatients,nfzCases,setNfzCases,allClients,initialDetail,onDetailClosed,backLabel,initialAddDate,onAddDateHandled,rentalsView,setRentalsView,stock,setStock,settings}) {
+    function Rentals({rentals,setRentals,finances,setFinances,patients,setPatients,nfzCases,setNfzCases,allClients,initialDetail,onDetailClosed,backLabel,initialAddDate,onAddDateHandled,rentalsView,setRentalsView,stock,setStock,settings,desk}) {
       const dk=useContext(DarkCtx);
       const demo=useDemo();
       const mctx=useContext(MachinesCtx);
@@ -913,9 +913,9 @@
             <Btn small onClick={()=>{setForm(emptyRental());setShowAdd(true);}}><Ico d={I.plus} s={16} c="#fff"/> Nowe</Btn>
           </div>
         </div>
-        <div style={{display:"flex",gap:6,padding:"0 20px 16px"}}>
+        <div style={{display:"grid",gridTemplateColumns:desk?"repeat(4,1fr)":"1fr 1fr",gap:6,padding:"0 20px 16px"}}>
           {[{k:"aktywne",l:`Szyny CPM (${cnt.aktywne})`},{k:"odnawialne",l:`🔄 Odn. (${cnt.odnawialne})`},{k:"oczekujace",l:`📋 Oczek. (${cnt.oczekujace})`},{k:"zakończone",l:`Zakończone (${cnt.zakończone})`}].map(x=>
-            <button key={x.k} onClick={()=>setView(x.k)} style={{flex:1,padding:"8px 6px",borderRadius:20,border:"none",cursor:"pointer",fontWeight:600,fontSize:12,whiteSpace:"nowrap",background:view===x.k?"#3E6FB0":dk?"#1E2F4A":"#D9E2F0",color:view===x.k?"#fff":dk?"#6B84AC":"#3E5578",fontFamily:"inherit",textAlign:"center"}}>{x.l}</button>
+            <button key={x.k} onClick={()=>setView(x.k)} style={{padding:"8px 6px",borderRadius:20,border:"none",cursor:"pointer",fontWeight:600,fontSize:12,whiteSpace:"nowrap",background:view===x.k?"#3E6FB0":dk?"#1E2F4A":"#D9E2F0",color:view===x.k?"#fff":dk?"#6B84AC":"#3E5578",fontFamily:"inherit",textAlign:"center"}}>{x.l}</button>
           )}
         </div>
         {view==="zakończone"&&<div style={{display:"flex",gap:6,padding:"0 20px 12px"}}>

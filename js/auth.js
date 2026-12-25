@@ -411,6 +411,13 @@
             <button onClick={()=>window.location.reload()} style={{background:"#3E6FB0",color:"#fff",border:"none",borderRadius:10,padding:"9px 18px",fontSize:14,fontWeight:600,cursor:"pointer",fontFamily:"inherit"}}>Spróbuj teraz</button>
           </div>
         : <div style={{fontSize:13,color:"#7A8FA6"}}>Wczytywanie danych...</div>}</div>;
+      const backupBar=showBackupBanner&&<div style={{background:"#F4A261",padding:"10px 16px",display:"flex",justifyContent:"space-between",alignItems:"center",gap:8}}>
+        <span style={{fontWeight:700,fontSize:13,color:"#1C2B3A"}}>💾 {backupAgeDays===null?"Nie pobrano jeszcze kopii zapasowej.":"Ostatnia kopia sprzed "+backupAgeDays+" dni."}</span>
+        <div style={{display:"flex",gap:8}}>
+          <button onClick={exportData} style={{background:"#1C2B3A",border:"none",borderRadius:8,padding:"6px 12px",fontSize:12,fontWeight:700,color:"#fff",cursor:"pointer",fontFamily:"inherit"}}>Pobierz</button>
+          <button onClick={()=>{setShowBackupBanner(false);try{localStorage.setItem("fizjo-backup-snooze",todayLocal());}catch{}}} style={{background:"transparent",border:"none",fontSize:18,cursor:"pointer",color:"#1C2B3A"}}>×</button>
+        </div>
+      </div>;
       return <DarkCtx.Provider value={dark}><DemoCtx.Provider value={demo}>
       <MachinesCtx.Provider value={{machines,setMachines}}>
       <FinancesCtx.Provider value={{finances,setFinances}}>
@@ -432,14 +439,7 @@
           {loadFail.length>0&&<div style={{position:"fixed",top:0,left:"50%",transform:"translateX(-50%)",width:"100%",maxWidth:480,background:"#E05C5C",zIndex:10001,padding:"10px 16px"}}>
             <span style={{fontWeight:700,fontSize:13,color:"#fff"}}>⚠️ Nie udało się wczytać części danych. Zmiany w tej części nie będą zapisane. Próbuję ponownie…</span>
           </div>}
-          {showBackupBanner&&<div style={{position:"fixed",top:0,left:"50%",transform:"translateX(-50%)",width:"100%",maxWidth:480,background:"#F4A261",zIndex:9999,padding:"10px 16px",display:"flex",justifyContent:"space-between",alignItems:"center"}}>
-            <span style={{fontWeight:700,fontSize:13,color:"#1C2B3A"}}>💾 {backupAgeDays===null?"Nie pobrano jeszcze kopii zapasowej.":"Ostatnia kopia sprzed "+backupAgeDays+" dni."}</span>
-            <div style={{display:"flex",gap:8}}>
-              <button onClick={exportData} style={{background:"#1C2B3A",border:"none",borderRadius:8,padding:"6px 12px",fontSize:12,fontWeight:700,color:"#fff",cursor:"pointer",fontFamily:"inherit"}}>Pobierz</button>
-              <button onClick={()=>{setShowBackupBanner(false);try{localStorage.setItem("fizjo-backup-snooze",todayLocal());}catch{}}} style={{background:"transparent",border:"none",fontSize:18,cursor:"pointer",color:"#1C2B3A"}}>×</button>
-            </div>
-          </div>}
-          <AppWithSync visits={visits} setVisits={setVisits} patients={patients} setPatients={setPatients} rentals={rentals} setRentals={setRentals} finances={finances} setFinances={setFinances} stock={stock} setStock={setStock} nfzCases={nfzCases} setNfzCases={setNfzCases} todos={todos} setTodos={setTodos} events={events} setEvents={setEvents} dark={dark} setDark={setDark} settings={settings} setSettings={setSettings} exportData={exportData} importData={importData} demo={demo} setDemo={setDemo} budget={budget} setBudget={setBudget} machines={machines} setMachines={setMachines} wealth={wealth} setWealth={setWealth} rentalsLoaded={v3} financesLoaded={v4}/>
+          <AppWithSync visits={visits} setVisits={setVisits} patients={patients} setPatients={setPatients} rentals={rentals} setRentals={setRentals} finances={finances} setFinances={setFinances} stock={stock} setStock={setStock} nfzCases={nfzCases} setNfzCases={setNfzCases} todos={todos} setTodos={setTodos} events={events} setEvents={setEvents} dark={dark} setDark={setDark} settings={settings} setSettings={setSettings} exportData={exportData} importData={importData} demo={demo} setDemo={setDemo} budget={budget} setBudget={setBudget} machines={machines} setMachines={setMachines} wealth={wealth} setWealth={setWealth} rentalsLoaded={v3} financesLoaded={v4} topBar={backupBar}/>
         </div>
       </DurCtx.Provider></SecCtx.Provider></StockCtx.Provider></RentalsCtx.Provider></FinancesCtx.Provider></MachinesCtx.Provider>
       </DemoCtx.Provider></DarkCtx.Provider>;

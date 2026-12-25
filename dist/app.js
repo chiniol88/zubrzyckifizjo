@@ -66,7 +66,8 @@ function useIsDesktop() {
   return desk;
 }
 function App(_ref) {
-  var visits = _ref.visits,
+  var topBar = _ref.topBar,
+    visits = _ref.visits,
     setVisits = _ref.setVisits,
     patients = _ref.patients,
     setPatients = _ref.setPatients,
@@ -298,7 +299,8 @@ function App(_ref) {
     setRentalsView: setRentalsView,
     stock: stock,
     setStock: setStock,
-    settings: settings
+    settings: settings,
+    desk: desk
   }), tab === "finances" && /*#__PURE__*/React.createElement(Finances, {
     finances: finances,
     setFinances: setFinances,
@@ -546,7 +548,7 @@ function App(_ref) {
         background: dk ? "#111826" : "#EFF3FA",
         boxShadow: dk ? "0 0 40px rgba(0,0,0,.18)" : "0 0 40px rgba(16,40,40,.05)"
       }
-    }, content)));
+    }, topBar, content)));
   }
 
   // Mobile layout
@@ -564,7 +566,7 @@ function App(_ref) {
       paddingBottom: 80,
       minHeight: "100vh"
     }
-  }, content), /*#__PURE__*/React.createElement("div", {
+  }, topBar, content), /*#__PURE__*/React.createElement("div", {
     style: {
       position: "fixed",
       bottom: 0,
@@ -656,7 +658,8 @@ function App(_ref) {
   })))));
 }
 function AppWithSync(_ref2) {
-  var visits = _ref2.visits,
+  var topBar = _ref2.topBar,
+    visits = _ref2.visits,
     setVisits = _ref2.setVisits,
     patients = _ref2.patients,
     setPatients = _ref2.setPatients,
@@ -814,6 +817,7 @@ function AppWithSync(_ref2) {
     });
   }, [finances, financesLoaded]);
   return /*#__PURE__*/React.createElement(App, {
+    topBar: topBar,
     visits: visits,
     setVisits: setVisits,
     patients: patients,

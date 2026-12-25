@@ -1607,6 +1607,54 @@ function AppWrapper() {
       color: "#7A8FA6"
     }
   }, "Wczytywanie danych..."));
+  var backupBar = showBackupBanner && /*#__PURE__*/React.createElement("div", {
+    style: {
+      background: "#F4A261",
+      padding: "10px 16px",
+      display: "flex",
+      justifyContent: "space-between",
+      alignItems: "center",
+      gap: 8
+    }
+  }, /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontWeight: 700,
+      fontSize: 13,
+      color: "#1C2B3A"
+    }
+  }, "\uD83D\uDCBE ", backupAgeDays === null ? "Nie pobrano jeszcze kopii zapasowej." : "Ostatnia kopia sprzed " + backupAgeDays + " dni."), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      gap: 8
+    }
+  }, /*#__PURE__*/React.createElement("button", {
+    onClick: exportData,
+    style: {
+      background: "#1C2B3A",
+      border: "none",
+      borderRadius: 8,
+      padding: "6px 12px",
+      fontSize: 12,
+      fontWeight: 700,
+      color: "#fff",
+      cursor: "pointer",
+      fontFamily: "inherit"
+    }
+  }, "Pobierz"), /*#__PURE__*/React.createElement("button", {
+    onClick: function onClick() {
+      setShowBackupBanner(false);
+      try {
+        localStorage.setItem("fizjo-backup-snooze", todayLocal());
+      } catch (_unused10) {}
+    },
+    style: {
+      background: "transparent",
+      border: "none",
+      fontSize: 18,
+      cursor: "pointer",
+      color: "#1C2B3A"
+    }
+  }, "\xD7")));
   return /*#__PURE__*/React.createElement(DarkCtx.Provider, {
     value: dark
   }, /*#__PURE__*/React.createElement(DemoCtx.Provider, {
@@ -1729,60 +1777,7 @@ function AppWrapper() {
       fontSize: 13,
       color: "#fff"
     }
-  }, "\u26A0\uFE0F Nie uda\u0142o si\u0119 wczyta\u0107 cz\u0119\u015Bci danych. Zmiany w tej cz\u0119\u015Bci nie b\u0119d\u0105 zapisane. Pr\xF3buj\u0119 ponownie\u2026")), showBackupBanner && /*#__PURE__*/React.createElement("div", {
-    style: {
-      position: "fixed",
-      top: 0,
-      left: "50%",
-      transform: "translateX(-50%)",
-      width: "100%",
-      maxWidth: 480,
-      background: "#F4A261",
-      zIndex: 9999,
-      padding: "10px 16px",
-      display: "flex",
-      justifyContent: "space-between",
-      alignItems: "center"
-    }
-  }, /*#__PURE__*/React.createElement("span", {
-    style: {
-      fontWeight: 700,
-      fontSize: 13,
-      color: "#1C2B3A"
-    }
-  }, "\uD83D\uDCBE ", backupAgeDays === null ? "Nie pobrano jeszcze kopii zapasowej." : "Ostatnia kopia sprzed " + backupAgeDays + " dni."), /*#__PURE__*/React.createElement("div", {
-    style: {
-      display: "flex",
-      gap: 8
-    }
-  }, /*#__PURE__*/React.createElement("button", {
-    onClick: exportData,
-    style: {
-      background: "#1C2B3A",
-      border: "none",
-      borderRadius: 8,
-      padding: "6px 12px",
-      fontSize: 12,
-      fontWeight: 700,
-      color: "#fff",
-      cursor: "pointer",
-      fontFamily: "inherit"
-    }
-  }, "Pobierz"), /*#__PURE__*/React.createElement("button", {
-    onClick: function onClick() {
-      setShowBackupBanner(false);
-      try {
-        localStorage.setItem("fizjo-backup-snooze", todayLocal());
-      } catch (_unused10) {}
-    },
-    style: {
-      background: "transparent",
-      border: "none",
-      fontSize: 18,
-      cursor: "pointer",
-      color: "#1C2B3A"
-    }
-  }, "\xD7"))), /*#__PURE__*/React.createElement(AppWithSync, {
+  }, "\u26A0\uFE0F Nie uda\u0142o si\u0119 wczyta\u0107 cz\u0119\u015Bci danych. Zmiany w tej cz\u0119\u015Bci nie b\u0119d\u0105 zapisane. Pr\xF3buj\u0119 ponownie\u2026")), /*#__PURE__*/React.createElement(AppWithSync, {
     visits: visits,
     setVisits: setVisits,
     patients: patients,
@@ -1814,6 +1809,7 @@ function AppWrapper() {
     wealth: wealth,
     setWealth: setWealth,
     rentalsLoaded: v3,
-    financesLoaded: v4
+    financesLoaded: v4,
+    topBar: backupBar
   }))))))))));
 }

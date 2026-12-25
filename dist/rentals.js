@@ -1485,7 +1485,8 @@ function Rentals(_ref7) {
     setRentalsView = _ref7.setRentalsView,
     stock = _ref7.stock,
     setStock = _ref7.setStock,
-    settings = _ref7.settings;
+    settings = _ref7.settings,
+    desk = _ref7.desk;
   var dk = useContext(DarkCtx);
   var demo = useDemo();
   var mctx = useContext(MachinesCtx);
@@ -4184,7 +4185,8 @@ function Rentals(_ref7) {
     c: "#fff"
   }), " Nowe"))), /*#__PURE__*/React.createElement("div", {
     style: {
-      display: "flex",
+      display: "grid",
+      gridTemplateColumns: desk ? "repeat(4,1fr)" : "1fr 1fr",
       gap: 6,
       padding: "0 20px 16px"
     }
@@ -4207,7 +4209,6 @@ function Rentals(_ref7) {
         return setView(x.k);
       },
       style: {
-        flex: 1,
         padding: "8px 6px",
         borderRadius: 20,
         border: "none",

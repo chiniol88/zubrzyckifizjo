@@ -7,7 +7,7 @@
       return desk;
     }
 
-    function App({visits,setVisits,patients,setPatients,rentals,setRentals,finances,setFinances,stock,setStock,nfzCases,setNfzCases,todos,setTodos,events,setEvents,dark,setDark,settings,setSettings,exportData,importData,demo,setDemo,budget,setBudget,machines,setMachines,wealth,setWealth}) {
+    function App({topBar,visits,setVisits,patients,setPatients,rentals,setRentals,finances,setFinances,stock,setStock,nfzCases,setNfzCases,todos,setTodos,events,setEvents,dark,setDark,settings,setSettings,exportData,importData,demo,setDemo,budget,setBudget,machines,setMachines,wealth,setWealth}) {
       const [tab,setTab]=useState(()=>{const h0=window.location.hash.replace("#","").split("-")[0];const h=h0==="serwis"?"magazyn":h0;return["dashboard","patients","rentals","finances","nfz","magazyn","settings"].includes(h)?h:"dashboard";});
       useEffect(()=>{if(tab!=="finances")window.location.replace("#"+tab);},[tab]);
       const [dlRental,setDlRental]=useState(null);
@@ -56,7 +56,7 @@
       const content = <TabBoundary key={tab} name={tab}>
         {tab==="dashboard"&&<Dashboard visits={visits} setVisits={setVisits} rentals={rentals} setRentals={setRentals} finances={finances} setFinances={setFinances} patients={patients} allClients={allClients} goToRental={id=>goToRental(id,"dashboard")} onAddRental={goToAddRental} nfzCases={nfzCases} goToWozki={goToWozki} goToPatient={goToPatient} todos={todos} setTodos={setTodos} events={events} setEvents={setEvents} stock={stock} machines={machines} goToMagazyn={goToMagazyn}/>}
         {tab==="patients"&&<Patients initialSel={patSel} onSelCleared={()=>setPatSel(null)} patients={patients} setPatients={setPatients} visits={visits} setVisits={setVisits} finances={finances} setFinances={setFinances} rentals={rentals} setRentals={setRentals} nfzCases={nfzCases} setNfzCases={setNfzCases} allClients={allClients} priv={{events,setEvents,todos,setTodos,stock,setStock,machines,setMachines,budget,setBudget,wealth,setWealth}}/>}
-        {tab==="rentals"&&<Rentals key={dlRental??0} rentals={rentals} setRentals={setRentals} finances={finances} setFinances={setFinances} patients={patients} setPatients={setPatients} nfzCases={nfzCases} setNfzCases={setNfzCases} allClients={allClients} initialDetail={dlRental} backLabel={dlBackLabel} onDetailClosed={()=>{setDlRental(null);setDlBackLabel("Wypożyczalnia");setDlReturnTab("rentals");setTab(dlReturnTab);}} initialAddDate={addRentalDate} onAddDateHandled={()=>setAddRentalDate(null)} rentalsView={rentalsView} setRentalsView={setRentalsView} stock={stock} setStock={setStock} settings={settings}/>}
+        {tab==="rentals"&&<Rentals key={dlRental??0} rentals={rentals} setRentals={setRentals} finances={finances} setFinances={setFinances} patients={patients} setPatients={setPatients} nfzCases={nfzCases} setNfzCases={setNfzCases} allClients={allClients} initialDetail={dlRental} backLabel={dlBackLabel} onDetailClosed={()=>{setDlRental(null);setDlBackLabel("Wypożyczalnia");setDlReturnTab("rentals");setTab(dlReturnTab);}} initialAddDate={addRentalDate} onAddDateHandled={()=>setAddRentalDate(null)} rentalsView={rentalsView} setRentalsView={setRentalsView} stock={stock} setStock={setStock} settings={settings} desk={desk}/>}
         {tab==="finances"&&<Finances finances={finances} setFinances={setFinances} visits={visits} setVisits={setVisits} rentals={rentals} setRentals={setRentals} nfzCases={nfzCases} setNfzCases={setNfzCases} budget={budget} setBudget={setBudget} desk={desk} stock={stock} setStock={setStock} machines={machines} setMachines={setMachines} wealth={wealth} setWealth={setWealth} settings={settings} setSettings={setSettings} goToRental={id=>goToRental(id,"finances")} goToWozki={goToWozki}/>}
         {tab==="nfz"&&<NFZ nfzCases={nfzCases} setNfzCases={setNfzCases} initialSel={wozkiSel} onSelCleared={()=>setWozkiSel(null)} setFinances={setFinances} patients={patients} setPatients={setPatients} rentals={rentals} setRentals={setRentals} allClients={allClients}/>}
         {tab==="magazyn"&&<Magazyn rentals={rentals} setRentals={setRentals} machines={machines} setMachines={setMachines} stock={stock} setStock={setStock} setFinances={setFinances} goToRental={id=>goToRental(id,"magazyn")}/>}
@@ -108,7 +108,7 @@
           {/* Main content */}
           <div style={{marginLeft:230,flex:1,minWidth:0,minHeight:"100vh",background:dk?"#0E141F":"#E4E9F2"}}>
             <div style={{maxWidth:860,margin:"0 auto",minHeight:"100vh",background:dk?"#111826":"#EFF3FA",boxShadow:dk?"0 0 40px rgba(0,0,0,.18)":"0 0 40px rgba(16,40,40,.05)"}}>
-              {content}
+              {topBar}{content}
             </div>
           </div>
         </div>;
@@ -118,7 +118,7 @@
       return <>
         <div style={{maxWidth:480,margin:"0 auto",background:dk?"#0E141F":"#EFF3FA",minHeight:"100vh",color:dk?"#E8F5F5":"#1C2B3A",overflowX:"hidden"}}>
           <div style={{paddingBottom:80,minHeight:"100vh"}}>
-            {content}
+            {topBar}{content}
           </div>
           <div style={{position:"fixed",bottom:0,left:"50%",transform:"translateX(-50%)",width:"100%",maxWidth:480,background:dk?"#111826":"#fff",borderTop:`1px solid ${dk?"#1A2840":"#D9E2F0"}`,display:"flex",flexDirection:"column",padding:"0 0 16px",zIndex:50,boxShadow:"0 -4px 20px rgba(0,0,0,.08)"}}>
             <div style={{height:(isSaving||saveError)?22:0,overflow:"hidden",transition:"height .2s",background:saveError?"#E05C5C":"#3E6FB0",display:"flex",alignItems:"center",justifyContent:"center",gap:6}}>
@@ -140,7 +140,7 @@
       </>;
     }
 
-    function AppWithSync({visits,setVisits,patients,setPatients,rentals,setRentals,finances,setFinances,stock,setStock,nfzCases,setNfzCases,todos,setTodos,events,setEvents,dark,setDark,settings,setSettings,exportData,importData,demo,setDemo,budget,setBudget,machines,setMachines,wealth,setWealth,rentalsLoaded,financesLoaded}) {
+    function AppWithSync({topBar,visits,setVisits,patients,setPatients,rentals,setRentals,finances,setFinances,stock,setStock,nfzCases,setNfzCases,todos,setTodos,events,setEvents,dark,setDark,settings,setSettings,exportData,importData,demo,setDemo,budget,setBudget,machines,setMachines,wealth,setWealth,rentalsLoaded,financesLoaded}) {
       // Jednorazowe aktywne wypożyczenia wózków → przełącz na odnawialne (cykliczne)
       // Jednorazowo: puste, testowe wpisy z dawnej zakładki Serwis (bez kodu i bez historii) trafiają do archiwum — nic nie jest kasowane
       useEffect(()=>{
@@ -196,5 +196,5 @@
         if(dedupe(cur).length===cur.length)return;
         setFinances(prev=>dedupe(prev||[]));
       },[finances,financesLoaded]);
-      return <App visits={visits} setVisits={setVisits} patients={patients} setPatients={setPatients} rentals={rentals} setRentals={setRentals} finances={finances} setFinances={setFinances} stock={stock} setStock={setStock} nfzCases={nfzCases} setNfzCases={setNfzCases} todos={todos} setTodos={setTodos} events={events} setEvents={setEvents} dark={dark} setDark={setDark} settings={settings} setSettings={setSettings} exportData={exportData} importData={importData} demo={demo} setDemo={setDemo} budget={budget} setBudget={setBudget} machines={machines} setMachines={setMachines} wealth={wealth} setWealth={setWealth}/>;
+      return <App topBar={topBar} visits={visits} setVisits={setVisits} patients={patients} setPatients={setPatients} rentals={rentals} setRentals={setRentals} finances={finances} setFinances={setFinances} stock={stock} setStock={setStock} nfzCases={nfzCases} setNfzCases={setNfzCases} todos={todos} setTodos={setTodos} events={events} setEvents={setEvents} dark={dark} setDark={setDark} settings={settings} setSettings={setSettings} exportData={exportData} importData={importData} demo={demo} setDemo={setDemo} budget={budget} setBudget={setBudget} machines={machines} setMachines={setMachines} wealth={wealth} setWealth={setWealth}/>;
     }
