@@ -41,6 +41,38 @@ var DurCtx = createContext({
   pickup: 10,
   event: 60
 }); // domyślny czas trwania wpisów w kalendarzu (minuty), z Ustawień
+// Tryb demo: znacznik czytany raz, przy starcie. Wymyślone dane i udawana baza są w demo.js.
+var FZ_DEMO_KEY = "fizjo-demo";
+var FZ_DEMO = function () {
+  try {
+    return localStorage.getItem(FZ_DEMO_KEY) === "1";
+  } catch (e) {
+    return false;
+  }
+}();
+
+// drobne ustawienia widoku w przeglądarce (np. widok kalendarza): w demo osobne, w pamięci
+var _demoMem = new Map();
+var fzStore = FZ_DEMO ? {
+  getItem: function getItem(k) {
+    return _demoMem.has(k) ? _demoMem.get(k) : null;
+  },
+  setItem: function setItem(k, v) {
+    _demoMem.set(k, String(v));
+  }
+} : {
+  getItem: function getItem(k) {
+    return localStorage.getItem(k);
+  },
+  setItem: function setItem(k, v) {
+    return localStorage.setItem(k, v);
+  }
+};
+
+// kopie, hasło i klucz szyfrowania dotyczą prawdziwych danych, więc w demo są wyłączone (żeby nie pomylić kopii demo z prawdziwą)
+var demoStop = function demoStop() {
+  return window.alert("To dotyczy prawdziwych danych. Najpierw wyłącz tryb demo.");
+};
 var demoName = function demoName(name, idx) {
   return name ? "Pacjent ".concat(idx + 1) : "—";
 };
@@ -234,29 +266,35 @@ function _apiFetch() {
     return _regenerator().w(function (_context3) {
       while (1) switch (_context3.n) {
         case 0:
-          _context3.n = 1;
-          return fetch(url, mk());
+          if (!FZ_DEMO) {
+            _context3.n = 1;
+            break;
+          }
+          return _context3.a(2, demoFetch(url, mk()));
         case 1:
+          _context3.n = 2;
+          return fetch(url, mk());
+        case 2:
           r = _context3.v;
           _t2 = r.status === 401;
           if (!_t2) {
-            _context3.n = 3;
+            _context3.n = 4;
             break;
           }
-          _context3.n = 2;
+          _context3.n = 3;
           return supaRefreshOnce();
-        case 2:
-          _t2 = _context3.v;
         case 3:
+          _t2 = _context3.v;
+        case 4:
           if (!_t2) {
-            _context3.n = 5;
+            _context3.n = 6;
             break;
           }
-          _context3.n = 4;
+          _context3.n = 5;
           return fetch(url, mk());
-        case 4:
-          r = _context3.v;
         case 5:
+          r = _context3.v;
+        case 6:
           return _context3.a(2, r);
       }
     }, _callee3);
@@ -479,7 +517,7 @@ function _dbSet() {
           });
         case 6:
           r = _context6.v;
-          if (r.ok) {
+          if (r.ok && !FZ_DEMO) {
             // Cichy zapis historii — nie blokuje ani nie wpływa na wynik głównego zapisu.
             // Przycinanie do ostatnich N wersji per klucz robi trigger w bazie (patrz SQL do wdrożenia w Supabase).
             fetch("".concat(SUPA_URL, "/rest/v1/app_data_history"), {
@@ -1590,7 +1628,7 @@ var RENTAL_SOURCES = [{
   color: "#7C6AF4"
 }, {
   value: "slawek",
-  label: "🤝 Sławek",
+  label: FZ_DEMO ? "🤝 Polecenie" : "🤝 Sławek",
   color: "#3DAA72"
 }, {
   value: "szpital",

@@ -100,9 +100,9 @@
           </SettingsRow>
           {!on&&sec.state==="off"&&<div style={{...note,paddingTop:10}}>Dane są dziś zapisane w bazie jawnym tekstem (chroni je logowanie). Szyfrowanie sprawia, że w bazie, w historii zmian i w kopiach leży nieczytelny szyfr, a klucz masz tylko Ty.</div>}
           {on&&<>
-            <SettingsRow label="Sprawdź szyfrowanie"><button onClick={runAudit} disabled={busy} style={btn("#E1E9F5","#3E6FB0")}>{busy?"…":"Sprawdź"}</button></SettingsRow>
+            <SettingsRow label="Sprawdź szyfrowanie"><button onClick={FZ_DEMO?demoStop:runAudit} disabled={busy} style={btn("#E1E9F5","#3E6FB0")}>{busy?"…":"Sprawdź"}</button></SettingsRow>
             {audit&&<div style={{...note,paddingTop:8}}>{audit.error?"Nie udało się sprawdzić.":("Zaszyfrowane: "+audit.enc.length+" zbiorów"+(audit.plain.length?" · NIEzaszyfrowane: "+audit.plain.join(", "):"")+(audit.missing.length?" · jeszcze puste: "+audit.missing.length:"")+(audit.unreadable.length?" · nieodczytane: "+audit.unreadable.length:""))}</div>}
-            <SettingsRow label="Zmień hasło szyfrowania"><button onClick={()=>setPw({...pw,open:!pw.open,err:""})} style={btn("#E1E9F5","#3E6FB0")}>{pw.open?"Anuluj":"Zmień"}</button></SettingsRow>
+            <SettingsRow label="Zmień hasło szyfrowania"><button onClick={FZ_DEMO?demoStop:()=>setPw({...pw,open:!pw.open,err:""})} style={btn("#E1E9F5","#3E6FB0")}>{pw.open?"Anuluj":"Zmień"}</button></SettingsRow>
             {pw.open&&<div style={{padding:"12px 0"}}>
               <input type="password" placeholder="Obecne hasło szyfrowania" value={pw.old} onChange={e=>setPw({...pw,old:e.target.value,err:""})} style={inp}/>
               <input type="password" placeholder="Nowe hasło (min. 12 znaków)" value={pw.n1} onChange={e=>setPw({...pw,n1:e.target.value,err:""})} style={inp}/>
@@ -110,16 +110,16 @@
               {pw.err&&<div style={{fontSize:13,color:"#E05C5C",marginBottom:8}}>{pw.err}</div>}
               <button onClick={savePw} disabled={busy||!pw.old||!pw.n1} style={big}>{busy?"Zapisuję…":"Zapisz nowe hasło"}</button>
             </div>}
-            <SettingsRow label="Zapomnij klucz na tym urządzeniu"><button onClick={()=>{if(window.confirm("Na tym urządzeniu apka znów poprosi o hasło szyfrowania. Kontynuować?"))sec.forgetKey();}} style={btn("#E1E9F5","#3E6FB0")}>Zapomnij</button></SettingsRow>
-            <SettingsRow label="Kopia jawna (bez szyfrowania)"><button onClick={()=>{if(window.confirm("Plik będzie zawierał dane pacjentów jawnym tekstem. Zadbaj o jego bezpieczne przechowywanie i usuń, gdy przestanie być potrzebny. Pobrać?"))sec.exportPlain();}} style={btn("#FEE2E2","#E05C5C")}>Pobierz</button></SettingsRow>
-            <SettingsRow label="Wyłącz szyfrowanie"><button onClick={runDisable} disabled={busy} style={btn("#FEE2E2","#E05C5C")}>Wyłącz…</button></SettingsRow>
+            <SettingsRow label="Zapomnij klucz na tym urządzeniu"><button onClick={FZ_DEMO?demoStop:()=>{if(window.confirm("Na tym urządzeniu apka znów poprosi o hasło szyfrowania. Kontynuować?"))sec.forgetKey();}} style={btn("#E1E9F5","#3E6FB0")}>Zapomnij</button></SettingsRow>
+            <SettingsRow label="Kopia jawna (bez szyfrowania)"><button onClick={FZ_DEMO?demoStop:()=>{if(window.confirm("Plik będzie zawierał dane pacjentów jawnym tekstem. Zadbaj o jego bezpieczne przechowywanie i usuń, gdy przestanie być potrzebny. Pobrać?"))sec.exportPlain();}} style={btn("#FEE2E2","#E05C5C")}>Pobierz</button></SettingsRow>
+            <SettingsRow label="Wyłącz szyfrowanie"><button onClick={FZ_DEMO?demoStop:runDisable} disabled={busy} style={btn("#FEE2E2","#E05C5C")}>Wyłącz…</button></SettingsRow>
           </>}
           {msg&&<div style={{...note,paddingTop:8}}>{msg}</div>}
         </SettingsSec>
         <SettingsSec title="KOPIE AUTOMATYCZNE W BAZIE">
           <div style={{...note,paddingTop:10}}>Raz dziennie apka zapisuje w bazie kopię wszystkich danych (ostatnie 7 dni). Chroni przed błędem aplikacji i pomyłką. To nie zastępuje kopii poza bazą.</div>
-          <SettingsRow label="Zrób kopię teraz"><button disabled={busy} onClick={async()=>{setBusy(true);const ok=await sec.snapshotNow();setMsg(ok?"Kopia zapisana.":"Nie udało się zapisać kopii.");setBusy(false);}} style={btn("#E1E9F5","#3E6FB0")}>Zapisz</button></SettingsRow>
-          <SettingsRow label="Dostępne kopie"><button onClick={loadSnaps} disabled={busy} style={btn("#E1E9F5","#3E6FB0")}>{busy?"…":"Pokaż"}</button></SettingsRow>
+          <SettingsRow label="Zrób kopię teraz"><button disabled={busy} onClick={FZ_DEMO?demoStop:async()=>{setBusy(true);const ok=await sec.snapshotNow();setMsg(ok?"Kopia zapisana.":"Nie udało się zapisać kopii.");setBusy(false);}} style={btn("#E1E9F5","#3E6FB0")}>Zapisz</button></SettingsRow>
+          <SettingsRow label="Dostępne kopie"><button onClick={FZ_DEMO?demoStop:loadSnaps} disabled={busy} style={btn("#E1E9F5","#3E6FB0")}>{busy?"…":"Pokaż"}</button></SettingsRow>
           {snaps&&snaps.length===0&&<div style={{...note,paddingTop:8}}>Brak kopii. Pierwsza zapisze się przy najbliższym otwarciu apki.</div>}
           {snaps&&snaps.map(sn=><div key={sn.slot} style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:8,padding:"10px 0",borderBottom:`1px solid ${dk?"#1A2840":"#F0F4F8"}`}}>
             <div style={{minWidth:0}}>
@@ -254,16 +254,16 @@
         </SettingsSec>
         <SettingsSec title="WYGLĄD">
           <SettingsRow label="Tryb ciemny"><SettingsToggle val={dark} onToggle={()=>setDark(d=>!d)}/></SettingsRow>
-          <SettingsRow label="Tryb demo (ukryj dane)"><SettingsToggle val={demo} onToggle={()=>setDemo(d=>!d)}/></SettingsRow>
+          <SettingsRow label="Tryb demo (wymyślone dane)"><SettingsToggle val={demo} onToggle={setDemo}/></SettingsRow>
         </SettingsSec>
         <SettingsSec title="DANE">
           <SettingsRow label="Eksport kopii zapasowej">
-            <button onClick={exportData} style={{background:"#3E6FB0",border:"none",borderRadius:8,padding:"7px 14px",fontSize:13,fontWeight:700,color:"#fff",cursor:"pointer",fontFamily:"inherit"}}>⬇️ Pobierz JSON</button>
+            <button onClick={FZ_DEMO?demoStop:exportData} style={{background:"#3E6FB0",border:"none",borderRadius:8,padding:"7px 14px",fontSize:13,fontWeight:700,color:"#fff",cursor:"pointer",fontFamily:"inherit"}}>⬇️ Pobierz JSON</button>
           </SettingsRow>
           <SettingsRow label="Importuj kopię zapasową">
             <label style={{background:"#E1E9F5",border:"none",borderRadius:8,padding:"7px 14px",fontSize:13,fontWeight:700,color:"#3E6FB0",cursor:"pointer"}}>
               ⬆️ Wgraj JSON
-              <input type="file" accept=".json" onChange={importData} style={{display:"none"}}/>
+              {FZ_DEMO?<button onClick={demoStop} style={{display:"none"}}/>:<input type="file" accept=".json" onChange={importData} style={{display:"none"}}/>}
             </label>
           </SettingsRow>
           <SettingsRow label="Ostatnia pobrana kopia">
@@ -274,7 +274,7 @@
           </SettingsRow>
         </SettingsSec>
         <DurSection settings={settings} setSettings={setSettings} dk={dk} txt={txt} sub={sub} bg={bg}/>
-        <CitySection patients={patients} rentals={rentals} goToPatient={goToPatient} dk={dk} txt={txt} sub={sub} bg={bg} demo={demo}/>
+        <CitySection patients={patients} rentals={rentals} goToPatient={goToPatient} dk={dk} txt={txt} sub={sub} bg={bg} demo={false}/>
         <SecuritySection dk={dk} txt={txt} sub={sub}/>
         <SettingsSec title="LINKI — MEDIA SPOŁECZNOŚCIOWE"><SocialLinks settings={settings} setSettings={setSettings} dk={dk} txt={txt} sub={sub} border={dk?"#2A3A56":"#D9E2F0"}/></SettingsSec>
         <SettingsSec title="INFORMACJE">

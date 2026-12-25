@@ -7,6 +7,18 @@ const RentalsCtx = createContext(null);
 const StockCtx = createContext(null);
 const SecCtx = createContext(null);   // stan i operacje szyfrowania/kopii (dla Ustawień)
 const DurCtx = createContext({visit:60,delivery:30,pickup:10,event:60});   // domyślny czas trwania wpisów w kalendarzu (minuty), z Ustawień
+// Tryb demo: znacznik czytany raz, przy starcie. Wymyślone dane i udawana baza są w demo.js.
+const FZ_DEMO_KEY="fizjo-demo";
+const FZ_DEMO=(()=>{try{return localStorage.getItem(FZ_DEMO_KEY)==="1";}catch(e){return false;}})();
+
+// drobne ustawienia widoku w przeglądarce (np. widok kalendarza): w demo osobne, w pamięci
+const _demoMem=new Map();
+const fzStore=FZ_DEMO
+  ?{getItem:k=>_demoMem.has(k)?_demoMem.get(k):null,setItem:(k,v)=>{_demoMem.set(k,String(v));}}
+  :{getItem:k=>localStorage.getItem(k),setItem:(k,v)=>localStorage.setItem(k,v)};
+
+// kopie, hasło i klucz szyfrowania dotyczą prawdziwych danych, więc w demo są wyłączone (żeby nie pomylić kopii demo z prawdziwą)
+const demoStop=()=>window.alert("To dotyczy prawdziwych danych. Najpierw wyłącz tryb demo.");
 const demoName=(name,idx)=>name?`Pacjent ${idx+1}`:"—";
 const demoPhone=()=>"***-***-***";
 const demoAddr=()=>"*** **";
@@ -91,6 +103,7 @@ function supaRefreshOnce() {
 }
 // Zapytanie do bazy: po odmowie 401 (wygasła przepustka) odnawia logowanie i ponawia zapytanie raz
 async function apiFetch(url, mk) {
+  if(FZ_DEMO) return demoFetch(url, mk());   // tryb demo: wymyślone dane z pamięci, nic nie idzie do bazy ani z bazy
   let r = await fetch(url, mk());
   if(r.status === 401 && await supaRefreshOnce()) r = await fetch(url, mk());
   return r;
@@ -147,7 +160,7 @@ async function dbSet(key, value, keepalive=false) {
       headers: {...getHeaders(), "Prefer": "resolution=merge-duplicates"},
       body: JSON.stringify({key, value: stored}),
       keepalive}));
-    if(r.ok){
+    if(r.ok&&!FZ_DEMO){
       // Cichy zapis historii — nie blokuje ani nie wpływa na wynik głównego zapisu.
       // Przycinanie do ostatnich N wersji per klucz robi trigger w bazie (patrz SQL do wdrożenia w Supabase).
       fetch(`${SUPA_URL}/rest/v1/app_data_history`, {method:"POST",
@@ -673,7 +686,7 @@ const calcRentalPaid = r => {
 };
 const RENTAL_SOURCES = [
   {value:"reklama",label:"📢 Reklama",color:"#7C6AF4"},
-  {value:"slawek",label:"🤝 Sławek",color:"#3DAA72"},
+  {value:"slawek",label:FZ_DEMO?"🤝 Polecenie":"🤝 Sławek",color:"#3DAA72"},
   {value:"szpital",label:"🏥 Szpital",color:"#3E6FB0"},
   {value:"organicznie",label:"🌱 Organicznie",color:"#F4A261"},
 ];

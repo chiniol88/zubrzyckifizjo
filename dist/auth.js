@@ -925,14 +925,54 @@ function AppWrapper() {
     wealth = _usePersistedState22[0],
     setWealth = _usePersistedState22[1],
     v12 = _usePersistedState22[2];
-  var _useState5 = useState(false),
+  // po przełączeniu trybu demo apka wczytuje się od nowa; ciemny wygląd przechodzi razem z nią
+  var _useState5 = useState(function () {
+      try {
+        var d = sessionStorage.getItem("fizjo-dark");
+        sessionStorage.removeItem("fizjo-dark");
+        return d === "1";
+      } catch (_unused4) {
+        return false;
+      }
+    }),
     _useState6 = _slicedToArray(_useState5, 2),
     dark = _useState6[0],
     setDark = _useState6[1];
+  // Tryb demo (demo.js): najpierw musi się zapisać ostatnia prawdziwa zmiana, potem pełne wczytanie od nowa, żeby w pamięci nie zostało nic z drugiego trybu
   var _useState7 = useState(false),
     _useState8 = _slicedToArray(_useState7, 2),
-    demo = _useState8[0],
-    setDemo = _useState8[1];
+    demoBusy = _useState8[0],
+    setDemoBusy = _useState8[1];
+  var switchDemo = function switchDemo() {
+    if (demoBusy) return;
+    if (FZ_DEMO && !window.confirm("Wyłączyć tryb demo? Pokażą się prawdziwe dane.")) return; // przypadkowe dotknięcie paska nie odsłania pacjentów
+    setDemoBusy(true);
+    var _go = function go(n) {
+      if (_savingCount > 0 && n < 40) {
+        setTimeout(function () {
+          return _go(n + 1);
+        }, 250);
+        return;
+      }
+      if (!FZ_DEMO && (_savingCount > 0 || _failingKeys.size > 0)) {
+        setDemoBusy(false);
+        window.alert("Ostatnia zmiana jeszcze się nie zapisała. Sprawdź internet i włącz demo za chwilę.");
+        return;
+      }
+      try {
+        if (FZ_DEMO) localStorage.removeItem(FZ_DEMO_KEY);else localStorage.setItem(FZ_DEMO_KEY, "1");
+        sessionStorage.setItem("fizjo-dark", dark ? "1" : "");
+      } catch (_unused5) {
+        setDemoBusy(false);
+        window.alert("Ta przeglądarka nie pozwala zapamiętać trybu demo.");
+        return;
+      }
+      window.location.reload();
+    };
+    setTimeout(function () {
+      return _go(0);
+    }, 500); // zapis rusza 0,3 s po zmianie
+  };
 
   // Jednorazowe czyszczenie: klucz Anthropic API nie jest trzymany w bazie (skaner paragonów usunięty)
   // — usuń stary, jeśli został zapisany wcześniej
@@ -1106,7 +1146,7 @@ function AppWrapper() {
       if (!window.confirm(msg)) return;
       try {
         downloadSafetyBackup("fizjo-backup-PRZED-importem-" + new Date().toISOString().slice(0, 16).replace(":", "-") + ".json");
-      } catch (_unused4) {}
+      } catch (_unused6) {}
       allowShrinkFor(15000);
       if (d.visits) setVisits(d.visits);
       if (d.patients) setPatients(d.patients);
@@ -1246,12 +1286,12 @@ function AppWrapper() {
   // Codzienna kopia w bazie (7 miejsc według dnia tygodnia, nadpisywane co tydzień) — chroni przed błędem apki i pomyłką
   var allLoaded = !!(v1 && v2 && v3 && v4 && v5 && v6 && v7 && v8 && v9 && v10 && v11 && v12);
   React.useEffect(function () {
-    if (!dataReady || !allLoaded) return;
+    if (FZ_DEMO || !dataReady || !allLoaded) return; // demo nie robi kopii i nie oznacza dzisiejszej jako zrobionej
     if ((visits || []).length === 0 && (patients || []).length === 0) return; // pusty stan nigdy nie nadpisuje dobrych kopii
     var today = todayLocal();
     try {
       if (localStorage.getItem("fizjo-snap-last") === today) return;
-    } catch (_unused9) {}
+    } catch (_unused1) {}
     var dead = false;
     var slot = new Date().getDay();
     _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee8() {
@@ -1273,7 +1313,7 @@ function AppWrapper() {
             done = function done() {
               try {
                 localStorage.setItem("fizjo-snap-last", today);
-              } catch (_unused0) {}
+              } catch (_unused10) {}
             };
             if (!(ts > 0 && new Date(ts).toLocaleDateString("sv-SE") === today)) {
               _context8.n = 3;
@@ -1370,7 +1410,7 @@ function AppWrapper() {
     };
   }();
   var sec = {
-    state: cryptoState,
+    state: FZ_DEMO ? "on" : cryptoState,
     prepare: function prepare(pass) {
       return czCreateMeta(pass);
     },
@@ -1501,8 +1541,8 @@ function AppWrapper() {
     var days = last ? Math.floor((Date.now() - last) / 86400000) : null;
     if (days !== null && days < 7) return;
     try {
-      if (localStorage.getItem("fizjo-backup-snooze") === todayLocal()) return;
-    } catch (_unused1) {}
+      if (fzStore.getItem("fizjo-backup-snooze") === todayLocal()) return;
+    } catch (_unused11) {}
     reminderShown.current = true;
     setBackupAgeDays(days);
     setShowBackupBanner(true);
@@ -1644,8 +1684,8 @@ function AppWrapper() {
     onClick: function onClick() {
       setShowBackupBanner(false);
       try {
-        localStorage.setItem("fizjo-backup-snooze", todayLocal());
-      } catch (_unused10) {}
+        fzStore.setItem("fizjo-backup-snooze", todayLocal());
+      } catch (_unused12) {}
     },
     style: {
       background: "transparent",
@@ -1655,10 +1695,41 @@ function AppWrapper() {
       color: "#1C2B3A"
     }
   }, "\xD7")));
+  var demoBar = FZ_DEMO && /*#__PURE__*/React.createElement("div", {
+    style: {
+      background: "#5B4BC4",
+      color: "#fff",
+      padding: "8px 16px",
+      display: "flex",
+      justifyContent: "space-between",
+      alignItems: "center",
+      gap: 8
+    }
+  }, /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontWeight: 700,
+      fontSize: 13
+    }
+  }, "Tryb demo, wymy\u015Blone dane"), /*#__PURE__*/React.createElement("button", {
+    onClick: switchDemo,
+    disabled: demoBusy,
+    style: {
+      background: "#fff",
+      border: "none",
+      borderRadius: 8,
+      padding: "6px 12px",
+      fontSize: 12,
+      fontWeight: 700,
+      color: "#5B4BC4",
+      cursor: "pointer",
+      fontFamily: "inherit"
+    }
+  }, "Wy\u0142\u0105cz"));
+  // DemoCtx zostaje wyłączony: dane w demo są wymyślone, więc nie trzeba ich zasłaniać i wszystko da się klikać
   return /*#__PURE__*/React.createElement(DarkCtx.Provider, {
     value: dark
   }, /*#__PURE__*/React.createElement(DemoCtx.Provider, {
-    value: demo
+    value: false
   }, /*#__PURE__*/React.createElement(MachinesCtx.Provider, {
     value: {
       machines: machines,
@@ -1800,8 +1871,8 @@ function AppWrapper() {
     setSettings: setSettings,
     exportData: exportData,
     importData: importData,
-    demo: demo,
-    setDemo: setDemo,
+    demo: FZ_DEMO !== demoBusy,
+    setDemo: switchDemo,
     budget: budget,
     setBudget: setBudget,
     machines: machines,
@@ -1810,6 +1881,6 @@ function AppWrapper() {
     setWealth: setWealth,
     rentalsLoaded: v3,
     financesLoaded: v4,
-    topBar: backupBar
+    topBar: /*#__PURE__*/React.createElement(React.Fragment, null, demoBar, backupBar)
   }))))))))));
 }

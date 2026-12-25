@@ -57,12 +57,12 @@ function MiniCalendar({visits,rentals,today,onEditVisit,onAddVisit,onGoToRental,
     setEvtForm(evtFromRecord(openEvent));setShowEvtModal(true);onEventOpened();
   },[openEvent]);
   // Zajęcia dzieci są osobno od reszty dnia (nie mieszają się z Twoimi wpisami). Włączenie/wyłączenie pamiętane na tym urządzeniu.
-  const [showKids,setShowKids]=useState(()=>{try{return localStorage.getItem("fizjo-show-kids")!=="0";}catch{return true;}});
+  const [showKids,setShowKids]=useState(()=>{try{return fzStore.getItem("fizjo-show-kids")!=="0";}catch{return true;}});
   const [kidsOpen,setKidsOpen]=useState(false);
-  const toggleKids=()=>setShowKids(v=>{const n=!v;try{localStorage.setItem("fizjo-show-kids",n?"1":"0");}catch{}return n;});
+  const toggleKids=()=>setShowKids(v=>{const n=!v;try{fzStore.setItem("fizjo-show-kids",n?"1":"0");}catch{}return n;});
   // Widok kalendarza: miesiąc (jak dotąd), tydzień (oś godzin) albo agenda (lista najbliższych dni). Wybór pamiętany na tym urządzeniu.
-  const [view,setView]=useState(()=>{try{const v=localStorage.getItem("fizjo-cal-view");return v==="week"||v==="agenda"?v:"month";}catch{return "month";}});
-  const changeView=v=>{setView(v);try{localStorage.setItem("fizjo-cal-view",v);}catch{}};
+  const [view,setView]=useState(()=>{try{const v=fzStore.getItem("fizjo-cal-view");return v==="week"||v==="agenda"?v:"month";}catch{return "month";}});
+  const changeView=v=>{setView(v);try{fzStore.setItem("fizjo-cal-view",v);}catch{}};
   const wide=useCalWide();
   const [wkStart,setWkStart]=useState(()=>today);
   const [agStart,setAgStart]=useState(()=>today);

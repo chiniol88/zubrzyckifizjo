@@ -673,7 +673,7 @@ function SecuritySection(_ref5) {
   }, "Dane s\u0105 dzi\u015B zapisane w bazie jawnym tekstem (chroni je logowanie). Szyfrowanie sprawia, \u017Ce w bazie, w historii zmian i w kopiach le\u017Cy nieczytelny szyfr, a klucz masz tylko Ty."), on && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(SettingsRow, {
     label: "Sprawd\u017A szyfrowanie"
   }, /*#__PURE__*/React.createElement("button", {
-    onClick: runAudit,
+    onClick: FZ_DEMO ? demoStop : runAudit,
     disabled: busy,
     style: btn("#E1E9F5", "#3E6FB0")
   }, busy ? "…" : "Sprawdź")), audit && /*#__PURE__*/React.createElement("div", {
@@ -683,7 +683,7 @@ function SecuritySection(_ref5) {
   }, audit.error ? "Nie udało się sprawdzić." : "Zaszyfrowane: " + audit.enc.length + " zbiorów" + (audit.plain.length ? " · NIEzaszyfrowane: " + audit.plain.join(", ") : "") + (audit.missing.length ? " · jeszcze puste: " + audit.missing.length : "") + (audit.unreadable.length ? " · nieodczytane: " + audit.unreadable.length : "")), /*#__PURE__*/React.createElement(SettingsRow, {
     label: "Zmie\u0144 has\u0142o szyfrowania"
   }, /*#__PURE__*/React.createElement("button", {
-    onClick: function onClick() {
+    onClick: FZ_DEMO ? demoStop : function () {
       return setPw(_objectSpread(_objectSpread({}, pw), {}, {
         open: !pw.open,
         err: ""
@@ -740,21 +740,21 @@ function SecuritySection(_ref5) {
   }, busy ? "Zapisuję…" : "Zapisz nowe hasło")), /*#__PURE__*/React.createElement(SettingsRow, {
     label: "Zapomnij klucz na tym urz\u0105dzeniu"
   }, /*#__PURE__*/React.createElement("button", {
-    onClick: function onClick() {
+    onClick: FZ_DEMO ? demoStop : function () {
       if (window.confirm("Na tym urządzeniu apka znów poprosi o hasło szyfrowania. Kontynuować?")) sec.forgetKey();
     },
     style: btn("#E1E9F5", "#3E6FB0")
   }, "Zapomnij")), /*#__PURE__*/React.createElement(SettingsRow, {
     label: "Kopia jawna (bez szyfrowania)"
   }, /*#__PURE__*/React.createElement("button", {
-    onClick: function onClick() {
+    onClick: FZ_DEMO ? demoStop : function () {
       if (window.confirm("Plik będzie zawierał dane pacjentów jawnym tekstem. Zadbaj o jego bezpieczne przechowywanie i usuń, gdy przestanie być potrzebny. Pobrać?")) sec.exportPlain();
     },
     style: btn("#FEE2E2", "#E05C5C")
   }, "Pobierz")), /*#__PURE__*/React.createElement(SettingsRow, {
     label: "Wy\u0142\u0105cz szyfrowanie"
   }, /*#__PURE__*/React.createElement("button", {
-    onClick: runDisable,
+    onClick: FZ_DEMO ? demoStop : runDisable,
     disabled: busy,
     style: btn("#FEE2E2", "#E05C5C")
   }, "Wy\u0142\u0105cz\u2026"))), msg && /*#__PURE__*/React.createElement("div", {
@@ -771,7 +771,7 @@ function SecuritySection(_ref5) {
     label: "Zr\xF3b kopi\u0119 teraz"
   }, /*#__PURE__*/React.createElement("button", {
     disabled: busy,
-    onClick: /*#__PURE__*/_asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee7() {
+    onClick: FZ_DEMO ? demoStop : /*#__PURE__*/_asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee7() {
       var ok;
       return _regenerator().w(function (_context7) {
         while (1) switch (_context7.n) {
@@ -792,7 +792,7 @@ function SecuritySection(_ref5) {
   }, "Zapisz")), /*#__PURE__*/React.createElement(SettingsRow, {
     label: "Dost\u0119pne kopie"
   }, /*#__PURE__*/React.createElement("button", {
-    onClick: loadSnaps,
+    onClick: FZ_DEMO ? demoStop : loadSnaps,
     disabled: busy,
     style: btn("#E1E9F5", "#3E6FB0")
   }, busy ? "…" : "Pokaż")), snaps && snaps.length === 0 && /*#__PURE__*/React.createElement("div", {
@@ -1458,20 +1458,16 @@ function Settings(_ref14) {
       });
     }
   })), /*#__PURE__*/React.createElement(SettingsRow, {
-    label: "Tryb demo (ukryj dane)"
+    label: "Tryb demo (wymy\u015Blone dane)"
   }, /*#__PURE__*/React.createElement(SettingsToggle, {
     val: demo,
-    onToggle: function onToggle() {
-      return setDemo(function (d) {
-        return !d;
-      });
-    }
+    onToggle: setDemo
   }))), /*#__PURE__*/React.createElement(SettingsSec, {
     title: "DANE"
   }, /*#__PURE__*/React.createElement(SettingsRow, {
     label: "Eksport kopii zapasowej"
   }, /*#__PURE__*/React.createElement("button", {
-    onClick: exportData,
+    onClick: FZ_DEMO ? demoStop : exportData,
     style: {
       background: "#3E6FB0",
       border: "none",
@@ -1496,7 +1492,12 @@ function Settings(_ref14) {
       color: "#3E6FB0",
       cursor: "pointer"
     }
-  }, "\u2B06\uFE0F Wgraj JSON", /*#__PURE__*/React.createElement("input", {
+  }, "\u2B06\uFE0F Wgraj JSON", FZ_DEMO ? /*#__PURE__*/React.createElement("button", {
+    onClick: demoStop,
+    style: {
+      display: "none"
+    }
+  }) : /*#__PURE__*/React.createElement("input", {
     type: "file",
     accept: ".json",
     onChange: importData,
@@ -1539,7 +1540,7 @@ function Settings(_ref14) {
     txt: txt,
     sub: sub,
     bg: bg,
-    demo: demo
+    demo: false
   }), /*#__PURE__*/React.createElement(SecuritySection, {
     dk: dk,
     txt: txt,

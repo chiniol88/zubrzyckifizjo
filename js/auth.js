@@ -228,8 +228,25 @@
       const [budget,setBudget,v10]=usePersistedState("fizjo-budget",{},dataReady);
       const [machines,setMachines,v11]=usePersistedState("fizjo-machines",[],dataReady);
       const [wealth,setWealth,v12]=usePersistedState("fizjo-wealth",emptyWealth(),dataReady);
-      const [dark,setDark]=useState(false);
-      const [demo,setDemo]=useState(false);
+      // po przełączeniu trybu demo apka wczytuje się od nowa; ciemny wygląd przechodzi razem z nią
+      const [dark,setDark]=useState(()=>{try{const d=sessionStorage.getItem("fizjo-dark");sessionStorage.removeItem("fizjo-dark");return d==="1";}catch{return false;}});
+      // Tryb demo (demo.js): najpierw musi się zapisać ostatnia prawdziwa zmiana, potem pełne wczytanie od nowa, żeby w pamięci nie zostało nic z drugiego trybu
+      const [demoBusy,setDemoBusy]=useState(false);
+      const switchDemo=()=>{
+        if(demoBusy)return;
+        if(FZ_DEMO&&!window.confirm("Wyłączyć tryb demo? Pokażą się prawdziwe dane."))return;   // przypadkowe dotknięcie paska nie odsłania pacjentów
+        setDemoBusy(true);
+        const go=n=>{
+          if(_savingCount>0&&n<40){setTimeout(()=>go(n+1),250);return;}
+          if(!FZ_DEMO&&(_savingCount>0||_failingKeys.size>0)){setDemoBusy(false);window.alert("Ostatnia zmiana jeszcze się nie zapisała. Sprawdź internet i włącz demo za chwilę.");return;}
+          try{
+            if(FZ_DEMO)localStorage.removeItem(FZ_DEMO_KEY);else localStorage.setItem(FZ_DEMO_KEY,"1");
+            sessionStorage.setItem("fizjo-dark",dark?"1":"");
+          }catch{setDemoBusy(false);window.alert("Ta przeglądarka nie pozwala zapamiętać trybu demo.");return;}
+          window.location.reload();
+        };
+        setTimeout(()=>go(0),500);   // zapis rusza 0,3 s po zmianie
+      };
 
       // Jednorazowe czyszczenie: klucz Anthropic API nie jest trzymany w bazie (skaner paragonów usunięty)
       // — usuń stary, jeśli został zapisany wcześniej
@@ -346,7 +363,7 @@
       // Codzienna kopia w bazie (7 miejsc według dnia tygodnia, nadpisywane co tydzień) — chroni przed błędem apki i pomyłką
       const allLoaded=!!(v1&&v2&&v3&&v4&&v5&&v6&&v7&&v8&&v9&&v10&&v11&&v12);
       React.useEffect(()=>{
-        if(!dataReady||!allLoaded)return;
+        if(FZ_DEMO||!dataReady||!allLoaded)return;   // demo nie robi kopii i nie oznacza dzisiejszej jako zrobionej
         if((visits||[]).length===0&&(patients||[]).length===0)return;   // pusty stan nigdy nie nadpisuje dobrych kopii
         const today=todayLocal();
         try{if(localStorage.getItem("fizjo-snap-last")===today)return;}catch{}
@@ -371,7 +388,7 @@
         return all;
       };
       const sec={
-        state:cryptoState,
+        state:FZ_DEMO?"on":cryptoState,
         prepare:(pass)=>czCreateMeta(pass),
         enable:async(pass,onProgress,opts)=>{const all=await withSnaps();const r=await czEnable(pass,()=>all,onProgress,opts);setCryptoState("on");return r;},
         disable:async(onProgress)=>{const all=await withSnaps();await czDisable(()=>all,onProgress);setCryptoState("off");return true;},
@@ -393,7 +410,7 @@
         const last=settings&&settings.lastBackupAt?new Date(settings.lastBackupAt).getTime():0;
         const days=last?Math.floor((Date.now()-last)/86400000):null;
         if(days!==null&&days<7)return;
-        try{if(localStorage.getItem("fizjo-backup-snooze")===todayLocal())return;}catch{}
+        try{if(fzStore.getItem("fizjo-backup-snooze")===todayLocal())return;}catch{}
         reminderShown.current=true;
         setBackupAgeDays(days);
         setShowBackupBanner(true);
@@ -415,10 +432,15 @@
         <span style={{fontWeight:700,fontSize:13,color:"#1C2B3A"}}>💾 {backupAgeDays===null?"Nie pobrano jeszcze kopii zapasowej.":"Ostatnia kopia sprzed "+backupAgeDays+" dni."}</span>
         <div style={{display:"flex",gap:8}}>
           <button onClick={exportData} style={{background:"#1C2B3A",border:"none",borderRadius:8,padding:"6px 12px",fontSize:12,fontWeight:700,color:"#fff",cursor:"pointer",fontFamily:"inherit"}}>Pobierz</button>
-          <button onClick={()=>{setShowBackupBanner(false);try{localStorage.setItem("fizjo-backup-snooze",todayLocal());}catch{}}} style={{background:"transparent",border:"none",fontSize:18,cursor:"pointer",color:"#1C2B3A"}}>×</button>
+          <button onClick={()=>{setShowBackupBanner(false);try{fzStore.setItem("fizjo-backup-snooze",todayLocal());}catch{}}} style={{background:"transparent",border:"none",fontSize:18,cursor:"pointer",color:"#1C2B3A"}}>×</button>
         </div>
       </div>;
-      return <DarkCtx.Provider value={dark}><DemoCtx.Provider value={demo}>
+      const demoBar=FZ_DEMO&&<div style={{background:"#5B4BC4",color:"#fff",padding:"8px 16px",display:"flex",justifyContent:"space-between",alignItems:"center",gap:8}}>
+        <span style={{fontWeight:700,fontSize:13}}>Tryb demo, wymyślone dane</span>
+        <button onClick={switchDemo} disabled={demoBusy} style={{background:"#fff",border:"none",borderRadius:8,padding:"6px 12px",fontSize:12,fontWeight:700,color:"#5B4BC4",cursor:"pointer",fontFamily:"inherit"}}>Wyłącz</button>
+      </div>;
+      // DemoCtx zostaje wyłączony: dane w demo są wymyślone, więc nie trzeba ich zasłaniać i wszystko da się klikać
+      return <DarkCtx.Provider value={dark}><DemoCtx.Provider value={false}>
       <MachinesCtx.Provider value={{machines,setMachines}}>
       <FinancesCtx.Provider value={{finances,setFinances}}>
       <RentalsCtx.Provider value={{rentals,setRentals}}>
@@ -439,7 +461,7 @@
           {loadFail.length>0&&<div style={{position:"fixed",top:0,left:"50%",transform:"translateX(-50%)",width:"100%",maxWidth:480,background:"#E05C5C",zIndex:10001,padding:"10px 16px"}}>
             <span style={{fontWeight:700,fontSize:13,color:"#fff"}}>⚠️ Nie udało się wczytać części danych. Zmiany w tej części nie będą zapisane. Próbuję ponownie…</span>
           </div>}
-          <AppWithSync visits={visits} setVisits={setVisits} patients={patients} setPatients={setPatients} rentals={rentals} setRentals={setRentals} finances={finances} setFinances={setFinances} stock={stock} setStock={setStock} nfzCases={nfzCases} setNfzCases={setNfzCases} todos={todos} setTodos={setTodos} events={events} setEvents={setEvents} dark={dark} setDark={setDark} settings={settings} setSettings={setSettings} exportData={exportData} importData={importData} demo={demo} setDemo={setDemo} budget={budget} setBudget={setBudget} machines={machines} setMachines={setMachines} wealth={wealth} setWealth={setWealth} rentalsLoaded={v3} financesLoaded={v4} topBar={backupBar}/>
+          <AppWithSync visits={visits} setVisits={setVisits} patients={patients} setPatients={setPatients} rentals={rentals} setRentals={setRentals} finances={finances} setFinances={setFinances} stock={stock} setStock={setStock} nfzCases={nfzCases} setNfzCases={setNfzCases} todos={todos} setTodos={setTodos} events={events} setEvents={setEvents} dark={dark} setDark={setDark} settings={settings} setSettings={setSettings} exportData={exportData} importData={importData} demo={FZ_DEMO!==demoBusy} setDemo={switchDemo} budget={budget} setBudget={setBudget} machines={machines} setMachines={setMachines} wealth={wealth} setWealth={setWealth} rentalsLoaded={v3} financesLoaded={v4} topBar={<>{demoBar}{backupBar}</>}/>
         </div>
       </DurCtx.Provider></SecCtx.Provider></StockCtx.Provider></RentalsCtx.Provider></FinancesCtx.Provider></MachinesCtx.Provider>
       </DemoCtx.Provider></DarkCtx.Provider>;

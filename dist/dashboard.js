@@ -209,7 +209,7 @@ function MiniCalendar(_ref) {
   // Zajęcia dzieci są osobno od reszty dnia (nie mieszają się z Twoimi wpisami). Włączenie/wyłączenie pamiętane na tym urządzeniu.
   var _useState11 = useState(function () {
       try {
-        return localStorage.getItem("fizjo-show-kids") !== "0";
+        return fzStore.getItem("fizjo-show-kids") !== "0";
       } catch (_unused) {
         return true;
       }
@@ -225,7 +225,7 @@ function MiniCalendar(_ref) {
     return setShowKids(function (v) {
       var n = !v;
       try {
-        localStorage.setItem("fizjo-show-kids", n ? "1" : "0");
+        fzStore.setItem("fizjo-show-kids", n ? "1" : "0");
       } catch (_unused2) {}
       return n;
     });
@@ -233,7 +233,7 @@ function MiniCalendar(_ref) {
   // Widok kalendarza: miesiąc (jak dotąd), tydzień (oś godzin) albo agenda (lista najbliższych dni). Wybór pamiętany na tym urządzeniu.
   var _useState15 = useState(function () {
       try {
-        var v = localStorage.getItem("fizjo-cal-view");
+        var v = fzStore.getItem("fizjo-cal-view");
         return v === "week" || v === "agenda" ? v : "month";
       } catch (_unused3) {
         return "month";
@@ -245,7 +245,7 @@ function MiniCalendar(_ref) {
   var changeView = function changeView(v) {
     setView(v);
     try {
-      localStorage.setItem("fizjo-cal-view", v);
+      fzStore.setItem("fizjo-cal-view", v);
     } catch (_unused4) {}
   };
   var wide = useCalWide();
