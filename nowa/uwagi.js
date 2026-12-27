@@ -10,7 +10,6 @@ const NAZO = {
   model: "model sprzętu",
   majKat: "rodzaje w majątku",
   szynaU: "ustawienia szyny",
-  wolne: "Wolne",
   wypozyczenie: "karta wypożyczenia",
   popraw: "popraw dane wypożyczenia",
   wplata: "wpłata",

@@ -510,7 +510,6 @@ const OKNA = {
   zalegle: OZalegle,
   rozlicz: ORozlicz,
   zrobic: OZrobic,
-  wolne: OWolne,
   wypozyczenie: OWyp,
   popraw: OPopraw,
   wplata: OWplata,

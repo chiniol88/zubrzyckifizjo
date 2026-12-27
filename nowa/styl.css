@@ -334,7 +334,6 @@ input[type=date]::-webkit-calendar-picker-indicator,input[type=time]::-webkit-ca
 .kolko{position:relative;flex:none;display:grid;place-items:center;width:27px;height:27px;border-radius:99px;box-shadow:inset 0 0 0 1.8px var(--x2);transition:.2s}.kolko:before{content:"";position:absolute;inset:-9px}.kolko .i{width:16px;height:16px;stroke-width:2.4;opacity:0}
 .zrobione{opacity:.45}.zrobione .kolko,.kolko:active{background:var(--ok);box-shadow:none;color:var(--p)}.zrobione .kolko .i{opacity:1}
 .zro-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px;padding:10px 0}
-.powiedz{padding:14px 16px 16px;border-radius:var(--r2);background:var(--p2)}.powiedz p{margin-top:6px;font-size:16.5px;line-height:1.5}.powiedz b{color:var(--cr)}
 .ok-arkusz .cicho{margin:-4px 0}
 
 /* pacjenci */

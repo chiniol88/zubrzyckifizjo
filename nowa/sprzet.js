@@ -136,16 +136,7 @@ function Sprzet() {
     l = listaW(s, dz, pod);
   return /*#__PURE__*/React.createElement(Ekran, {
     tyt: "Sprz\u0119t",
-    kl: "ekk",
-    prawo: /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("button", {
-      type: "button",
-      className: "plk",
-      onClick: e => otworz("wolne", {}, e)
-    }, "Wolne"), /*#__PURE__*/React.createElement("button", {
-      type: "button",
-      className: "plk on",
-      onClick: e => otworz("nowe", {}, e)
-    }, "Nowe"))
+    kl: "ekk"
   }, /*#__PURE__*/React.createElement("div", {
     className: "dzw",
     role: "radiogroup",
