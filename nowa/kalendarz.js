@@ -298,7 +298,7 @@ function Kalendarz({
   }, !komp && /*#__PURE__*/React.createElement(Ikp, {
     ik: mies ? "x" : "l",
     op: "Wr\xF3\u0107",
-    onClick: () => zoom(-1)
+    onClick: () => kal.prosto ? wroc() : zoom(-1)
   }), /*#__PURE__*/React.createElement("h1", null, /*#__PURE__*/React.createElement("button", {
     type: "button",
     onClick: () => sk !== "miesiac" && zoom(-1)

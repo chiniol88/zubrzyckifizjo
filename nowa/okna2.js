@@ -203,8 +203,8 @@ function OOkres({
     set: x => set({
       doc: x
     }),
-    o: DOK,
-    op: "Paragon albo faktura"
+    o: DOKW,
+    op: "Paragon, faktura albo nic"
   })), /*#__PURE__*/React.createElement("div", {
     className: "pola"
   }, !zero && /*#__PURE__*/React.createElement(Pole, {
@@ -395,8 +395,8 @@ function OWplataPopraw({
     set: x => set({
       doc: x
     }),
-    o: DOK,
-    op: "Paragon albo faktura"
+    o: DOKW,
+    op: "Paragon, faktura albo nic"
   }), /*#__PURE__*/React.createElement("div", {
     className: "pola"
   }, /*#__PURE__*/React.createElement(Pole, {

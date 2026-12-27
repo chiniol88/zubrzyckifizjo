@@ -806,7 +806,7 @@ function Apka() {
       }
     };
     return {
-      pulpit: lp(() => L.zrobic(s).length),
+      pulpit: lp(() => L.zrobicP(s).length),
       sprzet: lp(() => L.aktywne(s).filter(r => !r.reserved && (!r.renewable || r.plannedReturn) && L.odbior(r) === T).length),
       finanse: lp(() => L.zalegle(s).filter(z => z.po).length),
       magazyn: lp(() => L.wszUwagi(s).length)
@@ -833,7 +833,7 @@ function Apka() {
       }
     },
     dodaj = e => otworz("dodaj", {
-      data: kal.sk === "dzien" && (komp || kal.rozw) ? kal.sel : undefined
+      data: tab === "pulpit" && !komp && kal.sel >= T || kal.sk === "dzien" && (komp || kal.rozw) ? kal.sel : undefined
     }, e);
   const styl = {};
   Object.keys(q).forEach(k => {

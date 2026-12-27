@@ -81,7 +81,7 @@ const RODZAJE = ["cpm", "wozek", "balkonik", "ambonka"];
 const KAUCJA = 0, CENA = { wozek: 100, balkonik: 70, ambonka: 100, wizyta: 230 };
 const cenaSzyny = dni => 450 + Math.ceil(Math.max(0, dni - 14) / 7) * 200;
 const ZRODLA = { reklama: ["Reklama", "mega", "b"], organicznie: ["Internet", "glob", "s4"], szpital: ["Szpital", "krzyz", "s3"], polecenie: ["Polecenie", "uscisk", "kw"] };
-const JAK = ["Gotówka", "Przelew", "BLIK"], JAK0 = JAK[0], DOK = ["Paragon", "Faktura"];
+const JAK = ["Gotówka", "Przelew", "BLIK"], JAK0 = JAK[0], DOK = ["Paragon", "Faktura"], DOKW = [...DOK, ["", "Nic"]];   // „Nic”: wpłata bez dokumentu
 const NIEZMIENNE_OD = "2026-11-09";   // od tego dnia transport jest osobną pozycją
 
 const L = {
@@ -260,7 +260,7 @@ const A = {
   skad: (s, d) => A.ust(s, { skad: { ...(s.settings.skad || {}), [d]: L.skad(s, d) === "praca" ? "dom" : "praca" } }),
   odhacz: (s, k) => A.ust(s, { odhaczone: { ...(s.settings.odhaczone || {}), [k]: T } }),
   wplata: (s, z, poz, x) => {
-    const d = (x && x.data) || T, jak = (x && x.jak) || JAK0, dok = (x && x.dok) || "Paragon", dopl = {}, fin = [], wpis = (src, kat, kw, op) => fin.push({ id: nid(), sourceId: src, date: d, type: "przychód", category: kat, amount: kw, description: op, how: jak, doc: dok });
+    const d = (x && x.data) || T, jak = (x && x.jak) || JAK0, dok = x && x.dok !== undefined ? x.dok : "Paragon", dopl = {}, fin = [], wpis = (src, kat, kw, op) => fin.push({ id: nid(), sourceId: src, date: d, type: "przychód", category: kat, amount: kw, description: op, how: jak, doc: dok });
     if (z.v) { if ((s.visits.find(v => v.id === z.v.id) || { paid: true }).paid) return s; wpis("visit-" + z.v.id, "Wizyta", poz[0].kw, "Wizyta – " + z.kto); return { ...s, visits: zmienW(s.visits, z.v.id, { paid: true }), finances: fin.concat(s.finances) }; }
     const rentals = zmienW(s.rentals, z.r.id, r => {
       let n = { ...r }; const op = (co, dz) => opisWyp(co, r, dz);

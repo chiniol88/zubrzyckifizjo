@@ -22,6 +22,8 @@ Object.values(PALETY).forEach(q => {
 /* znaki 20 x 20, jedna kreska */
 const IK = {
   l: "M12.500 4.500L7 10l5.500 5.500",
+  rozwin: "M12 4h4v4M8 16H4v-4M16 4l-5 5M4 16l5-5",
+  pin: "M10 17s5-4.700 5-8.500a5 5 0 00-10 0C5 12.300 10 17 10 17zM10 10a1.600 1.600 0 100-3.200 1.600 1.600 0 000 3.200z",
   p: "M7.500 4.500L13 10l-5.500 5.500",
   plus: "M10 4v12M4 10h12",
   minus: "M4 10h12",

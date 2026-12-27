@@ -60,7 +60,12 @@ function Sprzet() {
     }, e)
   });
   return /*#__PURE__*/React.createElement(Ekran, {
-    tyt: "Sprz\u0119t"
+    tyt: "Sprz\u0119t",
+    prawo: /*#__PURE__*/React.createElement("button", {
+      type: "button",
+      className: "plk",
+      onClick: e => otworz("wolne", {}, e)
+    }, "Wolne")
   }, l.length ? gr.map(g => {
     const q = l.filter(x => x.gr === g);
     return q.length ? /*#__PURE__*/React.createElement("section", {
@@ -759,8 +764,8 @@ function OWplata({
   }), /*#__PURE__*/React.createElement(Seg, {
     v: dok,
     set: setDok,
-    o: DOK,
-    op: "Paragon albo faktura"
+    o: DOKW,
+    op: "Paragon, faktura albo nic"
   }), /*#__PURE__*/React.createElement("div", {
     className: "pola"
   }, /*#__PURE__*/React.createElement(Pole, {
@@ -859,8 +864,8 @@ function OPrzedluz({
       ...z,
       dok: x
     }),
-    o: DOK,
-    op: "Paragon albo faktura"
+    o: DOKW,
+    op: "Paragon, faktura albo nic"
   }));
 }
 function OPrzedlPopraw({
@@ -880,7 +885,7 @@ function OPrzedlPopraw({
       due: String(e.amountDue || ""),
       wpl: String(e.amountPaid || ""),
       data: e.paidDate || T,
-      dok: e.doc || "Paragon",
+      dok: e.doc || (+e.amountPaid ? "" : "Paragon"),
       note: e.notes || ""
     }),
     set = q => setV(x => ({
@@ -962,8 +967,8 @@ function OPrzedlPopraw({
     set: x => set({
       dok: x
     }),
-    o: DOK,
-    op: "Paragon albo faktura"
+    o: DOKW,
+    op: "Paragon, faktura albo nic"
   }), /*#__PURE__*/React.createElement("button", {
     type: "button",
     className: "usun",
@@ -1597,8 +1602,8 @@ function ONowe({
     set: x => set({
       dok: x
     }),
-    o: DOK,
-    op: "Paragon albo faktura"
+    o: DOKW,
+    op: "Paragon, faktura albo nic"
   })), /*#__PURE__*/React.createElement(Pole, {
     l: "Do potwierdzenia"
   }, /*#__PURE__*/React.createElement(Przel, {
