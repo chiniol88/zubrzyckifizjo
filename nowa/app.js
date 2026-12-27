@@ -324,7 +324,7 @@ function OSzukaj({
       const i = ro(t).indexOf(ro(q.trim()));
       return i < 0 || !q.trim() ? t : /*#__PURE__*/React.createElement(React.Fragment, null, t.slice(0, i), /*#__PURE__*/React.createElement("mark", null, t.slice(i, i + q.trim().length)), t.slice(i + q.trim().length));
     },
-    nic = w && !w.os.length && !w.wyp.length && !w.szt.length && !w.kal.length;
+    nic = w && !w.os.length && !w.wyp.length && !w.szt.length && !w.kal.length && !w.wn.length;
   const G = ({
     t,
     l,
@@ -401,7 +401,7 @@ function OSzukaj({
         tlo: "t"
       }),
       t: zn(L.kod(s, r)),
-      d: r.patientName + ", " + wierszWyp(s, r).pd,
+      d: r.patientName + ", " + (r.status === "zakończone" ? "zakończone " + F.dm(L.koniec(r)) : wierszWyp(s, r).pd),
       onClick: e => otworz("wypozyczenie", {
         id: r.id
       }, e)
@@ -436,6 +436,21 @@ function OSzukaj({
       })),
       t: zn(x.kto),
       d: [x.op, F.dz(x.d), x.t].filter(Boolean).join(", "),
+      onClick: e => otworzWpis(x, otworz, e)
+    })
+  }), /*#__PURE__*/React.createElement(G, {
+    t: "Wizyty i wpisy",
+    l: w.wn,
+    f: (x, i) => /*#__PURE__*/React.createElement(Wiersz, {
+      key: x.k,
+      i: i,
+      l: /*#__PURE__*/React.createElement("span", {
+        className: "ikc"
+      }, /*#__PURE__*/React.createElement(Ik, {
+        n: "kal"
+      })),
+      t: zn(x.kto),
+      d: /*#__PURE__*/React.createElement(React.Fragment, null, F.dm(x.d), x.t ? ", " + x.t : "", x.op ? /*#__PURE__*/React.createElement(React.Fragment, null, ", ", zn(x.op)) : null),
       onClick: e => otworzWpis(x, otworz, e)
     })
   })));
@@ -500,6 +515,13 @@ const OKNA = {
   popraw: OPopraw,
   wplata: OWplata,
   przedluz: OPrzedluz,
+  przedlPopraw: OPrzedlPopraw,
+  historia: OHistoria,
+  promocja: OPromocja,
+  modele: OModele,
+  model: OModel,
+  majKat: OMajKat,
+  szynaU: OSzynaU,
   termin: OTermin,
   zwrot: OZwrot,
   sms: OSms,

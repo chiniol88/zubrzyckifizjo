@@ -138,6 +138,112 @@ function Pacjenci() {
     onClick: () => setArch(true)
   }, "Poka\u017C, ", ar.length))));
 }
+const cpmO = c => [c.thigh ? "udo " + c.thigh : "", c.shank ? "podudzie " + c.shank : ""].filter(Boolean).join(", ") + " cm";
+/* ustawienia szyny: z wypożyczeń i dopisane ręcznie */
+function OSzynaU({
+  o
+}) {
+  const {
+      s,
+      act,
+      pytaj,
+      say,
+      otworz
+    } = useA(),
+    p = useRzecz(o, L.os(s, o.p.id)),
+    l = p ? cpmEntries(p, s.rentals) : [],
+    [v, setV] = useState({
+      brand: (l[0] || {}).brand || "",
+      thigh: "",
+      shank: "",
+      date: T
+    }),
+    set = q => setV({
+      ...v,
+      ...q
+    });
+  if (!p) return null;
+  const zap = () => {
+    const c = cpmPack(v, null);
+    if (!c || !c.brand) {
+      say(c ? "Wybierz markę" : "Wpisz udo albo podudzie", "dzwonek");
+      return;
+    }
+    if (act("osoba", [{
+      id: p.id,
+      cpmLog: (Array.isArray(p.cpmLog) ? p.cpmLog : []).concat({
+        id: nid(),
+        date: v.date,
+        ...c
+      })
+    }], "Zapisane")) set({
+      thigh: "",
+      shank: ""
+    });
+  };
+  return /*#__PURE__*/React.createElement(Arkusz, {
+    o: o,
+    tyt: "Ustawienia szyny, " + F.nazw(p.name),
+    stopka: /*#__PURE__*/React.createElement(Btn, {
+      onClick: zap
+    }, "Zapisz")
+  }, /*#__PURE__*/React.createElement(Seg, {
+    v: v.brand,
+    set: x => set({
+      brand: x
+    }),
+    o: CPM_BRANDS,
+    op: "Marka szyny"
+  }), /*#__PURE__*/React.createElement("div", {
+    className: "dwa"
+  }, [["thigh", "Udo"], ["shank", "Podudzie"]].map(([f, n]) => /*#__PURE__*/React.createElement("label", {
+    key: f,
+    className: "cm"
+  }, /*#__PURE__*/React.createElement("span", null, n), /*#__PURE__*/React.createElement("input", {
+    inputMode: "numeric",
+    value: v[f],
+    placeholder: "\u2014",
+    "aria-label": n + " w centymetrach",
+    onChange: e => set({
+      [f]: cpmDigits(e.target.value)
+    })
+  }), /*#__PURE__*/React.createElement("small", null, "cm")))), /*#__PURE__*/React.createElement("div", {
+    className: "pola"
+  }, /*#__PURE__*/React.createElement(Pole, {
+    l: "Dzie\u0144"
+  }, /*#__PURE__*/React.createElement(WybDat, {
+    v: v.date,
+    set: x => set({
+      date: x
+    }),
+    op: "pomiar"
+  }))), l.length > 0 && /*#__PURE__*/React.createElement("div", {
+    className: "lista"
+  }, l.map((x, i) => /*#__PURE__*/React.createElement(Wiersz, {
+    key: x.key,
+    i: i,
+    t: cpmO(x),
+    d: [x.brand, F.dm(x.date), x.src === "karta" ? "" : "wypożyczenie"].filter(Boolean).join(", "),
+    onClick: x.rentalId ? e => otworz("wypozyczenie", {
+      id: x.rentalId
+    }, e) : undefined,
+    akcja: x.src === "karta" ? /*#__PURE__*/React.createElement(Ikp, {
+      ik: "kosz",
+      className: "cichy",
+      op: "Usuń, " + F.dm(x.date),
+      onClick: () => pytaj({
+        t: "Usunąć ten wpis?",
+        op: cpmO(x) + ", " + F.dm(x.date),
+        fn: () => act("osoba", [{
+          id: p.id,
+          cpmLog: p.cpmLog.filter(c => !c || c.id !== x.id)
+        }], "Usunięte")
+      })
+    }) : /*#__PURE__*/React.createElement("span", {
+      className: "ikp pusty"
+    })
+  }))));
+}
 function OPacjent({
   o
 }) {
@@ -158,8 +264,9 @@ function OPacjent({
     not = byl.find(v => v.notes),
     wyp = s.rentals.filter(r => r.patientId === p.id).sort((a, b) => b.startDate.localeCompare(a.startDate)),
     akt = wyp.filter(r => r.status === "aktywne"),
-    cpm = (wyp.find(r => r.cpm && r.cpm.thigh) || {}).cpm;
-  const moje = new Set(wiz.map(v => "visit-" + v.id)),
+    cpm = CPM_BRANDS.map(b => cpmLast(cpmEntries(p, s.rentals), b)).filter(Boolean);
+  const odK = byl.map(v => v.date).concat(wyp.map(r => r.startDate), s.nfz.filter(n => n.patientId === p.id).map(n => n.orderDate)).filter(d => d && d <= T).sort()[0],
+    moje = new Set(wiz.map(v => "visit-" + v.id)),
     nf = s.nfz.filter(n => n.patientId === p.id),
     rucz = !byl.length && !wyp.length && !nf.length,
     zap = suma(s.finances, f => moje.has(f.sourceId) || (L.wypDla(s, f) || {}).patientId === p.id ? f.amount : 0),
@@ -251,7 +358,7 @@ function OPacjent({
     onClick: e => otworz(v.date <= T ? "powizycie" : "wizytaK", {
       id: v.id
     }, e)
-  }, /*#__PURE__*/React.createElement("span", null, /*#__PURE__*/React.createElement("b", null, "Wizyta"), /*#__PURE__*/React.createElement("small", null, F.dz(v.date), ", ", v.time)), /*#__PURE__*/React.createElement("em", null, F.zg(v.price)))))), /*#__PURE__*/React.createElement("section", null, /*#__PURE__*/React.createElement("h3", {
+  }, /*#__PURE__*/React.createElement("span", null, /*#__PURE__*/React.createElement("b", null, "Wizyta"), /*#__PURE__*/React.createElement("small", null, F.dz(v.date), ", ", wizG(v))), /*#__PURE__*/React.createElement("em", null, F.zg(v.price)))))), /*#__PURE__*/React.createElement("section", null, /*#__PURE__*/React.createElement("h3", {
     className: "gr"
   }, "Dane"), /*#__PURE__*/React.createElement("div", {
     className: "pola"
@@ -268,11 +375,22 @@ function OPacjent({
     op: "Jak doj\u015B\u0107"
   })), p.birthday && /*#__PURE__*/React.createElement(Pole, {
     l: "Urodziny"
-  }, +p.birthday.slice(8), " ", MIESD[+p.birthday.slice(5, 7) - 1], ", ", wiek, " ", odm(wiek, "rok", "lata", "lat")), cpm && /*#__PURE__*/React.createElement(Pole, {
-    l: "Szyna"
-  }, "udo ", cpm.thigh, ", podudzie ", cpm.shank, " cm"), /*#__PURE__*/React.createElement(Pole, {
+  }, +p.birthday.slice(8), " ", MIESD[+p.birthday.slice(5, 7) - 1], ", ", wiek, " ", odm(wiek, "rok", "lata", "lat")), !p.anonymized && /*#__PURE__*/React.createElement(Pole, {
+    l: "Ustawienia szyny"
+  }, /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    className: "lnk",
+    "data-od": "",
+    onClick: e => otworz("szynaU", {
+      id: p.id
+    }, e)
+  }, cpm.length ? cpm.map(c => (cpm.length > 1 ? c.brand + ": " : "") + cpmO(c)).join("; ") : "dopisz")), /*#__PURE__*/React.createElement(Pole, {
     l: "Razem zap\u0142acone"
-  }, /*#__PURE__*/React.createElement("b", null, F.zl(zap))), /*#__PURE__*/React.createElement(Pole, {
+  }, /*#__PURE__*/React.createElement("b", null, F.zl(zap))), byl.length > 0 && /*#__PURE__*/React.createElement(Pole, {
+    l: "Wizyty"
+  }, byl.length, ", \u015Brednio ", F.zl(suma(byl, v => +v.price || 0) / byl.length)), odK && /*#__PURE__*/React.createElement(Pole, {
+    l: "Klient od"
+  }, F.miesR(odK.slice(0, 7)).toLowerCase()), /*#__PURE__*/React.createElement(Pole, {
     l: "Telefon"
   }, p.phone ? /*#__PURE__*/React.createElement("a", {
     href: "tel:" + p.phone.replace(/\s/g, "")
@@ -598,6 +716,49 @@ function Kolko({
 }
 
 /* wizyty */
+const GodzW = ({
+  v,
+  set
+}) => {
+  const {
+      s
+    } = useA(),
+    dl = L.dlugo(s, "visit");
+  return /*#__PURE__*/React.createElement(GodzOdDo, {
+    a: v.allDay ? "" : v.time,
+    b: v.allDay ? "" : v.endTime,
+    pusta: true,
+    min: dl,
+    set: (a, b) => set(a ? {
+      allDay: false,
+      time: a,
+      endTime: b || doGodz("", "", a, dl)
+    } : {
+      allDay: true,
+      time: "",
+      endTime: ""
+    })
+  });
+};
+const RodzW = ({
+  v,
+  set
+}) => /*#__PURE__*/React.createElement(Pole, {
+  l: "Rodzaj"
+}, /*#__PURE__*/React.createElement("span", {
+  className: "wyb-m"
+}, /*#__PURE__*/React.createElement("select", {
+  className: "wpis",
+  value: v,
+  "aria-label": "Rodzaj wizyty",
+  onChange: e => set(e.target.value)
+}, (VISIT_TYPES.includes(v) ? [] : [v]).concat(VISIT_TYPES).map(x => /*#__PURE__*/React.createElement("option", {
+  key: x,
+  value: x
+}, x))), /*#__PURE__*/React.createElement(Ik, {
+  n: "dol"
+})));
+const wizG = v => v.allDay || !v.time ? "cały dzień" : v.time;
 function OPoWizycie({
   o
 }) {
@@ -611,7 +772,7 @@ function OPoWizycie({
     v = useRzecz(o, s.visits.find(x => x.id === o.p.id)),
     [n, setN] = useState(v && v.notes || ""),
     [wp, setWp] = useState(true),
-    [jak, setJak] = useState("Gotówka"),
+    [jak, setJak] = useState(JAK0),
     nd = v && dod(v.date, 7),
     jest = v && s.visits.find(x => x.patientId === v.patientId && x.date > v.date && x.status === "zaplanowana"),
     [nas, setNas] = useState(true),
@@ -656,11 +817,9 @@ function OPoWizycie({
   }), /*#__PURE__*/React.createElement(Ptak, {
     v: wp,
     set: setWp
-  }, "Wp\u0142ata ", F.zg(v.price)), wp && /*#__PURE__*/React.createElement(Seg, {
+  }, "Wp\u0142ata ", F.zg(v.price)), wp && /*#__PURE__*/React.createElement(JakZ, {
     v: jak,
-    set: setJak,
-    o: JAK,
-    op: "Jak zap\u0142aci\u0142"
+    set: setJak
   }), jest ? /*#__PURE__*/React.createElement("p", {
     className: "cicho"
   }, "Nast\u0119pna wizyta ", F.dz(jest.date), ", ", jest.time) : /*#__PURE__*/React.createElement(Ptak, {
@@ -704,6 +863,9 @@ function OWizyta({
     [f, setF] = useState(v && {
       date: v.date,
       time: v.time,
+      endTime: v.endTime || (v.allDay ? "" : doGodz("", "", v.time, L.dlugo(s, "visit"))),
+      allDay: !!v.allDay,
+      type: v.type,
       price: String(v.price),
       notes: v.notes || ""
     }),
@@ -713,7 +875,8 @@ function OWizyta({
     }));
   if (!v) return null;
   const p = L.os(s, v.patientId),
-    zm = f.date !== v.date || f.time !== v.time || f.price !== String(v.price) || f.notes !== (v.notes || ""),
+    f0 = useRef(f),
+    zm = Object.keys(f).some(k => f[k] !== f0.current[k]),
     dal = s.visits.filter(x => x.patientId === v.patientId && x.status === "zaplanowana" && x.date > v.date).length,
     us = d => {
       act("wizytaUsun", [v.id, d], d ? "Wizyty usunięte" : "Wizyta usunięta");
@@ -729,12 +892,11 @@ function OWizyta({
     stopka: /*#__PURE__*/React.createElement(Btn, {
       disabled: !zm,
       onClick: () => {
-        if (act("wizyta", [v.id, {
-          ...f,
-          ...(v.endTime && f.time !== v.time ? {
-            endTime: doGodz(v.time, v.endTime, f.time, L.dlugo(s, "visit"))
-          } : {})
-        }], "Zapisane")) zamknij(o.id);
+        const c = {};
+        Object.keys(f).forEach(k => {
+          if (f[k] !== f0.current[k]) c[k] = f[k];
+        });
+        if (act("wizyta", [v.id, c], "Zapisane")) zamknij(o.id);
       }
     }, "Zapisz")
   }, /*#__PURE__*/React.createElement("div", {
@@ -751,14 +913,15 @@ function OWizyta({
       date: x
     }),
     op: "wizyta"
-  })), /*#__PURE__*/React.createElement(Pole, {
-    l: "Godzina"
-  }, /*#__PURE__*/React.createElement(Godz, {
-    v: f.time,
+  })), /*#__PURE__*/React.createElement(GodzW, {
+    v: f,
+    set: set
+  }), /*#__PURE__*/React.createElement(RodzW, {
+    v: f.type,
     set: x => set({
-      time: x
+      type: x
     })
-  })), /*#__PURE__*/React.createElement(Pole, {
+  }), /*#__PURE__*/React.createElement(Pole, {
     l: "Cena"
   }, /*#__PURE__*/React.createElement(Kwota, {
     v: f.price,
@@ -798,7 +961,10 @@ function OWizyta({
       osoba: p.id,
       data: T,
       godz: v.time,
-      cena: String(v.price)
+      cena: String(v.price),
+      typ: v.type,
+      caly: !!v.allDay,
+      dlugo: v.endTime && v.time ? [v.time, v.endTime] : null
     })
   }, "Powiel"), v.status === "zaplanowana" && /*#__PURE__*/React.createElement(Btn, {
     dr: true,
@@ -839,7 +1005,11 @@ function ONowaWizyta({
       miasto: "",
       zrodlo: "",
       data: o.p.data || dod(T, 1),
-      godz: o.p.godz || "16:00",
+      time: o.p.caly ? "" : o.p.godz || "16:00",
+      endTime: o.p.caly ? "" : o.p.dlugo ? doGodz(o.p.dlugo[0], o.p.dlugo[1], o.p.godz, 60) : doGodz("", "", o.p.godz || "16:00", L.dlugo(s, "visit")),
+      allDay: !!o.p.caly,
+      typ: o.p.typ || VISIT_TYPES[0],
+      notatka: "",
       cena: o.p.cena || p0 && p0.defaultPrice || "",
       ile: 1
     }),
@@ -878,10 +1048,14 @@ function ONowaWizyta({
       ulica: v.ulica,
       miasto: v.miasto,
       data: v.data,
-      godz: v.godz || "16:00",
+      godz: v.time,
+      do: v.endTime === doGodz("", "", v.time, L.dlugo(s, "visit")) ? "" : v.endTime,
+      caly: v.allDay,
+      typ: v.typ,
+      notatka: v.notatka,
       cena,
       ile: v.ile
-    }], v.ile > 1 ? v.ile + " " + odm(v.ile, "wizyta", "wizyty", "wizyt") + ", od " + F.dz(v.data) : "Wizyta " + F.dz(v.data) + ", " + v.godz)) zamknij(o.id);
+    }], v.ile > 1 ? v.ile + " " + odm(v.ile, "wizyta", "wizyty", "wizyt") + ", od " + F.dz(v.data) : "Wizyta " + F.dz(v.data) + ", " + (v.allDay ? "cały dzień" : v.time))) zamknij(o.id);
   };
   return /*#__PURE__*/React.createElement(Okno, {
     o: o,
@@ -907,14 +1081,15 @@ function ONowaWizyta({
     op: "wizyta"
   })), tego.length > 0 && /*#__PURE__*/React.createElement("p", {
     className: "cicho"
-  }, "Tego dnia: ", tego.map(x => F.nazw(x.kto) + (x.t ? " " + x.t : "")).join(", ")), /*#__PURE__*/React.createElement(Pole, {
-    l: "Godzina"
-  }, /*#__PURE__*/React.createElement(Godz, {
-    v: v.godz,
+  }, "Tego dnia: ", tego.map(x => F.nazw(x.kto) + (x.t ? " " + x.t : "")).join(", ")), /*#__PURE__*/React.createElement(GodzW, {
+    v: v,
+    set: set
+  }), /*#__PURE__*/React.createElement(RodzW, {
+    v: v.typ,
     set: x => set({
-      godz: x
+      typ: x
     })
-  })), /*#__PURE__*/React.createElement(Pole, {
+  }), /*#__PURE__*/React.createElement(Pole, {
     l: "Cena"
   }, /*#__PURE__*/React.createElement(Kwota, {
     v: v.cena,
@@ -934,6 +1109,15 @@ function ONowaWizyta({
     min: 1,
     fmt: n => n === 1 ? "jedna wizyta" : n + " " + odm(n, "wizyta", "wizyty", "wizyt"),
     op: "liczba wizyt"
+  })), /*#__PURE__*/React.createElement(Pole, {
+    l: "Notatka"
+  }, /*#__PURE__*/React.createElement(Rosnie, {
+    v: v.notatka,
+    set: x => set({
+      notatka: x
+    }),
+    op: "Notatka",
+    ph: "dopisz"
   })))));
 }
 function OWydarzenie({
@@ -1153,7 +1337,12 @@ function Wozki() {
       act,
       pytaj
     } = useA(),
-    l = s.nfz.slice().sort((a, b) => (b.orderDate || "9").localeCompare(a.orderDate || "9"));
+    [kol, setKol] = useState("Najnowsze"),
+    nas = n => n.orderDate ? L.nastWniosek({
+      ...n,
+      realized: true
+    }) : "",
+    l = s.nfz.slice().sort((a, b) => kol === "Następny wniosek" ? (nas(a) || "9").localeCompare(nas(b) || "9") : (b.orderDate || "9").localeCompare(a.orderDate || "9"));
   let i = 0;
   const W = n => /*#__PURE__*/React.createElement(Wiersz, {
     key: n.id,
@@ -1163,7 +1352,9 @@ function Wozki() {
       stan: n.realized ? "pacjent" : "wolny"
     }),
     t: n.patientName,
-    d: n.orderDate ? F.dm(n.orderDate) + (n.wheelchairModel ? ", " + n.wheelchairModel : "") : n.notes || "bez daty",
+    d: /*#__PURE__*/React.createElement(React.Fragment, null, n.orderDate ? F.dm(n.orderDate) + (n.wheelchairModel ? ", " + n.wheelchairModel : "") : n.notes || "bez daty", n.hasDisabilityCert ? ", orzeczenie" : "", nas(n) ? /*#__PURE__*/React.createElement("span", {
+      className: nas(n) <= dod(T, 14) ? "nas bl" : "nas"
+    }, "nast\u0119pny wniosek ", F.dm(nas(n))) : null),
     onClick: e => otworz("nfz", {
       id: n.id
     }, e),
@@ -1185,7 +1376,12 @@ function Wozki() {
   });
   return /*#__PURE__*/React.createElement(Ekran, {
     tyt: "W\xF3zki"
-  }, l.length ? [["Otwarte", l.filter(n => !n.realized)], ["Zrealizowane", l.filter(n => n.realized)]].map(([g, m]) => m.length ? /*#__PURE__*/React.createElement("section", {
+  }, l.length > 3 && /*#__PURE__*/React.createElement(Seg, {
+    v: kol,
+    set: setKol,
+    o: ["Najnowsze", "Następny wniosek"],
+    op: "Kolejno\u015B\u0107"
+  }), l.length ? [["Otwarte", l.filter(n => !n.realized)], ["Zrealizowane", l.filter(n => n.realized)]].map(([g, m]) => m.length ? /*#__PURE__*/React.createElement("section", {
     key: g
   }, /*#__PURE__*/React.createElement("h3", {
     className: "gr"

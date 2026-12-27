@@ -241,7 +241,7 @@ function ORozlicz({
     [i, setI] = useState(0),
     [ile, setIle] = useState(0),
     [dok, setDok] = useState("Paragon"),
-    [jak, setJak] = useState("Gotówka"),
+    [jak, setJak] = useState(JAK0),
     ref = useRef(null),
     x0 = useRef(null),
     z = kol[i];
@@ -343,11 +343,9 @@ function ORozlicz({
     className: "ini"
   }, F.ini(z.kto)), /*#__PURE__*/React.createElement("h3", null, z.kto), /*#__PURE__*/React.createElement("p", null, L.zaCo(s, z)), /*#__PURE__*/React.createElement("strong", null, F.zg(z.razem)), /*#__PURE__*/React.createElement("p", {
     className: z.po ? "zle" : ""
-  }, z.po ? F.po(z.termin) : "termin " + F.dz(z.termin)), /*#__PURE__*/React.createElement(Seg, {
+  }, z.po ? F.po(z.termin) : "termin " + F.dz(z.termin)), /*#__PURE__*/React.createElement(JakZ, {
     v: jak,
-    set: setJak,
-    o: JAK,
-    op: "Jak zap\u0142aci\u0142"
+    set: setJak
   }), /*#__PURE__*/React.createElement(Seg, {
     v: dok,
     set: setDok,
@@ -369,11 +367,21 @@ function OZrobic({
   const {
       s,
       act,
-      otworz
+      otworz,
+      pytaj
     } = useA(),
     l = L.zrobic(s),
+    zro = s.todos.filter(x => x.done).reverse(),
     [t, setT] = useState(""),
-    [zn, setZn] = useState([]);
+    [zn, setZn] = useState([]),
+    [ed, setEd] = useState(null),
+    [pz, setPz] = useState(false);
+  const zapE = () => {
+    if (!ed) return;
+    const x = s.todos.find(q => q.id === ed.id);
+    if (x && ed.t.trim() && ed.t.trim() !== x.text) act("zadTxt", [ed.id, ed.t], "Zapisane");
+    setEd(null);
+  };
   const zrob = (x, e) => {
     if (x.serwis) {
       otworz("sztuka", {
@@ -385,6 +393,12 @@ function OZrobic({
     if (x.zam) {
       otworz("zamkniecie", {
         ym: x.zam
+      }, e);
+      return;
+    }
+    if (x.potw || x.mies) {
+      otworz("wypozyczenie", {
+        id: x.r.id
       }, e);
       return;
     }
@@ -447,11 +461,30 @@ function OZrobic({
     onClick: e => zrob(x, e)
   }, /*#__PURE__*/React.createElement(Ik, {
     n: "ok"
-  })), React.createElement(x.zad || x.m && !x.m.id ? "div" : "button", {
+  })), x.zad && ed && ed.id === x.zad.id ? /*#__PURE__*/React.createElement("form", {
+    className: "zro-e",
+    onSubmit: e => {
+      e.preventDefault();
+      zapE();
+    }
+  }, /*#__PURE__*/React.createElement(Wpis, {
+    v: ed.t,
+    set: q => setEd({
+      ...ed,
+      t: q
+    }),
+    op: "Tre\u015B\u0107 zadania",
+    autoFocus: true,
+    enterKeyHint: "done",
+    onBlur: zapE
+  })) : React.createElement(x.m && !x.m.id ? "div" : "button", {
     className: "zro-t",
-    ...(x.zad || x.m && !x.m.id ? {} : {
+    ...(x.m && !x.m.id ? {} : {
       type: "button",
-      onClick: e => otw(x, e)
+      onClick: e => x.zad ? setEd({
+        id: x.zad.id,
+        t: x.zad.text
+      }) : otw(x, e)
     })
   }, /*#__PURE__*/React.createElement("b", null, x.t), x.d && /*#__PURE__*/React.createElement("small", {
     className: x.po ? "zle" : ""
@@ -470,7 +503,40 @@ function OZrobic({
   })))) : /*#__PURE__*/React.createElement(Pusto, {
     t: "Wszystko zrobione",
     k: "ambonka"
-  }));
+  }), zro.length > 0 && (pz ? /*#__PURE__*/React.createElement("section", {
+    className: "zro-s"
+  }, /*#__PURE__*/React.createElement("h3", {
+    className: "gr"
+  }, "Zrobione"), /*#__PURE__*/React.createElement("div", {
+    className: "lista"
+  }, zro.map((x, i) => /*#__PURE__*/React.createElement("div", {
+    key: x.id,
+    className: "zro zrobione",
+    style: {
+      "--i": Math.min(i, 12)
+    }
+  }, /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    className: "kolko",
+    "aria-label": "Cofnij: " + x.text,
+    onClick: () => act("zadOk", [x.id])
+  }, /*#__PURE__*/React.createElement(Ik, {
+    n: "ok"
+  })), /*#__PURE__*/React.createElement("span", {
+    className: "zro-t"
+  }, /*#__PURE__*/React.createElement("b", null, x.text))))), /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    className: "usun",
+    onClick: () => pytaj({
+      t: "Usunąć zrobione?",
+      op: zro.length + " " + odm(zro.length, "zadanie", "zadania", "zadań"),
+      fn: () => act("zadCzysc", [], "Usunięte")
+    })
+  }, "Usu\u0144 zrobione")) : /*#__PURE__*/React.createElement(Btn, {
+    dr: true,
+    sz: true,
+    onClick: () => setPz(true)
+  }, "Zrobione, ", zro.length)));
 }
 
 /* Wolne: co stoi na półce, kiedy da się dowieźć i za ile; pod spodem gotowe zdanie na telefon */

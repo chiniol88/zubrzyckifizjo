@@ -26,7 +26,7 @@ const Kopia = (() => {
     const d = {}; ZB.forEach((k, i) => { if (w[nazwy[i]]) d[k] = w[nazwy[i]].d; }); return { st, d, ts: Object.fromEntries(nazwy.map(k => [k, w[k] ? w[k].ts : 0])) };
   }
   /* z pobranych wierszy robi stan apki; gdy coś jest nie tak, zgłasza błąd, zanim cokolwiek podmieni */
-  const zloz = w => { const q = w.st.zmieniona ? { s: w.d, rap: null } : naNowe(w.d), n = { ...q.s, settings: { ...q.s.settings, ...wlasne } }; return { s: A.dopisz(L.ustTypy(n)), rap: q.rap }; };
+  const zloz = w => { const q = w.st.zmieniona ? { s: dopelnij(w.d), rap: null } : naNowe(w.d), n = { ...q.s, settings: { ...q.s.settings, ...wlasne } }; return { s: A.dopisz(L.ustTypy(n)), rap: q.rap }; };
   const przyjmij = (w, z) => { stan = w.st; wBazie = w.st.zmieniona ? { ...w.d } : {}; rap = z.rap; s = z.s; Object.assign(czas, w.ts); if (!w.st.zmieniona) pobrano = teraz(); };
   const zMalych = m => { const st = m["nowa-stan"], us = m["nowa-ustawienia"]; czas["nowa-stan"] = st ? st.ts : 0; czas["nowa-ustawienia"] = us ? us.ts : 0; wlasne = { ...((us && us.d) || {}), ...brudW }; return st && st.d && st.d.v ? { ...stan0(), ...st.d } : stan0(); };
   function otworz() {

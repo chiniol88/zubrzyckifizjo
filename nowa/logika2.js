@@ -1,4 +1,7 @@
 /* Rzeczy przeniesione z obecnej apki (dziewięć grup z etapu 13). Zasady liczenia takie jak tam. */
+const naprT = f => { const o = (f.opis || "").trim(); return { date: f.data, amount: +f.koszt || 0, kind: f.rodz, notes: o, desc: f.rodz + (o ? " – " + o : "") }; };
+const przesun = (l, i, d) => { const j = i + d; if (i < 0 || j < 0 || j >= l.length) return l; const n = l.slice(); [n[i], n[j]] = [n[j], n[i]]; return n; };
+const KATM0 = { assets: [["cash", "Gotówka i konta"], ["stocks", "Inwestycje"], ["crypto", "Kryptowaluty"], ["realestate", "Nieruchomości"], ["cars", "Samochody"], ["equipment", "Sprzęt"], ["other", "Inne"]], liabilities: [["mortgage", "Kredyt na mieszkanie"], ["loan", "Pożyczka"], ["creditcard", "Karta kredytowa"], ["otherliab", "Inne"]] };
 const DL0 = { visit: 60, delivery: 30, pickup: 10, event: 60 };
 const GRUPY = { szyny: "Szyny", wozki: "Wózki", balkoniki: "Balkoniki" };
 const zrod = f => (f && f.sourceId) || "", okrSrc = (id, k) => "cycle-" + id + "-" + k;
@@ -47,6 +50,18 @@ Object.assign(L, {
   /* obłożenie szyn: typ po typie, od dodania albo pierwszego wypożyczenia, do końca wypożyczenia (nie do odbioru) */
   okresy: r => { const c = r.cycles.filter(x => !x.cancelled); if (!r.renewable || !c.length) return [[r.startDate, r.endDate || (r.status === "aktywne" ? T : r.startDate)]]; return c.map(x => { const k = dod(x.dueDate, 30); return [x.dueDate, r.status !== "aktywne" && r.endDate && k > r.endDate ? r.endDate : k]; }); },
   pojemnosc: (s, t) => { const h = (s.stock.history || []).filter(x => x.eq === t && x.from).sort((a, b) => a.from.localeCompare(b.from)), ter = L.ile(s, t); return d => { let q = null; h.forEach(x => { if (x.from <= d) q = szt0(x.qty); }); return q !== null ? q : h.length ? szt0(h[0].prev != null ? h[0].prev : h[0].qty) : ter; }; },
+  /* zakup modelu: ceny z kart, reszta sztuk po cenie modelu, a wycofane liczą się dalej */
+  zakup: (s, typ) => { const c = (s.stock.costs || {})[typ] || {}, j = +c.purchase || 0, k = s.machines.filter(m => m.type === typ), c1 = k.filter(m => !m.archived && +m.price > 0); return Math.max(0, L.ile(s, typ) - c1.length) * j + suma(c1, m => +m.price) + suma(k.filter(m => m.archived && m.retired), m => +m.price > 0 ? +m.price : j) + (+c.retiredPurchase || 0); },
+  /* model: ile zarobił (bez transportu), ile kosztował z naprawami i kiedy się zwróci przy tempie z ostatnich 3 miesięcy */
+  modele: s => {
+    const w = {}; s.finances.forEach(f => { if (zrod(f).startsWith("transport")) return; const r = L.wypDla(s, f); if (r && r.equipment) (w[r.equipment] = w[r.equipment] || []).push(f); });
+    const od3 = ymDod(YM, -3) + T.slice(7);
+    return s.stock.equipment.filter(e => !e.deleted).map(e => {
+      const l = w[e.name] || [], zar = suma(l, f => f.amount), kup = L.zakup(s, e.name), nap = suma(((s.stock.costs || {})[e.name] || {}).repairs || [], x => +x.amount || 0) + suma(s.machines.filter(m => m.type === e.name), m => suma(m.serviceLog, x => +x.cost || 0));
+      const pier = l.map(f => f.date).sort()[0], od = pier && pier > od3 ? pier : od3, tem = l.length ? suma(l.filter(f => f.date >= od3), f => f.amount) / Math.min(3, Math.max(1, roznica(od, T) / 30.4)) : 0, brak = kup + nap - zar;
+      return { typ: e.name, k: L.rodz(e.name), zar, kup, nap, koszt: kup + nap, zwrot: kup + nap ? Math.round(zar / (kup + nap) * 100) : null, zostalo: brak > 0 && tem > 0 ? Math.ceil(brak / tem) : 0 };
+    }).filter(x => x.zar || x.koszt).sort((a, b) => RODZAJE.indexOf(a.k) - RODZAJE.indexOf(b.k) || b.zar - a.zar);
+  },
   typySzyn: s => s.stock.equipment.filter(e => !e.hidden && L.rodz(e.name) === "cpm").map(e => e.name),
   zajete: (s, od, doo, typ) => {
     const n = roznica(od, doo) + 1, a = new Array(n).fill(0), c = new Array(n).fill(0);
@@ -110,19 +125,19 @@ Object.assign(A, {
   /* jeden miesiąc wypożyczenia „co miesiąc” */
   okres: (s, id, klucz, p) => {
     const r = L.wyp(s, id), c = r && r.cycles.find(x => x.dueDate === klucz); if (!c) return s; const n = { ...c, ...p }; n.month = n.dueDate.slice(0, 7);
-    return { ...s, rentals: zmienW(s.rentals, id, { cycles: r.cycles.map(x => x === c ? n : x).sort(poTerm) }), finances: s.finances.map(f => f.sourceId === okrSrc(id, klucz) ? { ...f, sourceId: okrSrc(id, n.dueDate), amount: +n.amount || 0, date: n.paidDate || f.date, doc: n.doc || f.doc, how: n.how || f.how, description: (f.description || "").replace(/ od \d.*$/, "") + " od " + F.dm(n.dueDate) } : f) };
+    return { ...s, rentals: zmienW(s.rentals, id, { cycles: r.cycles.map(x => x === c ? n : x).sort(poTerm) }), finances: s.finances.map(f => f.sourceId === okrSrc(id, klucz) ? { ...f, sourceId: okrSrc(id, n.dueDate), amount: +n.amount || 0, date: n.paidDate || f.date, doc: n.doc || f.doc, how: n.how || f.how, description: opisWyp("Wypożyczenie", r, n.dueDate) } : f) };
   },
   okresZero: (s, id, klucz, tak) => { const r = L.wyp(s, id), n = A.okres(s, id, klucz, tak ? { amount: 0, paid: true, paidDate: T, cancelled: false } : { amount: +r.amount || 0, paid: false, paidDate: null }); return { ...n, finances: n.finances.filter(f => f.sourceId !== okrSrc(id, klucz)) }; },
   /* usunięty ostatni miesiąc nie wraca sam: bezDo pamięta, do kiedy już było */
   okresUsun: (s, id, klucz) => ({ ...s, rentals: zmienW(s.rentals, id, r => ({ cycles: r.cycles.filter(c => c.dueDate !== klucz), bezDo: !r.bezDo || klucz > r.bezDo ? klucz : r.bezDo })), finances: s.finances.filter(f => f.sourceId !== okrSrc(id, klucz)) }),
   okresNowy: (s, id) => A.wyp(s, id, r => { const o = r.cycles.length ? r.cycles[r.cycles.length - 1].dueDate : "", b = r.bezDo && r.bezDo > o ? r.bezDo : o, d = b ? dod(b, 30) : r.startDate; return { cycles: r.cycles.concat({ dueDate: d, month: d.slice(0, 7), amount: +r.amount || 0, paid: false, paidDate: null }) }; }),
-  /* zwrot: niezapłacone miesiące od dnia zwrotu w górę znikają */
-  zwrot: (s, id, d) => A.wyp(s, id, r => ({ status: "zakończone", returnDate: d || T, endDate: r.renewable ? d || T : r.endDate, plannedReturn: "", cycles: r.renewable ? r.cycles.filter((c, i) => !i || c.paid || c.dueDate < (d || T)) : r.cycles })),
+  /* zwrot: niezapłacone okresy z miesięcy po zwrocie znikają */
+  zwrot: (s, id, d) => A.wyp(s, id, r => ({ status: "zakończone", returnDate: d || T, endDate: r.renewable ? d || T : r.endDate, plannedReturn: "", cycles: r.renewable ? r.cycles.filter(c => c.paid || c.cancelled || c.month <= (d || T).slice(0, 7)) : r.cycles })),
 
   /* osoba: zmiana nazwiska idzie wszędzie, telefon i adres tylko tam, gdzie były puste albo takie same */
   osoba: (s, f) => {
     const st = f.id ? L.os(s, f.id) : null, id = st ? st.id : nid(), name = (f.name || (st && st.name) || "").trim(), address = f.street === undefined && f.city === undefined ? (st ? st.address : "") : [f.street, f.city].map(x => (x || "").trim()).filter(Boolean).join(", ");
-    const p = { phone: "", phones: [], emails: [], diagnosis: "", notes: "", access: "", defaultPrice: "", birthday: "", source: "", ...(st || {}), ...wybr(f, ["diagnosis", "notes", "access", "defaultPrice", "birthday", "source"]), id, name, address };
+    const p = { phone: "", phones: [], emails: [], diagnosis: "", notes: "", access: "", defaultPrice: "", birthday: "", source: "", ...(st || {}), ...wybr(f, ["diagnosis", "notes", "access", "defaultPrice", "birthday", "source", "cpmLog"]), id, name, address };
     if (f.phone !== undefined) p.phone = f.phone.trim(); if (f.phones) p.phones = f.phones.filter(x => (x.number || "").trim()); if (f.emails) p.emails = f.emails.filter(x => (x.address || "").trim());
     const n = { ...s, patients: st ? s.patients.map(x => x.id === id ? p : x) : s.patients.concat(p), _ost: id }; if (!st) return n;
     const im = st.name !== name; if (!im && st.phone === p.phone && st.address === p.address) return n;
@@ -149,12 +164,12 @@ Object.assign(A, {
   /* nadaj = karta dla sztuki, która już jest policzona */
   sztukaNowa: (s, k, f, nadaj) => {
     const jest = s.stock.equipment.some(e => e.name === f.type), od = f.purchaseDate && f.purchaseDate <= T ? f.purchaseDate : T;
-    const n = !jest ? { ...s, stock: { ...s.stock, equipment: s.stock.equipment.concat({ name: f.type, category: { cpm: "szyny", wozek: "wozki" }[k] || "balkoniki", hidden: false }), qty: { ...(s.stock.qty || {}), [f.type]: 1 }, addedDate: { ...(s.stock.addedDate || {}), [f.type]: od } } } : nadaj ? s : A.ileSzt({ ...s, stock: { ...s.stock, equipment: s.stock.equipment.map(e => e.name === f.type && e.hidden ? { ...e, hidden: false } : e) } }, f.type, 1, od);
+    const n = !jest ? { ...s, stock: { ...s.stock, equipment: s.stock.equipment.concat({ name: f.type, category: { cpm: "szyny", wozek: "wozki" }[k] || "balkoniki", hidden: false }), qty: { ...(s.stock.qty || {}), [f.type]: 1 }, addedDate: { ...(s.stock.addedDate || {}), [f.type]: od } } } : nadaj ? s : A.ileSzt({ ...s, stock: { ...s.stock, equipment: s.stock.equipment.map(e => e.name === f.type && e.hidden ? { ...e, hidden: false, deleted: false } : e) } }, f.type, 1, od);
     return L.ustTypy(f.bez ? n : A.sztuka(n, f));   // f.bez = sztuka bez numeru, sama liczba
   },
-  wycofaj: (s, id, f) => { const m = L.szt(s, id), kw = Math.max(0, +f.cena || 0), n = A.ileSzt(s, m.type, -1, f.data); return { ...n, machines: zmienW(n.machines, id, { archived: true, retired: true, retiredDate: f.data, retiredReason: f.powod || "", retiredSale: kw }), finances: kw ? [{ id: nid(), sourceId: "sprzedaz-" + id, eq: m.type, date: f.data, type: "przychód", category: "Inne", amount: kw, description: "Sprzedaż sprzętu – " + m.code + " (" + m.type + ")", how: f.jak || "", doc: "" }].concat(n.finances) : n.finances }; },
+  wycofaj: (s, id, f) => { const m = L.szt(s, id), kw = Math.max(0, +f.cena || 0), n = A.ileSzt(s, m.type, -1, f.data); return { ...n, machines: zmienW(n.machines, id, { archived: true, retired: true, retiredDate: f.data, retiredReason: f.powod || "", retiredSale: kw }), finances: kw ? [{ id: nid(), sourceId: "sprzedaz-" + id, eq: m.type, date: f.data, type: "przychód", category: "Inne", amount: kw, description: "Sprzedaż sprzętu – " + m.code + " · " + m.type, how: f.jak || "", doc: "" }].concat(n.finances) : n.finances }; },
   przywroc: (s, id) => { const m = L.szt(s, id), n = A.ileSzt(s, m.type, 1); return { ...n, machines: zmienW(n.machines, id, { archived: false, retired: false, retiredDate: "", retiredReason: "", retiredSale: 0 }), finances: n.finances.filter(f => f.sourceId !== "sprzedaz-" + id) }; },
-  serwisZmien: (s, id, sid, f) => ({ ...s, machines: zmienW(s.machines, id, m => { const byl = m.serviceLog.find(x => x.id === sid) || {}, log = f ? zmienW(m.serviceLog, sid, { date: f.data, kind: f.rodz, type: f.rodz, desc: f.opis || f.rodz, notes: f.opis || "", cost: +f.koszt || 0 }) : m.serviceLog.filter(x => x.id !== sid), pr = x => /Przegl/.test(x.type || x.kind || ""), l = log.filter(pr).map(x => x.date).sort(); return { serviceLog: log.sort((a, b) => (b.date || "").localeCompare(a.date || "")), lastServiceDate: pr(byl) || (f && f.rodz === "Przegląd") ? l[l.length - 1] || "" : m.lastServiceDate }; }) }),   // f = null usuwa wpis
+  serwisZmien: (s, id, sid, f) => ({ ...s, machines: zmienW(s.machines, id, m => { const log = f ? zmienW(m.serviceLog, sid, { date: f.data, kind: f.rodz, type: f.rodz, desc: f.opis || f.rodz, notes: f.opis || "", cost: +f.koszt || 0 }) : m.serviceLog.filter(x => x.id !== sid), l = log.map(x => x.date || "").sort(); return { serviceLog: log.sort((a, b) => (b.date || "").localeCompare(a.date || "")), lastServiceDate: l[l.length - 1] || "" }; }) }),   // f = null usuwa wpis
 
   /* wizyta: data i cena w Finansach idą za wizytą, odwołana znika z Finansów */
   wizyta: (s, id, p) => ({ ...s, visits: zmienW(s.visits, id, p), finances: p.date === undefined && p.price === undefined && p.status === undefined ? s.finances : s.finances.filter(f => f.sourceId !== "visit-" + id || !p.status || p.status === "zakończona").map(f => f.sourceId === "visit-" + id ? { ...f, date: p.date || f.date, amount: p.price === undefined ? f.amount : +p.price || 0 } : f) }),
@@ -164,14 +179,14 @@ Object.assign(A, {
     const r = L.wypDla(s, f); if (!r) return n;
     n.rentals = zmienW(s.rentals, r.id, q => {
       if (a === "payment") { const w = q.payments.map(x => "payment-" + x.id === f.sourceId ? { ...x, amount: kw, date: d, how: p.how || x.how, doc: p.doc || x.doc } : x); return { payments: w, amountPaid: suma(w, x => x.amount) }; }
-      if (a === "transport") return { transport: kw, transportPaidDate: d };
-      if (a === "extend") return { extensions: q.extensions.map(e => "extend-" + q.id + "-" + e.id === f.sourceId ? { ...e, amountPaid: kw, paidDate: d } : e) };
+      if (a === "transport") return { transport: kw, transportPaidDate: d, transportDoc: p.doc || q.transportDoc };
+      if (a === "extend") return { extensions: q.extensions.map(e => "extend-" + q.id + "-" + e.id === f.sourceId ? { ...e, amountPaid: kw, paidDate: d, doc: p.doc || e.doc } : e) };
       return { cycles: q.cycles.map(c => okrSrc(q.id, c.dueDate) === f.sourceId ? { ...c, amount: kw, paidDate: d, how: p.how || c.how, doc: p.doc || c.doc } : c) };
     }); return n;
   },
   wplataUsun: (s, id) => {
     const f = s.finances.find(x => x.id === id); if (!f) return s; const a = zrod(f).split("-")[0], src = f.sourceId, n = { ...s, finances: s.finances.filter(x => x.id !== id) };
-    if (a === "visit") n.visits = s.visits.map(v => "visit-" + v.id === src ? { ...v, paid: false } : v); if (a === "sprzedaz") n.machines = s.machines.map(m => "sprzedaz-" + m.id === src ? { ...m, retiredSale: 0 } : m); if (a === "wozek") n.nfz = s.nfz.map(c => "wozek-" + c.id === src ? { ...c, realized: false } : c);
+    if (a === "visit") n.visits = s.visits.map(v => "visit-" + v.id === src ? { ...v, skipFinance: true, paid: false } : v); if (a === "sprzedaz") n.machines = s.machines.map(m => "sprzedaz-" + m.id === src ? { ...m, retiredSale: 0 } : m); if (a === "wozek") n.nfz = s.nfz.map(c => "wozek-" + c.id === src ? { ...c, realized: false } : c);
     const r = L.wypDla(s, f); if (!r) return n;
     n.rentals = zmienW(s.rentals, r.id, q => a === "payment" ? { payments: q.payments.filter(p => "payment-" + p.id !== src), amountPaid: Math.max(0, (+q.amountPaid || 0) - f.amount) } : a === "transport" ? { transportPaid: false, transportPaidDate: null } : a === "extend" ? { extensions: q.extensions.map(e => "extend-" + q.id + "-" + e.id === src ? { ...e, amountPaid: Math.max(0, (+e.amountPaid || 0) - f.amount), paidDate: null } : e) } : { cycles: q.cycles.map(c => okrSrc(q.id, c.dueDate) === src ? { ...c, paid: false, paidDate: null } : c) });
     return n;
@@ -182,7 +197,7 @@ Object.assign(A, {
   koszt: (s, f) => wMies(s, f.date.slice(0, 7), m => { const k = f.typ === "income" ? "income" : "expenses"; return { ...m, [k]: m[k].concat({ id: nid(), cat: f.cat, subcat: f.subcat || "", desc: f.desc || "", amount: +f.amount || 0, date: f.date }) }; }),
   kosztUsun: (s, ym, id) => s.budget.months[ym] ? wMies(s, ym, m => ({ ...m, income: m.income.filter(x => x.id !== id), expenses: m.expenses.filter(x => x.id !== id) })) : s,
   kosztZmien: (s, ym, id, f) => f.date.slice(0, 7) !== ym ? A.koszt(A.kosztUsun(s, ym, id), f) : wMies(s, ym, m => { const k = f.typ === "income" ? "income" : "expenses"; return { ...m, [k]: zmienW(m[k], id, { cat: f.cat, subcat: f.subcat || "", desc: f.desc || "", amount: +f.amount || 0, date: f.date }) }; }),
-  staly: (s, f) => ({ ...s, budget: { ...s.budget, recurring: f.id ? zmienW(s.budget.recurring, f.id, f) : s.budget.recurring.concat({ cycle: "monthly", subcat: "", endMonth: "", ...f, id: nid() }) } }),
+  staly: (s, f) => ({ ...s, budget: { ...s.budget, recurring: f.id ? zmienW(s.budget.recurring, f.id, f) : s.budget.recurring.concat({ cycle: "monthly", subcat: "", endMonth: "", dayOfMonth: 1, ...f, id: nid() }) } }),
   stalyUsun: (s, id) => ({ ...s, budget: { ...s.budget, recurring: s.budget.recurring.filter(r => r.id !== id) } }),
   stalyMies: (s, ym, id, p) => wMies(s, ym, m => { const o = { ...(m.recurringOverrides || {}) }; if (p) o[id] = { amount: +p.amount || 0, desc: p.desc || "" }; else delete o[id]; return { ...m, recurringOverrides: o }; }),
   /* f.subs = [[stara nazwa albo "", nowa nazwa]]; wpisy idą za zmianą nazwy */
@@ -201,7 +216,35 @@ Object.assign(A, {
   nfzUsun: (s, id) => ({ ...s, nfz: s.nfz.filter(n => n.id !== id), finances: s.finances.filter(f => f.sourceId !== "wozek-" + id) }),
   cisza: (s, k, id) => { const m = s.stock.healthMuted || {}; return { ...s, stock: { ...s.stock, healthMuted: id === undefined ? { ...m, types: { ...(m.types || {}), [k]: true } } : { ...m, items: { ...(m.items || {}), [k + ":" + id]: true } } } }; },
   ciszaCofnij: s => ({ ...s, stock: { ...s.stock, healthMuted: { types: {}, items: {} } } }),
-  zamPunkt: (s, ym, id, t) => { const c = s.settings.monthClose, l = L.zamLista(s, ym); return A.ust(s, { monthClose: { ...c, lists: { ...(c.lists || {}), [ym]: t === null ? l.filter(x => x.id !== id) : l.concat({ id: "i" + nid(), text: t.trim(), note: "" }) } } }); }
+  zamListaZ: (s, ym, f) => { const c = s.settings.monthClose; return A.ust(s, { monthClose: { ...c, lists: { ...(c.lists || {}), [ym]: f(L.zamLista(s, ym)) } } }); },
+  zamPunkt: (s, ym, id, t) => {
+    const n = A.zamListaZ(s, ym, l => t === null ? l.filter(x => x.id !== id) : l.concat({ id: "i" + nid(), text: t.trim(), note: "" })), c = n.settings.monthClose, d = { ...(c.done[ym] || {}) };
+    if (t !== null || !d[id]) return n; delete d[id]; return A.ust(n, { monthClose: { ...c, done: { ...c.done, [ym]: d } } });
+  },
+  zamZmien: (s, ym, id, p) => A.zamListaZ(s, ym, l => l.map(x => x.id === id ? { ...x, ...p } : x)),
+  zamRuch: (s, ym, id, d) => A.zamListaZ(s, ym, l => przesun(l, l.findIndex(x => x.id === id), d)),
+
+  /* modele sprzętu: kolejność, archiwum, cena i naprawy bez wskazania sztuki */
+  typZm: (s, typ, p) => ({ ...s, stock: { ...s.stock, equipment: s.stock.equipment.map(e => e.name === typ ? { ...e, ...p } : e) } }),
+  typKoszty: (s, typ, f) => { const c = (s.stock.costs || {})[typ] || { purchase: 0, repairs: [] }; return { ...s, stock: { ...s.stock, costs: { ...(s.stock.costs || {}), [typ]: { ...c, repairs: c.repairs || [], ...f({ ...c, repairs: c.repairs || [] }) } } } }; },
+  typKolej: (s, g, typ, d) => { const l = s.stock.equipment.slice(), w = l.filter(e => !e.hidden && L.grupa(e.name) === g), i = w.findIndex(e => e.name === typ), x = w[i], y = w[i + d]; if (!x || !y) return s; const a = l.indexOf(x), b = l.indexOf(y); l[a] = y; l[b] = x; return { ...s, stock: { ...s.stock, equipment: l } }; },
+  typArch: (s, typ, tak) => A.typZm(s, typ, { hidden: tak }),
+  typUsun: (s, typ) => {
+    if (s.rentals.some(r => r.equipment === typ && r.status === "aktywne")) nieDa("Ten sprzęt jest teraz u klienta");
+    const n = A.typZm(s, typ, { hidden: true, deleted: true }), st = { ...n.stock, history: (n.stock.history || []).filter(h => h.eq !== typ) }; ["qty", "addedDate", "costs", "issues"].forEach(k => { st[k] = { ...(st[k] || {}) }; delete st[k][typ]; });
+    return { ...n, stock: st, machines: s.machines.filter(m => m.type !== typ) };
+  },
+  typKoszt: (s, typ, kw) => A.typKoszty(s, typ, () => ({ purchase: +kw || 0 })),
+  typSerwis: (s, typ, f) => A.typKoszty(s, typ, c => ({ repairs: c.repairs.concat({ id: nid(), ...naprT(f) }) })),
+  typSerwisZm: (s, typ, i, f) => A.typKoszty(s, typ, c => ({ repairs: f ? c.repairs.map((x, j) => j === i ? { ...x, ...naprT(f) } : x) : c.repairs.filter((x, j) => j !== i) })),   // f = null usuwa wpis
+  /* karta bez historii znika całkiem; wycofana też, ale jej koszty zostają przy modelu */
+  kartaUsun: (s, id) => {
+    const m = L.szt(s, id); if (!m) return s; const bez = x => ({ ...x, machines: x.machines.filter(q => q.id !== id) });
+    if (!m.archived) { if (m.serviceLog.length || s.rentals.some(r => r.machineId === id)) nieDa("Ta sztuka ma historię, można ją tylko wycofać"); return bez(s); }
+    const nap = m.serviceLog.filter(x => +x.cost > 0).map(x => ({ id: m.id + "-" + x.id, date: x.date, amount: +x.cost, kind: x.type || "Serwis", notes: x.notes || "", desc: (x.desc || x.type || "Serwis") + " (" + (m.code || m.type) + ")" }));
+    return bez(A.typKoszty(s, m.type, c => ({ repairs: c.repairs.concat(nap), ...(m.retired ? { retiredPurchase: (+c.retiredPurchase || 0) + (+m.price > 0 ? +m.price : +c.purchase || 0) } : {}) })));
+  },
+  majKat: (s, k, l) => { const c = s.wealth.categories || {}, dom = q => c[q] && c[q].length ? c[q] : KATM0[q].map(x => ({ id: x[0], name: x[1] })); return { ...s, wealth: { ...s.wealth, categories: { assets: dom("assets"), liabilities: dom("liabilities"), [k]: l } } }; }
 });
 
 /* uwagi do apki czyta Claude, więc przy kopiowaniu nazwiska, numery i adresy z bazy zamieniają się na „pacjent”, „(numer)” i „(adres)” */

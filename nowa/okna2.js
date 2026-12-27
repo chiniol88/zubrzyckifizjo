@@ -193,13 +193,11 @@ function OOkres({
     className: "notg"
   }, /*#__PURE__*/React.createElement("h1", null, F.dm(v.od), " \u2013 ", F.dm(dod(v.od, 30))), /*#__PURE__*/React.createElement("small", null, r.patientName, c.cancelled ? ", miesiąc pominięty" : zero ? ", bez opłaty" : c.stary ? ", niezapłacony" : c.paid ? ", zapłacone " + F.dm(c.paidDate || k) : k < T ? ", " + F.po(k) : "")), /*#__PURE__*/React.createElement("div", {
     className: "arkw"
-  }, c.paid && !zero && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(Seg, {
+  }, c.paid && !zero && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(JakZ, {
     v: v.how,
     set: x => set({
       how: x
-    }),
-    o: JAK,
-    op: "Jak zap\u0142aci\u0142"
+    })
   }), /*#__PURE__*/React.createElement(Seg, {
     v: v.doc,
     set: x => set({
@@ -312,7 +310,7 @@ function OWplataPopraw({
     } : {
       kw: "",
       date: o.p.date || T,
-      how: "Gotówka",
+      how: JAK0,
       doc: "Paragon",
       description: "",
       category: "Inne"
@@ -387,13 +385,11 @@ function OWplataPopraw({
     }),
     o: KATR.some(x => x[0] === v.category) ? KATR : KATR.concat([[v.category, v.category]]),
     op: "Za co"
-  }), /*#__PURE__*/React.createElement(Seg, {
+  }), /*#__PURE__*/React.createElement(JakZ, {
     v: v.how,
     set: x => set({
       how: x
-    }),
-    o: JAK,
-    op: "Jak zap\u0142aci\u0142"
+    })
   }), /*#__PURE__*/React.createElement(Seg, {
     v: v.doc,
     set: x => set({
@@ -658,7 +654,7 @@ function OWycofaj({
       data: T,
       powod: "",
       cena: "",
-      jak: "Gotówka"
+      jak: JAK0
     }),
     set = q => setV({
       ...v,
@@ -708,12 +704,11 @@ function OWycofaj({
     }),
     op: "Cena sprzeda\u017Cy",
     ph: "0"
-  }))), +v.cena > 0 && /*#__PURE__*/React.createElement(Seg, {
+  }))), +v.cena > 0 && /*#__PURE__*/React.createElement(JakZ, {
     v: v.jak,
     set: x => set({
       jak: x
     }),
-    o: JAK,
     op: "Jak zap\u0142acone"
   }));
 }
@@ -750,6 +745,33 @@ function ZaCo({
     op: firma ? "Za co" : "Dokładniej"
   }));
 }
+const Vat = ({
+  v,
+  set
+}) => {
+  const [byl, setByl] = useState(""),
+    n = +v.kw;
+  return !/Marketing|Reklama/i.test(v.subcat) ? null : byl && +v.kw === Math.round(+byl * 123) / 100 ? /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    className: "plk vat on",
+    onClick: () => {
+      set({
+        kw: byl
+      });
+      setByl("");
+    }
+  }, "Z VAT 23%, cofnij") : /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    className: "plk vat",
+    disabled: !(n > 0),
+    onClick: () => {
+      setByl(String(v.kw));
+      set({
+        kw: String(Math.round(n * 123) / 100)
+      });
+    }
+  }, "Dodaj VAT 23%");
+};
 function NowyKoszt({
   typ,
   firma,
@@ -786,6 +808,9 @@ function NowyKoszt({
   })), /*#__PURE__*/React.createElement(ZaCo, {
     typ: typ,
     firma: firma,
+    v: v,
+    set: set
+  }), /*#__PURE__*/React.createElement(Vat, {
     v: v,
     set: set
   }), /*#__PURE__*/React.createElement("div", {
@@ -908,6 +933,9 @@ function OKosztPopraw({
   })), !x.stale && /*#__PURE__*/React.createElement(ZaCo, {
     typ: t,
     firma: fir,
+    v: v,
+    set: set
+  }), t === "expense" && /*#__PURE__*/React.createElement(Vat, {
     v: v,
     set: set
   }), /*#__PURE__*/React.createElement("div", {
@@ -1356,10 +1384,7 @@ function OKategoria({
 }
 
 /* majątek: stan na dziś albo dawny zapis */
-const KATM = {
-  assets: [["cash", "Gotówka i konta"], ["stocks", "Inwestycje"], ["crypto", "Kryptowaluty"], ["realestate", "Nieruchomości"], ["cars", "Samochody"], ["equipment", "Sprzęt"], ["other", "Inne"]],
-  liabilities: [["mortgage", "Kredyt na mieszkanie"], ["loan", "Pożyczka"], ["creditcard", "Karta kredytowa"], ["otherliab", "Inne"]]
-};
+const KATM = KATM0;
 const WAL = {
   PLN: "zł",
   EUR: "€",
@@ -1369,8 +1394,95 @@ const WAL = {
 };
 const katM = (s, k) => {
   const c = (s.wealth.categories || {})[k];
-  return c && c.length ? c.map(x => [x.id, (KATM[k].find(q => q[0] === x.id) || [0, x.name])[1] || x.name]) : KATM[k];
+  return c && c.length ? c.map(x => [x.id, x.name]) : KATM[k];
 };
+function OMajKat({
+  o
+}) {
+  const {
+      s,
+      act,
+      pytaj
+    } = useA(),
+    [n, setN] = useState({}),
+    lis = k => katM(s, k).map(x => ({
+      id: x[0],
+      name: x[1]
+    })),
+    uz = (k, id) => suma(s.wealth.snapshots, w => (w[k] || []).filter(a => a.categoryId === id).length),
+    dod1 = (e, k) => {
+      e.preventDefault();
+      if ((n[k] || "").trim() && act("majKat", [k, lis(k).concat({
+        id: "c" + nid(),
+        name: n[k].trim()
+      })], "Dodane")) setN({
+        ...n,
+        [k]: ""
+      });
+    };
+  return /*#__PURE__*/React.createElement(Okno, {
+    o: o,
+    tyt: "Rodzaje w maj\u0105tku"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "arkw sam"
+  }, [["assets", "Co mam"], ["liabilities", "Do spłaty"]].map(([k, t]) => {
+    const l = lis(k);
+    return /*#__PURE__*/React.createElement("section", {
+      key: k
+    }, /*#__PURE__*/React.createElement("h3", {
+      className: "gr"
+    }, t), /*#__PURE__*/React.createElement("div", {
+      className: "lista"
+    }, l.map((c, i) => /*#__PURE__*/React.createElement("div", {
+      key: c.id,
+      className: "kol-w"
+    }, /*#__PURE__*/React.createElement(Notka, {
+      v: c.name,
+      set: v => v.trim() && act("majKat", [k, l.map(x => x.id === c.id ? {
+        ...x,
+        name: v.trim()
+      } : x)], "Zapisane"),
+      op: "Nazwa, " + c.name
+    }), /*#__PURE__*/React.createElement(Ikp, {
+      ik: "dol",
+      className: "obr cichy",
+      op: "Wyżej, " + c.name,
+      disabled: !i,
+      onClick: () => act("majKat", [k, przesun(l, i, -1)])
+    }), /*#__PURE__*/React.createElement(Ikp, {
+      ik: "dol",
+      className: "cichy",
+      op: "Niżej, " + c.name,
+      disabled: i === l.length - 1,
+      onClick: () => act("majKat", [k, przesun(l, i, 1)])
+    }), /*#__PURE__*/React.createElement(Ikp, {
+      ik: "kosz",
+      className: "cichy",
+      op: "Usuń, " + c.name,
+      disabled: l.length < 2,
+      onClick: () => pytaj({
+        t: "Usunąć „" + c.name + "”?",
+        op: uz(k, c.id) ? "Jest w zapisach, " + uz(k, c.id) + " " + odm(uz(k, c.id), "raz", "razy", "razy") + ". Pozycje zostaną, tylko bez rodzaju." : "",
+        fn: () => act("majKat", [k, l.filter(x => x.id !== c.id)], "Usunięte")
+      })
+    })))), /*#__PURE__*/React.createElement("form", {
+      className: "pasek",
+      onSubmit: e => dod1(e, k)
+    }, /*#__PURE__*/React.createElement(Wpis, {
+      v: n[k] || "",
+      set: v => setN({
+        ...n,
+        [k]: v
+      }),
+      op: "Nowy rodzaj, " + t.toLowerCase(),
+      placeholder: "Nowy rodzaj",
+      enterKeyHint: "done"
+    }), /*#__PURE__*/React.createElement(Btn, {
+      dr: true,
+      onClick: e => dod1(e, k)
+    }, "Dodaj")));
+  })));
+}
 function OMajatek({
   o
 }) {
@@ -1585,13 +1697,18 @@ function OMajatek({
     }),
     op: "Notatka do stanu",
     ph: "dopisz"
-  }))), !o.p.id && sn.length > 0 && /*#__PURE__*/React.createElement("div", {
+  }))), !o.p.id && /*#__PURE__*/React.createElement("div", {
     className: "lista"
-  }, /*#__PURE__*/React.createElement(Wiersz, {
+  }, sn.length > 0 && /*#__PURE__*/React.createElement(Wiersz, {
     t: "Dawne zapisy",
     p: sn.length,
     kl: "lk",
     onClick: q => otworz("stany", {}, q)
+  }), /*#__PURE__*/React.createElement(Wiersz, {
+    t: "Rodzaje",
+    p: katM(s, "assets").length + katM(s, "liabilities").length,
+    kl: "lk",
+    onClick: q => otworz("majKat", {}, q)
   })), o.p.id && /*#__PURE__*/React.createElement("button", {
     type: "button",
     className: "usun",
@@ -1881,6 +1998,54 @@ function OLink({
 
 /* statystyki: reklama */
 const razy = (a, b) => b ? (a / b).toFixed(1).replace(".", ",") + " razy" : "—";
+function StSprzet() {
+  const {
+      s,
+      otworz
+    } = useA(),
+    l = useMemo(() => L.modele(s), [s]),
+    zar = suma(l, x => x.zar),
+    ko = suma(l, x => x.koszt);
+  return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+    className: "kst-s"
+  }, /*#__PURE__*/React.createElement(Kst, {
+    t: "Zarobione",
+    v: F.zl(zar),
+    d: "bez transportu"
+  }), /*#__PURE__*/React.createElement(Kst, {
+    t: "Zakup i naprawy",
+    v: F.zl(ko),
+    d: F.zl(suma(l, x => x.nap)) + " to naprawy"
+  }), /*#__PURE__*/React.createElement(Kst, {
+    t: "Wynik",
+    v: F.zl(zar - ko),
+    zle: zar < ko,
+    d: ko ? "zwrot " + Math.round(zar / ko * 100) + "%" : ""
+  })), /*#__PURE__*/React.createElement("div", {
+    className: "lista mod"
+  }, l.map((x, i) => /*#__PURE__*/React.createElement("button", {
+    key: x.typ,
+    type: "button",
+    "data-od": "",
+    className: "mod-w",
+    style: {
+      "--i": Math.min(i, 12)
+    },
+    onClick: e => otworz("model", {
+      typ: x.typ
+    }, e)
+  }, /*#__PURE__*/React.createElement("p", null, /*#__PURE__*/React.createElement("b", null, nazT(x.typ)), /*#__PURE__*/React.createElement("b", {
+    className: cx(x.koszt > x.zar && "zle")
+  }, F.zl(x.zar - x.koszt))), /*#__PURE__*/React.createElement("i", null, /*#__PURE__*/React.createElement("i", {
+    style: {
+      width: (x.koszt ? Math.min(100, x.zar / Math.max(x.zar, x.koszt) * 100) : 100) + "%"
+    }
+  }), x.koszt > 0 && x.zar > x.koszt && /*#__PURE__*/React.createElement("u", {
+    style: {
+      left: x.koszt / x.zar * 100 + "%"
+    }
+  })), /*#__PURE__*/React.createElement("small", null, F.zl(x.zar), " z ", F.zl(x.koszt), x.zwrot !== null ? ", zwrot " + x.zwrot + "%" : ", bez ceny zakupu", x.zostalo ? ", jeszcze ok. " + x.zostalo + " " + odm(x.zostalo, "miesiąc", "miesiące", "miesięcy") : "")))));
+}
 function StReklama() {
   const {
       s

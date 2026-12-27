@@ -187,6 +187,10 @@ function Prov({
     try {
       nx = A[n](prz, ...(args || []));
     } catch (e) {
+      if (e.nieDa) {
+        say(e.message, "dzwonek");
+        return null;
+      }
       zapamBlad(e, n);
       say("Nie udało się, dodaj uwagę", "dzwonek");
       return null;
@@ -751,6 +755,16 @@ const Przel = ({
   className: "przel",
   onClick: () => set(!v)
 }, /*#__PURE__*/React.createElement("i", null));
+const JakZ = ({
+  v,
+  set,
+  op
+}) => /*#__PURE__*/React.createElement(Seg, {
+  v: v,
+  set: set,
+  o: JAK,
+  op: op || "Jak zapłacił"
+});
 const Ptak = ({
   v,
   set,

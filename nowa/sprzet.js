@@ -121,11 +121,10 @@ function osWyp(s, r) {
     o.push({
       d: e.date,
       t: "Przedłużone do " + F.dm(e.newEndDate),
-      op: e.amountPaid >= e.amountDue ? "zapłacone" : "",
+      op: [e.amountPaid && e.amountPaid >= e.amountDue ? "zapłacone" : e.amountPaid ? "zapłacone z " + F.zg(e.amountDue) : "", e.notes].filter(Boolean).join(", "),
       kw: e.amountPaid || undefined,
       ok: true,
-      src: e.amountPaid ? "extend-" + r.id + "-" + e.id : "",
-      ext: e.amountPaid ? 0 : e.id
+      ext: e.id
     });
   });
   if (!r.renewable) ps.forEach(p => o.push({
@@ -199,7 +198,7 @@ function OWyp({
     tel = p && p.phone || r.phone,
     kd = L.odbior(r),
     m = L.szt(s, r.machineId),
-    od = r.renewable ? dod(L.nastepny(r), L.nastepny(r) === T ? 0 : -30) : r.startDate;
+    od = r.renewable && !r.reserved ? dod(L.nastepny(r), L.nastepny(r) === T ? 0 : -30) : r.startDate;
   const cof = () => {
     const z = s.rentals.find(q => q.id !== r.id && q.machineId === r.machineId && q.status === "aktywne" && !q.reserved),
       fn = () => act("cofnijZwrot", [r.id], "Zwrot cofnięty");
@@ -211,20 +210,15 @@ function OWyp({
       fn
     });else fn();
   };
+  const ostC = L.os(s, r.patientId) ? cpmLast(cpmEntries(L.os(s, r.patientId), s.rentals, r.id), cpmBrandOf(r.equipment)) : null;
+  const wpl = L.wplacone(r) + (r.transportPaid ? +r.transport || 0 : 0),
+    cal = (+r.amount || 0) + suma(r.extensions, e => +e.amountDue || 0) + (+r.transport || 0),
+    ileM = r.cycles.filter(c => c.paid).length;
   const wplOtw = (src, e) => {
     const f = s.finances.find(q => q.sourceId === src);
     if (f) otworz("wplataPopraw", {
       id: f.id
     }, e);
-  };
-  const cofPrz = id => {
-    const e = r.extensions.find(q => q.id === id);
-    pytaj({
-      t: "Cofnąć przedłużenie?",
-      op: "Koniec wróci na " + F.dm(e.prevEndDate) + ".",
-      tak: "Cofnij",
-      fn: () => act("przedluzUsun", [r.id, id], "Przedłużenie cofnięte")
-    });
   };
   const st = kon ? razem ? /*#__PURE__*/React.createElement(Btn, {
     ik: "ok",
@@ -326,14 +320,18 @@ function OWyp({
       "aria-label": q.t + ", " + F.zg(q.kw) + ", popraw wpłatę"
     } : q.ext ? {
       type: "button",
-      onClick: () => cofPrz(q.ext)
+      "data-od": "",
+      onClick: e => otworz("przedlPopraw", {
+        id: r.id,
+        e: q.ext
+      }, e)
     } : q.ter && !kon ? {
       type: "button",
       onClick: e => otworz("termin", {
         id: r.id
       }, e)
     } : {})
-  }, /*#__PURE__*/React.createElement("span", null, /*#__PURE__*/React.createElement("b", null, q.t), q.op && /*#__PURE__*/React.createElement("small", null, q.op)), q.kw ? /*#__PURE__*/React.createElement("em", null, F.zg(q.kw)) : q.ter && !kon ? /*#__PURE__*/React.createElement(Ik, {
+  }, /*#__PURE__*/React.createElement("span", null, /*#__PURE__*/React.createElement("b", null, q.t), q.op && /*#__PURE__*/React.createElement("small", null, q.op)), q.kw ? /*#__PURE__*/React.createElement("em", null, F.zg(q.kw)) : q.ter && !kon || q.ext ? /*#__PURE__*/React.createElement(Ik, {
     n: "pioro"
   }) : null)))), r.renewable && /*#__PURE__*/React.createElement("section", null, /*#__PURE__*/React.createElement("h3", {
     className: "gr"
@@ -354,7 +352,13 @@ function OWyp({
     }, /*#__PURE__*/React.createElement("span", null, /*#__PURE__*/React.createElement("b", null, F.dmk(c.dueDate), " \u2013 ", F.dmk(dod(c.dueDate, 30))), /*#__PURE__*/React.createElement("small", null, [c.cancelled ? "pominięty" : c.paid ? +c.amount ? "zapłacone " + F.dm(c.paidDate || c.dueDate) : "bez opłaty" : c.stary ? "niezapłacony" : po ? F.po(c.dueDate) : "do zapłaty", c.note].filter(Boolean).join(", "))), c.paid && /*#__PURE__*/React.createElement(Ik, {
       n: "ok"
     }), /*#__PURE__*/React.createElement("em", null, c.cancelled ? "" : F.zg(c.amount)));
-  })), !kon && /*#__PURE__*/React.createElement(Btn, {
+  })), !r.cycles.length && !r.potw && r.startDate.slice(0, 7) < YM && /*#__PURE__*/React.createElement(Btn, {
+    sz: true,
+    ik: "lista",
+    onClick: e => otworz("historia", {
+      id: r.id
+    }, e)
+  }, "Uzupe\u0142nij zap\u0142acone miesi\u0105ce"), !kon && /*#__PURE__*/React.createElement(Btn, {
     dr: true,
     sz: true,
     ik: "plus",
@@ -365,9 +369,19 @@ function OWyp({
         k: L.wyp(n, r.id).cycles.slice(-1)[0].dueDate
       }, e);
     }
-  }, "Dodaj miesi\u0105c")), k === "cpm" && /*#__PURE__*/React.createElement("section", null, /*#__PURE__*/React.createElement("h3", {
-    className: "gr"
-  }, "Ustawienia szyny"), /*#__PURE__*/React.createElement("div", {
+  }, "Dodaj miesi\u0105c")), cpmBrandOf(r.equipment) && /*#__PURE__*/React.createElement("section", null, /*#__PURE__*/React.createElement("h3", {
+    className: "gr gr-p"
+  }, "Ustawienia szyny", !cpmHas(r.cpm) && ostC && /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    className: "plk",
+    onClick: () => act("wyp", [r.id, {
+      cpm: {
+        brand: ostC.brand,
+        thigh: ostC.thigh,
+        shank: ostC.shank
+      }
+    }], "Zapisane")
+  }, "Jak ostatnio, ", [ostC.thigh, ostC.shank].filter(Boolean).join(" i "))), /*#__PURE__*/React.createElement("div", {
     className: "dwa"
   }, [["thigh", "Udo"], ["shank", "Podudzie"]].map(([f, n]) => /*#__PURE__*/React.createElement("label", {
     key: f,
@@ -378,18 +392,24 @@ function OWyp({
     placeholder: "\u2014",
     "aria-label": n + " w centymetrach",
     onChange: e => act("wyp", [r.id, {
-      cpm: {
-        ...(r.cpm || {
-          brand: r.equipment.split(" ")[0]
-        }),
-        [f]: e.target.value.replace(/\D/g, "").slice(0, 2)
-      }
+      cpm: cpmPack({
+        ...(r.cpm || {}),
+        [f]: cpmDigits(e.target.value)
+      }, r.equipment)
     }])
   }), /*#__PURE__*/React.createElement("small", null, "cm"))))), /*#__PURE__*/React.createElement("section", null, /*#__PURE__*/React.createElement("h3", {
     className: "gr"
   }, "Dane"), /*#__PURE__*/React.createElement("div", {
     className: "pola"
-  }, /*#__PURE__*/React.createElement(Pole, {
+  }, !kon && /*#__PURE__*/React.createElement(Pole, {
+    l: "Do potwierdzenia" + (r.potw && r.reservedAt && r.reservedAt.slice(0, 10) < T ? ", czeka " + F.dni(roznica(r.reservedAt.slice(0, 10), T)) : "")
+  }, /*#__PURE__*/React.createElement(Przel, {
+    v: r.potw,
+    set: v => act("potwierdz", [r.id, v], v ? "Do potwierdzenia" : "Potwierdzone"),
+    op: "Do potwierdzenia"
+  })), /*#__PURE__*/React.createElement(Pole, {
+    l: "Zap\u0142acone"
+  }, /*#__PURE__*/React.createElement("b", null, F.zg(wpl)), !r.renewable && cal > wpl ? " z " + F.zg(cal) : "", r.renewable && ileM > 0 ? ", " + ileM + " " + odm(ileM, "miesiąc", "miesiące", "miesięcy") : ""), /*#__PURE__*/React.createElement(Pole, {
     l: "Pacjent"
   }, p ? /*#__PURE__*/React.createElement("button", {
     type: "button",
@@ -490,11 +510,18 @@ function OPopraw({
     } = useA(),
     r = useRzecz(o, L.wyp(s, o.p.id)),
     [v, setV] = useState(() => r && {
+      k: L.rodz(r.equipment),
+      osoba: r.patientId,
+      imie: "",
+      tel: "",
+      ulica: "",
+      miasto: "",
+      mies: r.renewable,
       sztuka: r.machineId || (L.doUstalenia(r) ? "" : "t:" + r.equipment),
       start: r.startDate,
       godz: r.startAllDay ? "" : r.startTime || "",
       godzDo: r.startAllDay ? "" : r.startUntil || doGodz("", "", r.startTime, L.dlugo(s, "delivery")),
-      koniec: r.endDate,
+      koniec: r.endDate || L.koniec(r) || dod(r.startDate, 14),
       kwota: String(r.amount || ""),
       transport: +r.transport || 0,
       adres: r.address || "",
@@ -510,30 +537,34 @@ function OPopraw({
       setBl({});
     };
   if (!r) return null;
-  const k = L.rodz(r.equipment),
+  const k = v.k,
     kon = r.status === "zakończone",
     bez = {
       ...s,
       rentals: s.rentals.filter(x => x.id !== r.id)
     },
-    m0 = L.szt(s, r.machineId),
-    l = L.sztuki(s, k).filter(m => m === m0 || kon || L.wolna(bez, m, v.start, r.renewable ? null : v.koniec)),
+    m1 = L.szt(s, r.machineId),
+    m0 = m1 && L.rodz(m1.type) === k ? m1 : null,
+    l = L.sztuki(s, k).filter(m => m === m0 || kon || L.wolna(bez, m, v.start, v.mies ? null : v.koniec)),
     szt = m0 && !l.includes(m0) ? [m0].concat(l) : l,
+    zaw = ZAWSZE_MIES.includes((L.szt(s, v.sztuka) || {}).type || (typeof v.sztuka === "string" ? v.sztuka.slice(2) : "")),
     op = opSzt(szt, L.bezNr(bez, k).filter(x => x.wolne || kon));
   if (typeof v.sztuka === "string" && !op.some(x => x[0] === v.sztuka)) op.unshift([v.sztuka, nazT(v.sztuka.slice(2)) + " bez numeru"]);
   const zap = () => {
     const b = {
-      koniec: !r.renewable && v.koniec < v.start,
+      kto: !v.osoba && v.imie.trim().length < 3,
+      koniec: !v.mies && v.koniec < v.start,
       zwrot: kon && v.zwrot < v.start,
       kwota: !(+v.kwota > 0)
     };
-    if (b.koniec || b.zwrot || b.kwota) {
+    if (b.kto || b.koniec || b.zwrot || b.kwota) {
       setBl(b);
-      say(b.koniec ? "Koniec jest przed dowozem" : b.zwrot ? "Zwrot jest przed dowozem" : "Wpisz kwotę", "dzwonek");
+      say(b.kto ? "Wybierz osobę" : b.koniec ? "Koniec jest przed dowozem" : b.zwrot ? "Zwrot jest przed dowozem" : "Wpisz kwotę", "dzwonek");
       return;
     }
     if (act("popraw", [r.id, {
       ...v,
+      mies: zaw || v.mies,
       ...zeSzt(v.sztuka, k)
     }], "Zapisane")) zamknij(o.id);
   };
@@ -549,7 +580,22 @@ function OPopraw({
     className: "arkw"
   }, /*#__PURE__*/React.createElement("div", {
     className: "pola"
-  }, /*#__PURE__*/React.createElement(Pole, {
+  }, /*#__PURE__*/React.createElement(WybOs, {
+    v: v,
+    set: set,
+    blad: bl.kto
+  }), /*#__PURE__*/React.createElement(Pole, {
+    l: "Sprz\u0119t",
+    kl: "pole-w"
+  }, /*#__PURE__*/React.createElement(Plki, {
+    v: k,
+    set: x => x !== k && set({
+      k: x,
+      sztuka: x === L.rodz(r.equipment) ? r.machineId || (L.doUstalenia(r) ? "" : "t:" + r.equipment) : ""
+    }),
+    o: RODZAJE.map(x => [x, SP[x].n]),
+    op: "Sprz\u0119t"
+  })), /*#__PURE__*/React.createElement(Pole, {
     l: "Sztuka",
     kl: "pole-w"
   }, /*#__PURE__*/React.createElement(Plki, {
@@ -559,7 +605,14 @@ function OPopraw({
     }),
     o: op,
     op: "Sztuka"
-  })), /*#__PURE__*/React.createElement(Pole, {
+  })), !zaw && /*#__PURE__*/React.createElement(Seg, {
+    v: v.mies ? "m" : "j",
+    set: x => set({
+      mies: x === "m"
+    }),
+    o: [["j", "Na określony czas"], ["m", "Co miesiąc"]],
+    op: "Rodzaj wypo\u017Cyczenia"
+  }), /*#__PURE__*/React.createElement(Pole, {
     l: "Dow\xF3z"
   }, /*#__PURE__*/React.createElement(WybDat, {
     v: v.start,
@@ -576,7 +629,7 @@ function OPopraw({
       godz: a,
       godzDo: b
     })
-  }), !r.renewable && /*#__PURE__*/React.createElement(Pole, {
+  }), !v.mies && !zaw && /*#__PURE__*/React.createElement(Pole, {
     l: "Koniec",
     kl: bl.koniec && "blad"
   }, /*#__PURE__*/React.createElement(WybDat, {
@@ -595,7 +648,7 @@ function OPopraw({
     }),
     op: "zwrot"
   })), /*#__PURE__*/React.createElement(Pole, {
-    l: r.renewable ? "Kwota za miesiąc" : "Kwota",
+    l: v.mies || zaw ? "Kwota za miesiąc" : "Kwota",
     kl: bl.kwota && "blad"
   }, /*#__PURE__*/React.createElement(Kwota, {
     v: v.kwota,
@@ -655,7 +708,7 @@ function OWplata({
   }))(L.wyp(s, o.p.rid));
   const z = z0.current,
     [wyb, setWyb] = useState(() => (z ? z.poz : []).filter(p => !o.p.tylko || p.klucz === o.p.tylko || p.typ === "transport").map(p => p.typ + p.klucz)),
-    [jak, setJak] = useState("Gotówka"),
+    [jak, setJak] = useState(JAK0),
     [dok, setDok] = useState("Paragon"),
     [data, setData] = useState(T),
     [mniej, setMniej] = useState("");
@@ -665,20 +718,7 @@ function OWplata({
     dziel = poz.some(p => p.typ === "glowna" || p.typ === "przedl"),
     kw = mniej && +mniej < pelna ? +mniej : pelna;
   const zapisz = () => {
-    let zo = kw;
-    const kol = poz.slice().sort((a, c) => (a.typ === "glowna" || a.typ === "przedl") - (c.typ === "glowna" || c.typ === "przedl")),
-      l = [];
-    kol.forEach(p => {
-      const czesc = p.typ === "glowna" || p.typ === "przedl";
-      if (czesc ? zo > 0 : zo >= p.kw) {
-        const w = Math.min(zo, p.kw);
-        l.push({
-          ...p,
-          kw: w
-        });
-        zo -= w;
-      }
-    });
+    const l = naPoz(poz, kw);
     if (!l.length) return;
     const od = b.current && wzgl(b.current);
     if (act("wplata", [z, l, {
@@ -713,11 +753,9 @@ function OWplata({
     }, /*#__PURE__*/React.createElement("b", null, p.t), p.d && /*#__PURE__*/React.createElement("small", null, p.d));
   }), /*#__PURE__*/React.createElement("div", {
     className: "rach-r"
-  }, /*#__PURE__*/React.createElement("b", null, "Razem"), /*#__PURE__*/React.createElement("b", null, F.zg(kw)))), /*#__PURE__*/React.createElement(Seg, {
+  }, /*#__PURE__*/React.createElement("b", null, "Razem"), /*#__PURE__*/React.createElement("b", null, F.zg(kw)))), /*#__PURE__*/React.createElement(JakZ, {
     v: jak,
-    set: setJak,
-    o: JAK,
-    op: "Jak zap\u0142aci\u0142"
+    set: setJak
   }), /*#__PURE__*/React.createElement(Seg, {
     v: dok,
     set: setDok,
@@ -753,7 +791,12 @@ function OPrzedluz({
     } = useA(),
     r = useRzecz(o, L.wyp(s, o.p.id)),
     [d, setD] = useState(() => dod(r.endDate < T ? T : r.endDate, 7)),
-    [wl, setWl] = useState(null);
+    [wl, setWl] = useState(null),
+    [z, setZ] = useState({
+      note: "",
+      wplacone: false,
+      dok: "Paragon"
+    });
   if (!r) return null;
   const sp = SP[L.rodz(r.equipment)],
     kr = L.rodz(r.equipment),
@@ -764,7 +807,7 @@ function OPrzedluz({
     tyt: "Przedłuż, " + r.patientName,
     stopka: /*#__PURE__*/React.createElement(Btn, {
       onClick: () => {
-        if (act("przedluz", [r.id, d, kw], sp.n + " do " + F.dm(d))) zamknij(o.id);
+        if (act("przedluz", [r.id, d, kw, z], sp.n + " do " + F.dm(d))) zamknij(o.id);
       }
     }, "Przed\u0142u\u017C, dop\u0142ata ", F.zg(kw))
   }, /*#__PURE__*/React.createElement("div", {
@@ -791,7 +834,207 @@ function OPrzedluz({
     op: "dop\u0142ata"
   })), /*#__PURE__*/React.createElement(Pole, {
     l: "Odbi\xF3r"
-  }, F.dz(d), ", ca\u0142y dzie\u0144")));
+  }, F.dz(d), ", ca\u0142y dzie\u0144"), kw > 0 && /*#__PURE__*/React.createElement(Pole, {
+    l: "Zap\u0142acone od razu"
+  }, /*#__PURE__*/React.createElement(Przel, {
+    v: z.wplacone,
+    set: x => setZ({
+      ...z,
+      wplacone: x
+    }),
+    op: "Zap\u0142acone od razu"
+  })), /*#__PURE__*/React.createElement(Pole, {
+    l: "Notatka"
+  }, /*#__PURE__*/React.createElement(Wpis, {
+    v: z.note,
+    set: x => setZ({
+      ...z,
+      note: x
+    }),
+    op: "Notatka",
+    placeholder: "dopisz"
+  }))), z.wplacone && kw > 0 && /*#__PURE__*/React.createElement(Seg, {
+    v: z.dok,
+    set: x => setZ({
+      ...z,
+      dok: x
+    }),
+    o: DOK,
+    op: "Paragon albo faktura"
+  }));
+}
+function OPrzedlPopraw({
+  o
+}) {
+  const {
+      s,
+      act,
+      zamknij,
+      pytaj,
+      say
+    } = useA(),
+    r = L.wyp(s, o.p.id),
+    e = useRzecz(o, r && r.extensions.find(x => x.id === o.p.e)),
+    [v, setV] = useState(() => e && {
+      koniec: e.newEndDate,
+      due: String(e.amountDue || ""),
+      wpl: String(e.amountPaid || ""),
+      data: e.paidDate || T,
+      dok: e.doc || "Paragon",
+      note: e.notes || ""
+    }),
+    set = q => setV(x => ({
+      ...x,
+      ...q
+    }));
+  if (!e || !r) return null;
+  const zam = () => zamknij(o.id),
+    zle = v.koniec <= r.startDate;
+  return /*#__PURE__*/React.createElement(Okno, {
+    o: o,
+    tyt: "Przed\u0142u\u017Cenie",
+    stopka: /*#__PURE__*/React.createElement(Btn, {
+      onClick: () => {
+        if (zle) {
+          say("Koniec jest przed dowozem", "dzwonek");
+          return;
+        }
+        if (+v.due && +v.wpl > +v.due) {
+          say("Wpłata jest większa niż dopłata", "dzwonek");
+          return;
+        }
+        if (act("przedluzPopraw", [r.id, e.id, v], "Zapisane")) zam();
+      }
+    }, "Zapisz")
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "notg"
+  }, /*#__PURE__*/React.createElement("h1", null, r.patientName), /*#__PURE__*/React.createElement("small", null, L.kod(s, r), ", dopisane ", F.dm(e.date), ", wcze\u015Bniej koniec ", F.dm(e.prevEndDate))), /*#__PURE__*/React.createElement("div", {
+    className: "arkw"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "pola"
+  }, /*#__PURE__*/React.createElement(Pole, {
+    l: "Koniec",
+    kl: zle && "blad"
+  }, /*#__PURE__*/React.createElement(WybDat, {
+    v: v.koniec,
+    set: x => set({
+      koniec: x
+    }),
+    op: "koniec"
+  })), /*#__PURE__*/React.createElement(Pole, {
+    l: "Dop\u0142ata"
+  }, /*#__PURE__*/React.createElement(Kwota, {
+    v: v.due,
+    set: x => set({
+      due: x
+    }),
+    op: "Dop\u0142ata",
+    ph: "0"
+  })), /*#__PURE__*/React.createElement(Pole, {
+    l: "Zap\u0142acone"
+  }, /*#__PURE__*/React.createElement(Kwota, {
+    v: v.wpl,
+    set: x => set({
+      wpl: x
+    }),
+    op: "Zap\u0142acone",
+    ph: "0"
+  })), +v.wpl > 0 && /*#__PURE__*/React.createElement(Pole, {
+    l: "Data wp\u0142aty"
+  }, /*#__PURE__*/React.createElement(WybDat, {
+    v: v.data,
+    set: x => set({
+      data: x
+    }),
+    op: "data wp\u0142aty"
+  })), /*#__PURE__*/React.createElement(Pole, {
+    l: "Notatka",
+    kl: "pole-n"
+  }, /*#__PURE__*/React.createElement(Rosnie, {
+    v: v.note,
+    set: x => set({
+      note: x
+    }),
+    op: "Notatka",
+    ph: "dopisz"
+  }))), +v.wpl > 0 && /*#__PURE__*/React.createElement(Seg, {
+    v: v.dok,
+    set: x => set({
+      dok: x
+    }),
+    o: DOK,
+    op: "Paragon albo faktura"
+  }), /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    className: "usun",
+    onClick: () => pytaj({
+      t: "Usunąć przedłużenie?",
+      op: (e.newEndDate === r.endDate ? "Koniec wróci na " + F.dm(e.prevEndDate) + "." : "") + (e.amountPaid ? " Zniknie też wpłata " + F.zg(e.amountPaid) + "." : ""),
+      fn: () => {
+        act("przedluzUsun", [r.id, e.id], "Przedłużenie usunięte");
+        zam();
+      }
+    })
+  }, "Usu\u0144 przed\u0142u\u017Cenie")));
+}
+/* wypożyczenie co miesiąc wpisane po czasie: odhacza się miesiące już zapłacone */
+function OHistoria({
+  o
+}) {
+  const {
+      s,
+      act,
+      zamknij
+    } = useA(),
+    r = useRzecz(o, L.wyp(s, o.p.id)),
+    [l, setL] = useState(() => {
+      const w = [],
+        dz = +r.startDate.slice(8);
+      for (let m = r.startDate.slice(0, 7); m <= YM && w.length < 600; m = ymDod(m, 1)) {
+        const [y, q] = m.split("-").map(Number);
+        w.push({
+          d: m + "-" + dwa(Math.min(dz, new Date(y, q, 0).getDate())),
+          ok: true,
+          kw: String(r.amount || "")
+        });
+      }
+      return w;
+    });
+  if (!r) return null;
+  const zap = l.filter(x => x.ok),
+    zm = (i, q) => setL(l.map((x, j) => j === i ? {
+      ...x,
+      ...q
+    } : x));
+  return /*#__PURE__*/React.createElement(Okno, {
+    o: o,
+    tyt: "Zap\u0142acone miesi\u0105ce",
+    stopka: /*#__PURE__*/React.createElement(Btn, {
+      onClick: () => {
+        if (act("historia", [r.id, l], "Zapisane")) zamknij(o.id);
+      }
+    }, "Zapisz, ", F.zl(suma(zap, x => +x.kw || 0)))
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "notg"
+  }, /*#__PURE__*/React.createElement("h1", null, r.patientName), /*#__PURE__*/React.createElement("small", null, zap.length, " z ", l.length, " ", odm(l.length, "miesiąca", "miesięcy", "miesięcy"), " zap\u0142acone")), /*#__PURE__*/React.createElement("div", {
+    className: "arkw"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "pola his"
+  }, l.map((x, i) => /*#__PURE__*/React.createElement("div", {
+    key: x.d,
+    className: "his-w"
+  }, /*#__PURE__*/React.createElement(Ptak, {
+    v: x.ok,
+    set: v => zm(i, {
+      ok: v
+    })
+  }, /*#__PURE__*/React.createElement("b", null, F.miesR(x.d.slice(0, 7))), /*#__PURE__*/React.createElement("small", null, F.dm(x.d))), /*#__PURE__*/React.createElement(Kwota, {
+    v: x.kw,
+    set: v => zm(i, {
+      kw: v
+    }),
+    op: "Kwota, " + F.miesR(x.d.slice(0, 7))
+  }))))));
 }
 
 /* termin dowozu albo odbioru */
@@ -841,7 +1084,15 @@ function OTermin({
     min: L.dlugo(s, st ? "delivery" : "pickup"),
     pusta: true,
     set: (a, b) => setG([a, b])
-  })));
+  })), !st && r.plannedReturn && /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    className: "usun",
+    onClick: () => {
+      if (act("wyp", [r.id, {
+        plannedReturn: ""
+      }], r.renewable ? "Bez terminu odbioru" : "Odbiór w dniu końca")) zamknij(o.id);
+    }
+  }, r.renewable ? "Usuń termin odbioru" : "Odbiór w dniu końca, " + F.dm(r.endDate)));
 }
 
 /* zwrot: krótka lista, a potem sprzęt wraca na półkę */
@@ -1168,7 +1419,11 @@ function ONowe({
       dni: p.dni || ((p.k || "cpm") === "cpm" ? 14 : "m"),
       kwota: p.kwota ? String(p.kwota) : "",
       transport: p.transport || 0,
-      notatka: ""
+      notatka: "",
+      potw: false,
+      zapl: false,
+      wpl: "",
+      dok: "Paragon"
     })),
     [bl, setBl] = useState({}),
     set = q => {
@@ -1204,7 +1459,8 @@ function ONowe({
     const n = act("noweWyp", [{
       ...v,
       ...zeSzt(wy, v.k),
-      koniec: kon
+      koniec: kon,
+      wplacone: v.zapl && !v.potw ? +v.wpl || +v.kwota + +v.transport : 0
     }], "Zapisane, dowóz " + F.dz(v.start));
     if (n) zamknij(o.id);
   };
@@ -1319,7 +1575,44 @@ function ONowe({
     k: 10,
     fmt: F.zl,
     op: "transport"
+  })), !v.potw && +v.kwota > 0 && /*#__PURE__*/React.createElement(Pole, {
+    l: "Zap\u0142acone od razu"
+  }, /*#__PURE__*/React.createElement(Przel, {
+    v: v.zapl,
+    set: x => set({
+      zapl: x
+    }),
+    op: "Zap\u0142acone od razu"
+  })), !v.potw && v.zapl && +v.kwota > 0 && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(Pole, {
+    l: "Wp\u0142acone"
+  }, /*#__PURE__*/React.createElement(Kwota, {
+    v: v.wpl,
+    set: x => set({
+      wpl: x
+    }),
+    op: "Wp\u0142acone",
+    ph: String(+v.kwota + +v.transport)
+  })), /*#__PURE__*/React.createElement(Seg, {
+    v: v.dok,
+    set: x => set({
+      dok: x
+    }),
+    o: DOK,
+    op: "Paragon albo faktura"
   })), /*#__PURE__*/React.createElement(Pole, {
+    l: "Do potwierdzenia"
+  }, /*#__PURE__*/React.createElement(Przel, {
+    v: v.potw,
+    set: x => set({
+      potw: x
+    }),
+    op: "Do potwierdzenia"
+  })), v.osoba > 0 && !(L.os(s, v.osoba) || {}).source && /*#__PURE__*/React.createElement(Zrodla, {
+    v: v.zrodlo,
+    set: x => set({
+      zrodlo: x
+    })
+  }), /*#__PURE__*/React.createElement(Pole, {
     l: "Notatka",
     kl: "pole-n"
   }, /*#__PURE__*/React.createElement(Notka, {
