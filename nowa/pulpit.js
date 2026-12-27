@@ -510,14 +510,6 @@ function PNadch() {
     [wsz, setWsz] = useState(false),
     kon = wsz ? q.kon : q.kon.slice(0, 10);
   if (!q.rez.length && !q.uro.length && !q.kon.length && !q.wn.length) return null;
-  const Za = ({
-    d
-  }) => {
-    const n = roznica(T, d);
-    return /*#__PURE__*/React.createElement("em", {
-      className: cx("za", n < 0 ? "za-n" : n < 7 ? "za-b" : "za-o")
-    }, n < 0 ? F.dni(-n) + " po" : F.za(d));
-  };
   const W = ({
     x
   }) => /*#__PURE__*/React.createElement("button", {
@@ -534,7 +526,7 @@ function PNadch() {
     className: "nd-t"
   }, /*#__PURE__*/React.createElement("b", null, x.r.equipment || "Do ustalenia"), /*#__PURE__*/React.createElement("small", null, x.r.patientName), /*#__PURE__*/React.createElement("small", null, (x.typ === "dowoz" ? x.r.potw ? "do potwierdzenia" : "dowóz" : x.typ === "odbior" ? "odbiór" : x.typ === "cykl" ? "koniec miesiąca" : "koniec") + (x.d ? ", " + DNI[dow(x.d)] + " " + F.dm(x.d) : ""))), /*#__PURE__*/React.createElement("span", {
     className: "nd-p"
-  }, x.d ? /*#__PURE__*/React.createElement(Za, {
+  }, x.d ? /*#__PURE__*/React.createElement(ZaD, {
     d: x.d
   }) : /*#__PURE__*/React.createElement("em", {
     className: "za za-b"

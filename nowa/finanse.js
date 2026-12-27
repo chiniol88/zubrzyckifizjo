@@ -60,30 +60,186 @@ const okno12 = ym => {
     length: 12
   }, (_, i) => ymDod(k, i - 11));
 };
-function Finanse() {
+/* karta i wiersz, który rozwija się w miejscu: tak samo wyglądają kategorie, koszty i dom */
+const Kar = ({
+  t,
+  p,
+  kl,
+  children
+}) => /*#__PURE__*/React.createElement("section", {
+  className: cx("pk kar", kl)
+}, (t || p) && /*#__PURE__*/React.createElement("header", null, /*#__PURE__*/React.createElement("h3", null, t), p), children);
+function Rozw({
+  t,
+  d,
+  kw,
+  pr,
+  kol,
+  mx,
+  children
+}) {
+  const [ot, setOt] = useState(false);
+  return /*#__PURE__*/React.createElement("div", {
+    className: cx("rz", ot && "ot")
+  }, /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    "aria-expanded": ot,
+    onClick: () => setOt(!ot)
+  }, /*#__PURE__*/React.createElement("span", null, /*#__PURE__*/React.createElement("b", null, t), d && /*#__PURE__*/React.createElement("small", null, d)), /*#__PURE__*/React.createElement("strong", null, F.zg(kw)), pr !== undefined && /*#__PURE__*/React.createElement("em", null, pr, "%"), /*#__PURE__*/React.createElement(Ik, {
+    n: "dol"
+  }), kol && /*#__PURE__*/React.createElement("i", {
+    className: "rz-p"
+  }, /*#__PURE__*/React.createElement("i", {
+    className: "c-" + kol,
+    style: {
+      width: Math.min(100, Math.max(0, kw / mx * 100)) + "%"
+    }
+  }))), ot && /*#__PURE__*/React.createElement("div", {
+    className: "rz-w"
+  }, children));
+}
+const opWpl = f => f.description || f.category || "Wpływ",
+  ktoWpl = f => / – /.test(opWpl(f)) ? opWpl(f).split(" – ")[1].replace(/ \(.*/, "").trim() : "";
+function WWpl({
+  f,
+  i
+}) {
   const {
-      s,
-      otworz,
-      komp
+    act,
+    pytaj,
+    otworz
+  } = useA();
+  return /*#__PURE__*/React.createElement(Wiersz, {
+    i: i,
+    t: opWpl(f).replace(/^.*? – /, "").replace(/ \(.*/, ""),
+    d: [/ – /.test(opWpl(f)) ? opWpl(f).split(" – ")[0].toLowerCase() : "", F.dm(f.date), (f.how || "").toLowerCase()].filter(Boolean).join(", "),
+    p: F.zg(f.amount),
+    onClick: e => otworz("wplataPopraw", {
+      id: f.id
+    }, e),
+    akcja: /*#__PURE__*/React.createElement(Ikp, {
+      ik: "kosz",
+      className: "cichy",
+      op: "Usu\u0144 wp\u0142at\u0119",
+      onClick: () => pytaj({
+        t: "Usunąć wpłatę?",
+        op: F.zg(f.amount) + ", " + F.dm(f.date),
+        fn: () => act("wplataUsun", [f.id], "Wpłata usunięta")
+      })
+    })
+  });
+}
+function WKoszt({
+  x,
+  i,
+  zn
+}) {
+  const {
+      act,
+      pytaj,
+      otworz
     } = useA(),
-    [dom, setDom] = useState("Firma"),
-    [ym, setYm] = useState(YM);
+    ym = (x.date || T).slice(0, 7),
+    wl = !x.stale && !x.serwis && !x.typ;
+  return /*#__PURE__*/React.createElement(Wiersz, {
+    i: i,
+    t: x.desc || x.subcat || x.cat,
+    d: [x.desc && x.subcat && x.subcat !== x.desc ? x.subcat.toLowerCase() : "", F.dm(x.date), x.stale ? x.zm ? "stałe, zmienione" : "stałe" : ""].filter(Boolean).join(", "),
+    p: F.zg(x.amount),
+    onClick: x.typ ? undefined : e => x.serwis ? otworz("sztuka", {
+      id: x.serwis,
+      zak: "Serwis"
+    }, e) : otworz("kosztPopraw", {
+      ym,
+      id: x.id
+    }, e),
+    akcja: wl ? /*#__PURE__*/React.createElement(Ikp, {
+      ik: "kosz",
+      className: "cichy",
+      op: "Usuń, " + (x.desc || x.subcat || x.cat),
+      onClick: () => pytaj({
+        t: zn || "Usunąć koszt?",
+        op: (x.desc || x.subcat || x.cat) + ", " + F.zg(x.amount),
+        fn: () => act("kosztUsun", [ym, x.id], "Usunięte")
+      })
+    }) : /*#__PURE__*/React.createElement("span", {
+      className: "ikp pusty"
+    })
+  });
+}
+/* kto ile wpłacił */
+const osobyWpl = (s, l) => {
+  const m = new Map();
+  l.forEach(f => {
+    const n = ktoWpl(f);
+    if (!n) return;
+    const q = m.get(n) || {
+      n,
+      kw: 0,
+      ile: 0,
+      wiz: 0
+    };
+    q.kw += f.amount;
+    q.ile++;
+    if (L.katF(s, f) === "wizyty") q.wiz++;
+    m.set(n, q);
+  });
+  return [...m.values()].sort((x, y) => y.kw - x.kw);
+};
+const okrPop = o => o.t === "z" ? null : okrDni({
+  ...o,
+  d: o.t === "t" ? dod(o.d, -7) : o.t === "m" ? ymDod(o.d.slice(0, 7), -1) + "-01" : +o.d.slice(0, 4) - 1 + "-01-01"
+});
+const POPR = {
+    t: "do poprz. tygodnia",
+    m: "do poprz. miesiąca",
+    r: "do poprz. roku"
+  },
+  KOLK = ["zus", "podatek", "kredyt"],
+  grK = x => x.serwis || x.typ ? "Serwis sprzętu" : x.subcat || "Inne";
+const grupy = (l, f) => {
+  const g = {};
+  l.forEach(x => {
+    const k = f(x);
+    (g[k] = g[k] || {
+      k,
+      l: [],
+      v: 0
+    }).l.push(x);
+    g[k].v += +x.amount || 0;
+  });
+  return Object.values(g);
+};
+function Finanse() {
+  const [dom, setDom] = useState("Firma"),
+    [okr, setOkr] = useState(() => okr0(YM)),
+    kon = okrDni(okr)[1].slice(0, 7),
+    ym = kon > YM ? YM : kon,
+    setYm = m => setOkr({
+      ...okr,
+      t: "m",
+      d: m === YM ? T : m + "-01"
+    });
   return /*#__PURE__*/React.createElement(Ekran, {
     tyt: "Finanse",
-    kl: "fin"
+    kl: "fin ekk"
   }, /*#__PURE__*/React.createElement("div", {
     className: "fin-g"
   }, /*#__PURE__*/React.createElement(Seg, {
     v: dom,
     set: setDom,
     o: ["Firma", "Dom"],
-    op: "Firma albo Dom"
-  }), komp && /*#__PURE__*/React.createElement(Miesiac, {
+    op: "Firma albo Dom",
+    kl: "seg-f"
+  }), dom === "Firma" ? /*#__PURE__*/React.createElement(Okres, {
+    o: okr,
+    set: setOkr
+  }) : /*#__PURE__*/React.createElement(Miesiac, {
     ym: ym,
     set: setYm
   })), dom === "Firma" ? /*#__PURE__*/React.createElement(Firma, {
     key: "f",
-    ym: ym,
+    okr: okr,
     setYm: setYm
   }) : /*#__PURE__*/React.createElement(Dom, {
     key: "d",
@@ -92,145 +248,248 @@ function Finanse() {
   }));
 }
 function Firma({
-  ym,
+  okr,
   setYm
 }) {
   const {
       s,
-      otworz,
-      komp
+      otworz
     } = useA(),
-    w = L.wplynelo(s, ym),
-    dz = ym === YM ? +T.slice(8) : 0,
-    rok = L.wplynelo(s, ymDod(ym, -12), dz),
-    wpl = L.wplywy(s, ym),
-    kat = Object.keys(KATF).map(k => ({
-      k,
-      v: suma(wpl.filter(f => L.katF(s, f) === k), f => f.amount)
-    })).filter(x => x.v || x.k !== "inne").sort((a, b) => b.v - a.v),
-    kon = useMemo(() => L.kontrola(s).n, [s]),
-    ko = suma(L.koszty(s, ym), x => x.amount),
-    pas = L.pasywny(s, ym),
-    zal = L.zalegle(s),
-    po = suma(zal, z => z.po),
+    [a, b] = okrDni(okr),
+    [wszO, setWszO] = useState(false),
+    [ile, setIle] = useState(10),
+    ym = b.slice(0, 7) > YM ? YM : b.slice(0, 7),
+    pp = okrPop(okr);
+  const l = useMemo(() => L.wOkresie(s, a, b).sort((x, y) => y.date.localeCompare(x.date)), [s, a, b]),
+    w = suma(l, f => f.amount),
+    byl = pp ? suma(L.wOkresie(s, pp[0], pp[1]), f => f.amount) : 0,
+    kat = grupy(l, f => L.katF(s, f)),
+    k = x => kat.find(q => q.k === x) || {
+      l: [],
+      v: 0
+    };
+  const msc = okr.t === "m" ? [ym] : okr.t === "r" ? Array.from({
+      length: a.slice(0, 4) === YM.slice(0, 4) ? +YM.slice(5) : 12
+    }, (_, i) => a.slice(0, 5) + dwa(i + 1)) : [],
+    kl = useMemo(() => msc.flatMap(m => L.koszty(s, m)), [s, a, b]),
+    ko = suma(kl, x => x.amount),
+    rekl = suma(kl.filter(mktTyp), x => x.amount),
+    kolej = x => {
+      const n = x.k.toLowerCase(),
+        i = KOLK.indexOf(n);
+      return n === "inne" ? 99 : i < 0 ? 9 : i;
+    },
+    gk = grupy(kl, grK).filter(x => x.v > 0).sort((x, y) => kolej(x) - kolej(y) || x.k.localeCompare(y.k, "pl"));
+  const pas = L.pasywne(s, a, b),
+    pv = suma(pas, x => x.amount),
+    pb = pp ? suma(L.pasywne(s, pp[0], pp[1]), x => x.amount) : 0,
+    os = useMemo(() => osobyWpl(s, l), [s, l]),
     slup = useMemo(() => okno12(ym).map(m => ({
       ym: m,
       v: L.wplynelo(s, m)
     })), [s, ym]),
-    mx = Math.max(1, kat[0].v),
+    kon = useMemo(() => L.kontrola(s).n, [s]),
+    z = L.zalegle(s),
+    po = suma(z, x => x.po),
     zmc = L.doZam(ym),
-    zam = L.zamkniete(s, zmc);
-  const st = useMemo(() => L.stat(s), [s]);
+    nz = l => l.length + " " + odm(l.length, "wpis", "wpisy", "wpisów");
+  const wi = k("wizyty"),
+    sz = k("szyny"),
+    mi = k("miesiac"),
+    wyp = sz.l.concat(mi.l).sort((x, y) => y.date.localeCompare(x.date)),
+    pr = v => w ? Math.round(v / w * 100) : 0,
+    mx = Math.max(1, wi.v, sz.v + mi.v, k("nfz").v, k("inne").v);
+  const K = [["Wizyty", wi.l, wi.v, "kw", wi.l.length ? wi.l.length + " " + odm(wi.l.length, "wizyta", "wizyty", "wizyt") + ", średnio " + F.zl(wi.v / wi.l.length) : ""], ["Wypożyczalnia", wyp, sz.v + mi.v, "b", mi.v && sz.v ? "szyny " + F.zl(sz.v) + ", co miesiąc " + F.zl(mi.v) : mi.v ? "co miesiąc" : nz(wyp)], ["Wózki NFZ", k("nfz").l, k("nfz").v, "s3", nz(k("nfz").l)], ["Inne", k("inne").l, k("inne").v, "x2", nz(k("inne").l)]].filter(x => x[1].length);
+  const Sk = ({
+    k,
+    ik,
+    t,
+    d,
+    zle
+  }) => /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    "data-od": "",
+    className: cx("pk skr", zle && "skr-z"),
+    onClick: e => otworz(k, {
+      ym
+    }, e)
+  }, /*#__PURE__*/React.createElement(Ik, {
+    n: ik
+  }), /*#__PURE__*/React.createElement("b", null, t), /*#__PURE__*/React.createElement("small", null, d));
   return /*#__PURE__*/React.createElement("div", {
     className: "fin-w"
   }, /*#__PURE__*/React.createElement("div", {
     className: "fin-l"
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "duza"
-  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("b", {
+  }, /*#__PURE__*/React.createElement(Kar, {
+    kl: "prz"
+  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("small", null, "Przych\xF3d"), /*#__PURE__*/React.createElement("b", {
     "data-zarobek": ""
-  }, F.zl(w)), /*#__PURE__*/React.createElement("small", null, "wp\u0142yn\u0119\u0142o ", F.wm(ym))), rok > 0 && /*#__PURE__*/React.createElement("div", {
-    className: "duza-r"
+  }, F.zg(w))), byl > 0 && /*#__PURE__*/React.createElement("div", {
+    className: "prz-p"
   }, /*#__PURE__*/React.createElement("b", {
-    className: w >= rok ? "dob" : ""
-  }, procent(w, rok)), /*#__PURE__*/React.createElement("small", null, "rok temu", dz ? " o tej porze" : "", " ", F.zl(rok)))), /*#__PURE__*/React.createElement(Slupki, {
-    d: slup,
-    v: ym,
-    set: setYm,
-    op: "Wp\u0142ywy z 12 miesi\u0119cy"
-  }), !komp && /*#__PURE__*/React.createElement(Miesiac, {
-    ym: ym,
-    set: setYm
-  }), /*#__PURE__*/React.createElement("div", {
-    className: "kat"
-  }, kat.map((x, i) => /*#__PURE__*/React.createElement("button", {
-    key: x.k,
-    type: "button",
-    "data-od": "",
-    style: {
-      "--i": i
-    },
-    onClick: e => otworz("wplywy", {
-      ym,
-      k: x.k
-    }, e)
-  }, /*#__PURE__*/React.createElement(Ik, {
-    n: KATF[x.k][1]
-  }), /*#__PURE__*/React.createElement("span", null, /*#__PURE__*/React.createElement("b", null, KATF[x.k][0]), /*#__PURE__*/React.createElement("b", null, F.zl(x.v)), /*#__PURE__*/React.createElement("i", null, /*#__PURE__*/React.createElement("i", {
-    className: "c-" + KATF[x.k][2],
-    style: {
-      width: x.v / mx * 100 + "%"
-    }
-  }))), /*#__PURE__*/React.createElement("small", null, w ? Math.round(x.v / w * 100) : 0, "%"))))), /*#__PURE__*/React.createElement("div", {
-    className: "fin-p"
+    className: w >= byl ? "dob" : "zle"
+  }, procent(w, byl)), /*#__PURE__*/React.createElement("small", null, POPR[okr.t])), rekl > 0 && /*#__PURE__*/React.createElement("p", null, /*#__PURE__*/React.createElement("span", null, "Koszt marketingu"), /*#__PURE__*/React.createElement("b", null, F.zg(rekl)))), /*#__PURE__*/React.createElement("div", {
+    className: "skroty"
+  }, /*#__PURE__*/React.createElement(Sk, {
+    k: "zalegle",
+    ik: "dzwonek",
+    t: "Zaleg\u0142e",
+    d: po ? F.zl(po) : "nic",
+    zle: po > 0
+  }), /*#__PURE__*/React.createElement(Sk, {
+    k: "statystyki",
+    ik: "wykres",
+    t: "Statystyki",
+    d: "i reklama"
+  }), /*#__PURE__*/React.createElement(Sk, {
+    k: "zamkniecie",
+    ik: "lista",
+    t: "Zamkni\u0119cie",
+    d: MIESK[+zmc.slice(5) - 1] + ", " + L.zamkniete(s, zmc) + " z " + L.zam(s, zmc).length
+  }), /*#__PURE__*/React.createElement(Sk, {
+    k: "kontrola",
+    ik: "tarcza",
+    t: "Kontrola",
+    d: kon ? kon + " " + odm(kon, "rzecz", "rzeczy", "rzeczy") : "w porządku"
+  })), /*#__PURE__*/React.createElement(Kar, {
+    t: "Kategorie"
+  }, K.length ? K.map(([n, q, v, kol, d]) => /*#__PURE__*/React.createElement(Rozw, {
+    key: n,
+    t: n,
+    d: d,
+    kw: v,
+    pr: pr(v),
+    kol: kol,
+    mx: mx
   }, /*#__PURE__*/React.createElement("div", {
-    className: "wskz"
-  }, /*#__PURE__*/React.createElement("button", {
+    className: "lista"
+  }, q.map((f, i) => /*#__PURE__*/React.createElement(WWpl, {
+    key: f.id,
+    f: f,
+    i: i
+  }))))) : /*#__PURE__*/React.createElement("p", {
+    className: "cicho"
+  }, "Nic nie wp\u0142yn\u0119\u0142o"), pv > 0 && /*#__PURE__*/React.createElement(Rozw, {
+    t: "Doch\xF3d pasywny",
+    d: pb ? procent(pv, pb) + " " + POPR[okr.t] : "",
+    kw: pv,
+    pr: pr(pv),
+    kol: "s4",
+    mx: mx
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "lista"
+  }, pas.map((x, i) => /*#__PURE__*/React.createElement(Wiersz, {
+    key: x.k,
+    i: i,
+    t: x.r.patientName,
+    d: L.kod(s, x.r) + ", od " + F.dm(x.date),
+    p: F.zg(x.amount),
+    onClick: e => otworz("wypozyczenie", {
+      id: x.r.id
+    }, e)
+  }))))), msc.length > 0 && /*#__PURE__*/React.createElement(Kar, {
+    t: "Koszty firmy",
+    p: /*#__PURE__*/React.createElement("button", {
+      type: "button",
+      className: "plk",
+      onClick: e => otworz("koszty", {
+        ym,
+        nowy: true
+      }, e)
+    }, "Dodaj koszt")
+  }, gk.map(x => /*#__PURE__*/React.createElement(Rozw, {
+    key: x.k,
+    t: x.k,
+    kw: x.v,
+    pr: ko ? Math.round(x.v / ko * 100) : 0
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "lista"
+  }, x.l.map((y, i) => /*#__PURE__*/React.createElement(WKoszt, {
+    key: y.id + y.date,
+    x: y,
+    i: i
+  }))))), /*#__PURE__*/React.createElement("dl", {
+    className: "sumy"
+  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("dt", null, "Razem koszty firmy"), /*#__PURE__*/React.createElement("dd", {
+    className: ko ? "zle" : ""
+  }, F.zg(ko))), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("dt", null, "Przych\xF3d", w > 0 && ko > 0 ? ", koszty to " + Math.round(ko / w * 100) + "%" : ""), /*#__PURE__*/React.createElement("dd", null, F.zg(w))), /*#__PURE__*/React.createElement("div", {
+    className: "gl"
+  }, /*#__PURE__*/React.createElement("dt", null, "Zostaje po kosztach"), /*#__PURE__*/React.createElement("dd", {
+    className: w - ko < 0 ? "zle" : "dob"
+  }, F.zg(w - ko)))), /*#__PURE__*/React.createElement("button", {
     type: "button",
-    "data-od": "",
+    className: "lnk",
     onClick: e => otworz("koszty", {
       ym
     }, e)
-  }, /*#__PURE__*/React.createElement("span", null, "Zostaje po kosztach"), /*#__PURE__*/React.createElement("b", null, F.zl(w - ko)), /*#__PURE__*/React.createElement("small", null, "koszty ", F.zl(ko))), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("span", null, "Doch\xF3d pasywny"), /*#__PURE__*/React.createElement("b", null, F.zl(pas)), /*#__PURE__*/React.createElement("small", null, w ? Math.round(pas / w * 100) : 0, "% miesi\u0105ca")), /*#__PURE__*/React.createElement("button", {
-    type: "button",
-    "data-od": "",
-    onClick: e => otworz("zalegle", {}, e)
-  }, /*#__PURE__*/React.createElement("span", null, "Zaleg\u0142e"), /*#__PURE__*/React.createElement("b", {
-    className: po ? "zle" : ""
-  }, F.zl(suma(zal, z => z.razem))), /*#__PURE__*/React.createElement("small", null, po ? F.zg(po) + " po terminie" : "nic po terminie"))), /*#__PURE__*/React.createElement("div", {
+  }, "Wszystkie koszty i sta\u0142e"))), /*#__PURE__*/React.createElement("div", {
+    className: "fin-p"
+  }, os.length > 0 && /*#__PURE__*/React.createElement(Kar, {
+    t: "Pacjenci"
+  }, /*#__PURE__*/React.createElement("ol", {
+    className: "rank"
+  }, (wszO ? os : os.slice(0, 5)).map((x, i) => {
+    const p = s.patients.find(q => q.name === x.n);
+    return /*#__PURE__*/React.createElement("li", {
+      key: x.n
+    }, /*#__PURE__*/React.createElement("button", {
+      type: "button",
+      "data-od": "",
+      disabled: !p,
+      onClick: e => otworz("pacjent", {
+        id: p.id
+      }, e)
+    }, /*#__PURE__*/React.createElement("i", null, i + 1), /*#__PURE__*/React.createElement("span", null, /*#__PURE__*/React.createElement("b", null, x.n), /*#__PURE__*/React.createElement("small", null, x.wiz ? x.wiz + " " + odm(x.wiz, "wizyta", "wizyty", "wizyt") : x.ile + " " + odm(x.ile, "wpłata", "wpłaty", "wpłat"))), /*#__PURE__*/React.createElement("strong", null, F.zg(x.kw))));
+  })), os.length > 5 && /*#__PURE__*/React.createElement(Btn, {
+    dr: true,
+    sz: true,
+    onClick: () => setWszO(!wszO)
+  }, wszO ? "Pokaż mniej" : "Pokaż wszystkich, " + os.length)), /*#__PURE__*/React.createElement(Kar, {
+    t: "Ostatnie 12 miesi\u0119cy"
+  }, /*#__PURE__*/React.createElement(Slupki, {
+    d: slup,
+    v: okr.t === "m" ? ym : "",
+    set: setYm,
+    op: "Wp\u0142ywy z 12 miesi\u0119cy"
+  })), /*#__PURE__*/React.createElement(Kar, {
+    t: "Wpisy",
+    p: /*#__PURE__*/React.createElement("button", {
+      type: "button",
+      className: "plk",
+      onClick: e => otworz("wplywy", {
+        okr
+      }, e)
+    }, "Filtruj")
+  }, l.length ? /*#__PURE__*/React.createElement("div", {
     className: "lista"
-  }, [["koszty", "minus", "Koszty", F.zl(ko)], ["wplywy", "plus", "Wpłaty", wpl.length], ["statystyki", "wykres", "Statystyki", st.proc + "% szyn zajętych"], ["zamkniecie", "lista", "Zamknięcie, " + F.mies(zmc), zam + " z " + L.zam(s, zmc).length], ["kontrola", "tarcza", "Kontrola danych", kon || /*#__PURE__*/React.createElement(Ik, {
-    n: "ok"
-  })]].map(([k, ik, n, v], i) => /*#__PURE__*/React.createElement(Wiersz, {
-    key: k,
-    i: i,
-    l: /*#__PURE__*/React.createElement("span", {
-      className: "ikc"
-    }, /*#__PURE__*/React.createElement(Ik, {
-      n: ik
-    })),
-    t: n,
-    p: v,
-    kl: "lk",
-    onClick: e => otworz(k, {
-      ym
-    }, e)
-  })))));
+  }, l.slice(0, ile).map((f, i) => /*#__PURE__*/React.createElement(WWpl, {
+    key: f.id,
+    f: f,
+    i: i
+  }))) : /*#__PURE__*/React.createElement("p", {
+    className: "cicho"
+  }, "Nic nie wp\u0142yn\u0119\u0142o"), l.length > ile && /*#__PURE__*/React.createElement(Btn, {
+    dr: true,
+    sz: true,
+    onClick: () => setIle(ile + 40)
+  }, "Poka\u017C wi\u0119cej, ", l.length - ile))));
 }
 function OWplywy({
   o
 }) {
   const {
       s,
-      act,
-      pytaj,
       otworz
     } = useA(),
-    [okr, setOkr] = useState(() => okr0(o.p.ym)),
+    [okr, setOkr] = useState(() => o.p.okr || okr0(o.p.ym)),
     [k, setK] = useState(o.p.k || ""),
     [ile, setIle] = useState(60),
     [wid, setWid] = useState("w"),
     [a, b] = okrDni(okr),
     w = useMemo(() => L.wOkresie(s, a, b).sort((x, y) => y.date.localeCompare(x.date)), [s, a, b]),
     l = k ? w.filter(f => L.katF(s, f) === k) : w,
-    kat = Object.keys(KATF).filter(x => x !== "inne" || k === x || w.some(f => L.katF(s, f) === x)),
-    op = f => f.description || f.category || "Wpływ";
-  const os = useMemo(() => {
-    const m = new Map();
-    l.forEach(f => {
-      const n = / – /.test(op(f)) ? op(f).split(" – ")[1].replace(/ \(.*/, "").trim() : "";
-      if (!n) return;
-      const q = m.get(n) || {
-        n,
-        kw: 0,
-        ile: 0
-      };
-      q.kw += f.amount;
-      q.ile++;
-      m.set(n, q);
-    });
-    return [...m.values()].sort((x, y) => y.kw - x.kw);
-  }, [l.length, k, a, b, s]);
+    kat = Object.keys(KATF).filter(x => x !== "inne" || k === x || w.some(f => L.katF(s, f) === x));
+  const os = useMemo(() => osobyWpl(s, l), [l.length, k, a, b, s]);
   return /*#__PURE__*/React.createElement(Okno, {
     o: o,
     tyt: "Wp\u0142aty",
@@ -278,25 +537,10 @@ function OWplywy({
     t: "Nic tu nie ma"
   })), wid === "w" && /*#__PURE__*/React.createElement("div", {
     className: "lista"
-  }, l.length ? l.slice(0, ile).map((f, i) => /*#__PURE__*/React.createElement(Wiersz, {
+  }, l.length ? l.slice(0, ile).map((f, i) => /*#__PURE__*/React.createElement(WWpl, {
     key: f.id,
-    i: i,
-    t: op(f).replace(/^.*? – /, "").replace(/ \(.*/, ""),
-    d: [/ – /.test(op(f)) ? op(f).split(" – ")[0].toLowerCase() : "", F.dm(f.date), (f.how || "").toLowerCase()].filter(Boolean).join(", "),
-    p: F.zg(f.amount),
-    onClick: e => otworz("wplataPopraw", {
-      id: f.id
-    }, e),
-    akcja: /*#__PURE__*/React.createElement(Ikp, {
-      ik: "kosz",
-      className: "cichy",
-      op: "Usu\u0144 wp\u0142at\u0119",
-      onClick: () => pytaj({
-        t: "Usunąć wpłatę?",
-        op: F.zg(f.amount) + ", " + F.dm(f.date),
-        fn: () => act("wplataUsun", [f.id], "Wpłata usunięta")
-      })
-    })
+    f: f,
+    i: i
   })) : /*#__PURE__*/React.createElement(Pusto, {
     t: "Nic tu nie ma"
   })), (wid === "w" ? l : os).length > ile && /*#__PURE__*/React.createElement(Btn, {
@@ -311,13 +555,11 @@ function OKoszty({
   const {
       s,
       act,
-      pytaj,
       otworz
     } = useA(),
     [ym, setYm] = useState(o.p.ym || YM),
     [now, setNow] = useState(!!o.p.nowy),
-    l = L.koszty(s, ym),
-    wlas = x => !x.stale && !x.serwis && !x.typ;
+    l = L.koszty(s, ym);
   return /*#__PURE__*/React.createElement(Okno, {
     o: o,
     tyt: "Koszty",
@@ -347,36 +589,10 @@ function OKoszty({
     }
   }), /*#__PURE__*/React.createElement("div", {
     className: "lista"
-  }, l.length ? l.map((x, i) => /*#__PURE__*/React.createElement(Wiersz, {
+  }, l.length ? l.map((x, i) => /*#__PURE__*/React.createElement(WKoszt, {
     key: x.id,
-    i: i,
-    l: /*#__PURE__*/React.createElement("span", {
-      className: "ikc"
-    }, /*#__PURE__*/React.createElement(Ik, {
-      n: IKK(x)
-    })),
-    t: x.desc || x.subcat || x.cat,
-    d: [x.stale ? x.zm ? "stałe, zmienione" : "stałe" : x.desc && x.subcat && x.subcat !== x.desc ? x.subcat.toLowerCase() : "", F.dm(x.date)].filter(Boolean).join(", "),
-    p: F.zg(x.amount),
-    onClick: x.typ ? undefined : e => x.serwis ? otworz("sztuka", {
-      id: x.serwis,
-      zak: "Serwis"
-    }, e) : otworz("kosztPopraw", {
-      ym,
-      id: x.id
-    }, e),
-    akcja: wlas(x) ? /*#__PURE__*/React.createElement(Ikp, {
-      ik: "kosz",
-      className: "cichy",
-      op: "Usuń koszt, " + (x.desc || x.subcat),
-      onClick: () => pytaj({
-        t: "Usunąć koszt?",
-        op: (x.desc || x.subcat) + ", " + F.zg(x.amount),
-        fn: () => act("kosztUsun", [ym, x.id], "Koszt usunięty")
-      })
-    }) : /*#__PURE__*/React.createElement("span", {
-      className: "ikp pusty"
-    })
+    x: x,
+    i: i
   })) : /*#__PURE__*/React.createElement(Pusto, {
     t: "Nie ma koszt\xF3w",
     b: "Dodaj koszt",
@@ -839,58 +1055,27 @@ function Dom({
   const {
       s,
       act,
-      pytaj,
-      otworz,
-      komp
+      otworz
     } = useA(),
     [now, setNow] = useState(""),
-    [wyb, setWyb] = useState(""),
     [cale, setCale] = useState(false),
     [np, setNp] = useState(""),
     wy = L.wydatki(s, ym).filter(x => !jestFirma(x)),
     pr = ((s.budget.months[ym] || {}).income || []).concat(L.stale(s, ym, "income")),
-    zarF = L.wplynelo(s, ym) - suma(L.koszty(s, ym), x => x.amount),
-    doch = suma(pr, x => x.amount) + zarF,
-    wyd = suma(wy, x => x.amount),
-    kat = {};
-  wy.forEach(x => {
-    kat[x.cat] = (kat[x.cat] || 0) + x.amount;
-  });
-  const kl = Object.keys(kat).map(k => ({
-      k,
-      v: kat[k]
-    })).sort((a, b) => b.v - a.v),
-    mx = Math.max(1, ...kl.map(x => x.v)),
+    wpl = L.wplynelo(s, ym),
+    kof = suma(L.koszty(s, ym), x => x.amount),
+    doch = suma(pr, x => x.amount) + wpl - kof,
+    wyd = suma(wy, x => x.amount);
+  const poK = l => grupy(l, x => x.cat || "Inne").sort((x, y) => y.v - x.v),
+    gw = poK(wy),
+    mx = Math.max(1, ...gw.map(x => x.v)),
     sn = s.wealth.snapshots,
     maj = sn[0] ? L.majatek(sn[0]) : 0,
     poj = sn[1] ? maj - L.majatek(sn[1]) : 0,
-    wk = kat[wyb] ? wyb : "",
     poD = l => l.slice().sort((a, b) => (b.date || "").localeCompare(a.date || "")),
-    lw = poD(wk ? wy.filter(x => x.cat === wk) : wy),
-    N = cale || wk ? 1e3 : 8;
-  const W = (x, i, zn) => /*#__PURE__*/React.createElement(Wiersz, {
-    key: x.id,
-    i: i,
-    t: x.desc || x.subcat || x.cat,
-    d: [x.cat, F.dm(x.date), x.stale ? x.zm ? "stałe, zmienione" : "stałe" : ""].filter(Boolean).join(", "),
-    p: F.zg(x.amount),
-    onClick: e => otworz("kosztPopraw", {
-      ym,
-      id: x.id
-    }, e),
-    akcja: x.stale ? /*#__PURE__*/React.createElement("span", {
-      className: "ikp pusty"
-    }) : /*#__PURE__*/React.createElement(Ikp, {
-      ik: "kosz",
-      className: "cichy",
-      op: "Usuń, " + (x.desc || x.cat),
-      onClick: () => pytaj({
-        t: zn,
-        op: (x.desc || x.cat) + ", " + F.zg(x.amount),
-        fn: () => act("kosztUsun", [ym, x.id], "Usunięte")
-      })
-    })
-  });
+    lw = poD(wy),
+    N = cale ? 1e3 : 8,
+    nz = l => l.length + " " + odm(l.length, "wpis", "wpisy", "wpisów");
   const nowaP = e => {
     e.preventDefault();
     if (!np.trim()) return;
@@ -902,70 +1087,74 @@ function Dom({
       });
     }
   };
-  const nowy = typ => now === typ ? /*#__PURE__*/React.createElement(NowyKoszt, {
-    key: typ,
-    ym: ym,
-    typ: typ,
-    firma: false,
-    zostaw: () => setNow(""),
-    zapisz: f => {
-      if (act("koszt", [f], "Zapisane")) {
-        setNow("");
-        setYm(f.date.slice(0, 7) > YM ? YM : f.date.slice(0, 7));
+  const form = typ => now === typ && /*#__PURE__*/React.createElement(NowyKoszt, {
+      key: typ,
+      ym: ym,
+      typ: typ,
+      firma: false,
+      zostaw: () => setNow(""),
+      zapisz: f => {
+        if (act("koszt", [f], "Zapisane")) {
+          setNow("");
+          setYm(f.date.slice(0, 7) > YM ? YM : f.date.slice(0, 7));
+        }
       }
-    }
-  }) : /*#__PURE__*/React.createElement(Btn, {
-    dr: true,
-    sz: true,
-    ik: "plus",
-    onClick: () => setNow(typ)
-  }, typ === "income" ? "Dodaj przychód" : "Dodaj wydatek");
+    }),
+    dodB = typ => now !== typ && /*#__PURE__*/React.createElement("button", {
+      type: "button",
+      className: "plk",
+      onClick: () => setNow(typ)
+    }, typ === "income" ? "Dodaj przychód" : "Dodaj wydatek");
   return /*#__PURE__*/React.createElement("div", {
     className: "fin-w"
   }, /*#__PURE__*/React.createElement("div", {
     className: "fin-l"
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "duza"
-  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("b", {
+  }, /*#__PURE__*/React.createElement(Kar, {
+    kl: "prz"
+  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("small", null, "Zostaje w domu"), /*#__PURE__*/React.createElement("b", {
     className: doch - wyd < 0 ? "zle" : ""
-  }, F.zl(doch - wyd)), /*#__PURE__*/React.createElement("small", null, "zostaje w domu ", F.wm(ym)))), !komp && /*#__PURE__*/React.createElement(Miesiac, {
-    ym: ym,
-    set: setYm
-  }), /*#__PURE__*/React.createElement("div", {
-    className: "wskz w3"
-  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("span", null, "Etat i inne"), /*#__PURE__*/React.createElement("b", null, F.zl(suma(pr, x => x.amount)))), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("span", null, "Z firmy"), /*#__PURE__*/React.createElement("b", null, F.zl(zarF))), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("span", null, "Wydatki"), /*#__PURE__*/React.createElement("b", null, F.zl(wyd)))), /*#__PURE__*/React.createElement("section", null, /*#__PURE__*/React.createElement("h3", {
-    className: "gr"
-  }, "Na co posz\u0142o"), /*#__PURE__*/React.createElement("div", {
-    className: "kat dom"
-  }, kl.map((x, i) => /*#__PURE__*/React.createElement("button", {
+  }, F.zg(doch - wyd))), /*#__PURE__*/React.createElement("p", null, /*#__PURE__*/React.createElement("span", null, "Przychody"), /*#__PURE__*/React.createElement("b", null, F.zg(doch))), /*#__PURE__*/React.createElement("p", null, /*#__PURE__*/React.createElement("span", null, "Wydatki"), /*#__PURE__*/React.createElement("b", null, F.zg(wyd)))), /*#__PURE__*/React.createElement(Kar, {
+    t: "Przychody",
+    p: dodB("income")
+  }, form("income"), /*#__PURE__*/React.createElement("div", {
+    className: "rz rz-s"
+  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("span", null, /*#__PURE__*/React.createElement("b", null, "Z firmy"), /*#__PURE__*/React.createElement("small", null, F.zl(wpl), " minus koszty ", F.zl(kof))), /*#__PURE__*/React.createElement("strong", null, F.zg(wpl - kof)))), poK(pr).map(x => /*#__PURE__*/React.createElement(Rozw, {
     key: x.k,
-    type: "button",
-    "aria-pressed": wk === x.k,
-    className: cx(wk === x.k && "on"),
-    style: {
-      "--i": i
-    },
-    onClick: () => setWyb(wk === x.k ? "" : x.k)
-  }, /*#__PURE__*/React.createElement("span", null, /*#__PURE__*/React.createElement("b", null, x.k), /*#__PURE__*/React.createElement("b", null, F.zl(x.v)), /*#__PURE__*/React.createElement("i", null, /*#__PURE__*/React.createElement("i", {
-    className: "c-kw",
-    style: {
-      width: x.v / mx * 100 + "%"
-    }
-  })))))), nowy("expense"), /*#__PURE__*/React.createElement("div", {
+    t: x.k,
+    d: nz(x.l),
+    kw: x.v
+  }, /*#__PURE__*/React.createElement("div", {
     className: "lista"
-  }, lw.slice(0, N).map((x, i) => W(x, i, "Usunąć wydatek?"))), lw.length > N && /*#__PURE__*/React.createElement(Btn, {
-    dr: true,
-    sz: true,
-    onClick: () => setCale(true)
-  }, "Poka\u017C wszystkie, ", lw.length)), /*#__PURE__*/React.createElement("section", null, /*#__PURE__*/React.createElement("h3", {
-    className: "gr"
-  }, "Przychody"), pr.length > 0 && /*#__PURE__*/React.createElement("div", {
+  }, poD(x.l).map((y, i) => /*#__PURE__*/React.createElement(WKoszt, {
+    key: y.id,
+    x: y,
+    i: i,
+    zn: "Usun\u0105\u0107 przych\xF3d?"
+  })))))), /*#__PURE__*/React.createElement(Kar, {
+    t: "Wydatki",
+    p: dodB("expense")
+  }, form("expense"), gw.length ? gw.map(x => /*#__PURE__*/React.createElement(Rozw, {
+    key: x.k,
+    t: x.k,
+    d: nz(x.l),
+    kw: x.v,
+    pr: wyd ? Math.round(x.v / wyd * 100) : 0,
+    kol: "kw",
+    mx: mx
+  }, /*#__PURE__*/React.createElement("div", {
     className: "lista"
-  }, poD(pr).map((x, i) => W(x, i, "Usunąć przychód?"))), nowy("income"))), /*#__PURE__*/React.createElement("div", {
+  }, poD(x.l).map((y, i) => /*#__PURE__*/React.createElement(WKoszt, {
+    key: y.id,
+    x: y,
+    i: i,
+    zn: "Usun\u0105\u0107 wydatek?"
+  }))))) : /*#__PURE__*/React.createElement("p", {
+    className: "cicho"
+  }, "Nie ma wydatk\xF3w"))), /*#__PURE__*/React.createElement("div", {
     className: "fin-p"
-  }, /*#__PURE__*/React.createElement("section", null, /*#__PURE__*/React.createElement("h3", {
-    className: "gr"
-  }, "Maj\u0105tek"), sn.length ? /*#__PURE__*/React.createElement("button", {
+  }, /*#__PURE__*/React.createElement(Kar, {
+    t: "Maj\u0105tek"
+  }, sn.length ? /*#__PURE__*/React.createElement("button", {
     type: "button",
     "data-od": "",
     className: "maj",
@@ -981,9 +1170,9 @@ function Dom({
     sz: true,
     ik: "plus",
     onClick: e => otworz("majatek", {}, e)
-  }, "Zapisz pierwszy stan")), /*#__PURE__*/React.createElement("section", null, /*#__PURE__*/React.createElement("h3", {
-    className: "gr"
-  }, "Promocje bankowe"), s.settings.promos.map(p => {
+  }, "Zapisz pierwszy stan")), /*#__PURE__*/React.createElement(Kar, {
+    t: "Promocje bankowe"
+  }, s.settings.promos.map(p => {
     const z = p.months[ym];
     const w = Object.values(p.months).flat();
     return /*#__PURE__*/React.createElement("div", {
@@ -1015,7 +1204,20 @@ function Dom({
   }), /*#__PURE__*/React.createElement(Btn, {
     dr: true,
     onClick: nowaP
-  }, "Dodaj"))), /*#__PURE__*/React.createElement("div", {
+  }, "Dodaj"))), lw.length > 0 && /*#__PURE__*/React.createElement(Kar, {
+    t: "Wszystkie wydatki"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "lista"
+  }, lw.slice(0, N).map((x, i) => /*#__PURE__*/React.createElement(WKoszt, {
+    key: x.id,
+    x: x,
+    i: i,
+    zn: "Usun\u0105\u0107 wydatek?"
+  }))), lw.length > N && /*#__PURE__*/React.createElement(Btn, {
+    dr: true,
+    sz: true,
+    onClick: () => setCale(true)
+  }, "Poka\u017C wszystkie, ", lw.length)), /*#__PURE__*/React.createElement(Kar, null, /*#__PURE__*/React.createElement("div", {
     className: "lista"
   }, [["stale", "przedl", "Stałe", s.budget.recurring.filter(trwaSt).length], ["kategorie", "siatka", "Kategorie", L.katy(s, "expense").length + L.katy(s, "income").length], ["zamkniecie", "lista", "Zamknięcie, " + F.mies(L.doZam(ym)), L.zamkniete(s, L.doZam(ym)) + " z " + L.zam(s, L.doZam(ym)).length]].map(([k, ik, n, v], i) => /*#__PURE__*/React.createElement(Wiersz, {
     key: k,
@@ -1031,7 +1233,7 @@ function Dom({
     onClick: e => otworz(k, {
       ym
     }, e)
-  })))));
+  }))))));
 }
 function Linia({
   d,

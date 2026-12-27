@@ -30,67 +30,158 @@ function wierszWyp(s, r) {
     pd: po ? F.po(p.filter(x => x.po).map(x => x.termin).sort()[0]) : r.reserved ? "dowóz " + F.za(d) : r.renewable && !r.plannedReturn ? "miesiąc do " + F.dmk(d) : (d <= dod(T, 1) ? "odbiór " : "") + (d < T ? F.za(d) : F.za(d) + (g && d <= dod(T, 1) ? ", " + g : ""))
   };
 }
+/* podział listy jak w obecnej apce: jednorazowe, odnawialne, oczekujące i zakończone */
+const DZW = [["szyny", "Szyny CPM"], ["odn", "Odnawialne"], ["ocz", "Oczekujące"], ["zak", "Zakończone"]];
+const dzialW = r => r.status === "zakończone" ? "zak" : r.reserved ? "ocz" : r.renewable ? "odn" : "szyny";
+const listaW = (s, dz, pod) => s.rentals.filter(r => (r.status === "aktywne" || r.status === "zakończone") && dzialW(r) === dz && (dz !== "zak" || !pod || pod === "cykl" === !!r.renewable)).sort((a, b) => dz === "zak" ? L.koniec(b).localeCompare(L.koniec(a)) : dz === "ocz" ? (a.startDate || "9999").localeCompare(b.startDate || "9999") : (L.odbior(a) || "9999").localeCompare(L.odbior(b) || "9999") || a.patientName.localeCompare(b.patientName, "pl"));
+const ZaD = ({
+  d
+}) => {
+  const n = roznica(T, d);
+  return /*#__PURE__*/React.createElement("em", {
+    className: cx("za", n < 0 ? "za-n" : n < 7 ? "za-b" : "za-o")
+  }, n < 0 ? F.dni(-n) + " po" : F.za(d));
+};
+/* karta na liście: wszystko, co trzeba wiedzieć bez otwierania */
+function KartaW({
+  r,
+  i
+}) {
+  const {
+      s,
+      otworz
+    } = useA(),
+    m = L.szt(s, r.machineId),
+    dz = dzialW(r),
+    zak = dz === "zak",
+    od = zak ? L.koniec(r) : L.odbior(r),
+    kw = suma(L.pozycje(r), x => x.kw),
+    nie = r.cycles.filter(c => !c.paid && !c.cancelled && !c.stary).length,
+    tr = r.startDate < NIEZMIENNE_OD ? 0 : +r.transport || 0,
+    cena = (+r.amount || 0) + (r.renewable ? 0 : suma(r.extensions, e => +e.amountDue || 0)),
+    adr = L.adres(s, r),
+    g = L.odbiorGodz(r),
+    g0 = r.startAllDay ? "" : r.startTime || "";
+  const dok = [...new Set(r.payments.concat(r.extensions, r.cycles).map(x => x.doc).concat(r.transportDoc).filter(Boolean))],
+    dd = r.renewable && od ? roznica(T, od) : 99;
+  const rog = zak ? null : dz === "ocz" ? r.startDate ? /*#__PURE__*/React.createElement(ZaD, {
+    d: r.startDate
+  }) : /*#__PURE__*/React.createElement("em", {
+    className: "za za-b"
+  }, "czeka") : r.renewable ? /*#__PURE__*/React.createElement("em", {
+    className: cx("za", nie ? "za-n" : "za-o")
+  }, nie ? nie + " " + odm(nie, "nieopłacony", "nieopłacone", "nieopłaconych") : "opłacone") : od ? /*#__PURE__*/React.createElement(ZaD, {
+    d: od
+  }) : /*#__PURE__*/React.createElement("em", {
+    className: "za"
+  }, "bez terminu");
+  return /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    "data-od": "",
+    "data-w": r.id,
+    className: "kwy",
+    style: {
+      "--i": Math.min(i, 12)
+    },
+    onClick: e => otworz("wypozyczenie", {
+      id: r.id
+    }, e)
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "kwy-g"
+  }, /*#__PURE__*/React.createElement(Rysu, {
+    k: L.rodz(r.equipment),
+    stan: zak || r.reserved ? "wolny" : "pacjent"
+  }), /*#__PURE__*/React.createElement("span", null, /*#__PURE__*/React.createElement("b", null, r.equipment || "Do ustalenia", m && m.code && /*#__PURE__*/React.createElement("em", null, m.code)), /*#__PURE__*/React.createElement("span", null, r.patientName)), rog), /*#__PURE__*/React.createElement("span", {
+    className: "kwy-d"
+  }, /*#__PURE__*/React.createElement("span", null, /*#__PURE__*/React.createElement(Ik, {
+    n: "kal"
+  }), /*#__PURE__*/React.createElement("span", null, dz === "ocz" ? "dowóz " + F.dz(r.startDate) + (g0 ? ", " + g0 : "") : /*#__PURE__*/React.createElement(React.Fragment, null, r.renewable && !zak ? "od " + F.dm(r.startDate) : F.dm(r.startDate) + " – " + (r.plannedReturn && !zak ? "odbiór " : "") + (od ? F.dm(od) : "bez terminu") + (g && !zak ? ", " + g : "")))), r.renewable && dz === "odn" && od && /*#__PURE__*/React.createElement("span", {
+    className: dd <= 3 ? "zle" : dd <= 7 ? "uw" : ""
+  }, /*#__PURE__*/React.createElement(Ik, {
+    n: "przedl"
+  }), /*#__PURE__*/React.createElement("span", null, (r.plannedReturn ? "odbiór " : "koniec okresu ") + F.dm(od) + ", " + F.za(od))), /*#__PURE__*/React.createElement("span", null, /*#__PURE__*/React.createElement(Ik, {
+    n: "paragon"
+  }), /*#__PURE__*/React.createElement("span", null, F.zg(cena), r.renewable ? " / miesiąc" : "", tr > 0 && " + transport " + F.zg(tr)), kw > 0 ? /*#__PURE__*/React.createElement("b", {
+    className: "zle"
+  }, "do zap\u0142aty ", F.zg(kw)) : dz === "szyny" || zak || !r.renewable && cena <= L.wplacone(r) ? /*#__PURE__*/React.createElement("b", {
+    className: "dob"
+  }, "op\u0142acone") : null), adr && /*#__PURE__*/React.createElement("span", null, /*#__PURE__*/React.createElement(Ik, {
+    n: "pin"
+  }), /*#__PURE__*/React.createElement("span", null, adr)), r.notes && /*#__PURE__*/React.createElement("span", null, /*#__PURE__*/React.createElement(Ik, {
+    n: "pioro"
+  }), /*#__PURE__*/React.createElement("span", {
+    className: "kwy-n"
+  }, r.notes))), dok.length > 0 && /*#__PURE__*/React.createElement("span", {
+    className: "kwy-s"
+  }, dok.map(x => /*#__PURE__*/React.createElement("em", {
+    key: x
+  }, x))));
+}
 function Sprzet() {
   const {
       s,
       otworz
     } = useA(),
-    [stare, setStare] = useState(0),
-    l = L.aktywne(s).map(r => wierszWyp(s, r)).sort((a, b) => a.d.localeCompare(b.d)),
-    gr = ["Po terminie", "Dziś", "Najbliższe dni", "Później"],
-    zak = s.rentals.filter(r => r.status === "zakończone").sort((a, b) => L.koniec(b).localeCompare(L.koniec(a)));
-  let i = 0;
-  const wrs = (x, z) => /*#__PURE__*/React.createElement(Wiersz, {
-    key: x.r.id,
-    i: i++,
-    l: /*#__PURE__*/React.createElement(Rysu, {
-      k: L.rodz(x.r.equipment),
-      stan: z || !x.r.reserved ? "pacjent" : "wolny"
-    }),
-    t: x.r.patientName,
-    d: [L.kod(s, x.r), L.miasto(s, x.r)].filter(Boolean).join(", "),
-    zle: !z && x.po > 0,
-    p: z ? F.zg(L.wplacone(x.r)) : x.kw ? F.zg(x.kw) : /*#__PURE__*/React.createElement(Ik, {
-      n: "ok"
-    }),
-    pd: z ? "do " + F.dmk(L.koniec(x.r)) + (L.koniec(x.r).slice(0, 4) !== T.slice(0, 4) ? " " + L.koniec(x.r).slice(0, 4) : "") : x.pd,
-    pas: z ? undefined : x.pas,
-    onClick: e => otworz("wypozyczenie", {
-      id: x.r.id
-    }, e)
-  });
+    [dz, setDz0] = useState(() => pam.get("dzialW") || "szyny"),
+    [pod, setPod] = useState(""),
+    [ile, setIle] = useState(20),
+    setDz = x => {
+      setDz0(x);
+      pam.set("dzialW", x);
+      setIle(20);
+    },
+    l = listaW(s, dz, pod);
   return /*#__PURE__*/React.createElement(Ekran, {
     tyt: "Sprz\u0119t",
-    prawo: /*#__PURE__*/React.createElement("button", {
+    kl: "ekk",
+    prawo: /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("button", {
       type: "button",
       className: "plk",
       onClick: e => otworz("wolne", {}, e)
-    }, "Wolne")
-  }, l.length ? gr.map(g => {
-    const q = l.filter(x => x.gr === g);
-    return q.length ? /*#__PURE__*/React.createElement("section", {
-      key: g
-    }, /*#__PURE__*/React.createElement("h3", {
-      className: "gr"
-    }, g), /*#__PURE__*/React.createElement("div", {
-      className: "lista"
-    }, q.map(x => wrs(x)))) : null;
-  }) : /*#__PURE__*/React.createElement(Pusto, {
-    t: "Nic nie jest wypo\u017Cyczone",
-    b: "Dodaj wypo\u017Cyczenie",
-    fn: e => otworz("nowe", {}, e),
-    k: "cpm"
-  }), zak.length > 0 && /*#__PURE__*/React.createElement("section", null, /*#__PURE__*/React.createElement("h3", {
-    className: "gr"
-  }, "Zako\u0144czone"), stare > 0 && /*#__PURE__*/React.createElement("div", {
-    className: "lista"
-  }, zak.slice(0, stare).map(r => wrs({
-    r
-  }, true))), stare < zak.length && /*#__PURE__*/React.createElement(Btn, {
+    }, "Wolne"), /*#__PURE__*/React.createElement("button", {
+      type: "button",
+      className: "plk on",
+      onClick: e => otworz("nowe", {}, e)
+    }, "Nowe"))
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "dzw",
+    role: "radiogroup",
+    "aria-label": "Kt\xF3re wypo\u017Cyczenia"
+  }, DZW.map(([k, n]) => /*#__PURE__*/React.createElement("button", {
+    key: k,
+    type: "button",
+    role: "radio",
+    "aria-checked": dz === k,
+    className: dz === k ? "on" : "",
+    onClick: () => setDz(k)
+  }, /*#__PURE__*/React.createElement("span", null, n), /*#__PURE__*/React.createElement("b", null, listaW(s, k).length)))), dz === "zak" && /*#__PURE__*/React.createElement(Seg, {
+    v: pod,
+    set: x => {
+      setPod(x);
+      setIle(20);
+    },
+    o: [["", "Wszystkie"], ["okr", "Okresowe"], ["cykl", "Cykliczne"]],
+    op: "Kt\xF3re zako\u0144czone"
+  }), l.length ? /*#__PURE__*/React.createElement("div", {
+    className: "kwyl"
+  }, l.slice(0, ile).map((r, i) => /*#__PURE__*/React.createElement(KartaW, {
+    key: r.id,
+    r: r,
+    i: i
+  }))) : /*#__PURE__*/React.createElement(Pusto, {
+    t: {
+      szyny: "Nic nie jest wypożyczone",
+      odn: "Nic nie jest wynajęte co miesiąc",
+      ocz: "Nikt nie czeka",
+      zak: "Nic tu jeszcze nie ma"
+    }[dz],
+    b: dz === "zak" ? "" : "Dodaj wypożyczenie",
+    fn: e => otworz("nowe", {}, e)
+  }), l.length > ile && /*#__PURE__*/React.createElement(Btn, {
     dr: true,
     sz: true,
-    onClick: () => setStare(stare + 12)
-  }, stare ? "Pokaż następne" : "Pokaż, " + zak.length)));
+    onClick: () => setIle(ile + 20)
+  }, "Poka\u017C nast\u0119pne, ", l.length - ile));
 }
 
 /* karta wypożyczenia: czas na górze, pod spodem oś zdarzeń */

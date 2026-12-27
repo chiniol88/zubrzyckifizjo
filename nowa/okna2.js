@@ -66,7 +66,8 @@ function Okres({
     v: o.t,
     set: t => set({
       ...o,
-      t
+      t,
+      d: t === "t" && o.t !== "t" ? T : o.d
     }),
     o: OKR,
     op: "Okres"
