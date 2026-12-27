@@ -58,8 +58,10 @@ Object.assign(L, {
   /* pieniądze: wpis bez sourceId to wpis dodany ręcznie */
   wypDla: (s, f) => { const a = zrod(f).split("-"), x = L.idx(s); return a[0] === "payment" ? x.zapl[a.slice(1).join("-")] || null : ["transport", "extend", "cycle"].includes(a[0]) ? x.nr[a[1]] || null : null; },
   katF: (s, f) => { const a = zrod(f).split("-")[0]; if (a === "visit") return "wizyty"; if (a === "wozek") return "nfz"; if (a === "cycle") return "miesiac"; const r = L.wypDla(s, f); if (r) return r.renewable ? "miesiac" : "szyny"; const c = (f.category || "").toLowerCase(); return c === "wizyta" ? "wizyty" : c === "wózek" ? "nfz" : c === "wypożyczalnia" ? "szyny" : "inne"; },
+  /* jaki procent kwoty okresu to dochód pasywny; miesiące wynajmu zapłacone kiedy indziej albo wcale też wchodzą do podstawy, jak w obecnej apce */
+  pasProc: (l, w, od, doo) => { const v = suma(l, x => x.amount), p = w + suma(l.filter(x => !(x.wpl && x.wpl >= od && x.wpl <= doo)), x => x.amount); return p > 0 ? Math.min(100, v / p * 100) : 0; },
   /* dochód pasywny: drugi i kolejne miesiące wynajmu, według dnia, w którym się zaczynają */
-  pasywne: (s, od, doo) => s.rentals.flatMap(r => r.renewable ? r.cycles.slice(1).filter(c => !c.cancelled && c.dueDate >= od && c.dueDate <= doo).map(c => ({ k: r.id + "-" + c.dueDate, r, date: c.dueDate, amount: +c.amount || 0 })) : []).sort((x, y) => y.date.localeCompare(x.date)),
+  pasywne: (s, od, doo) => s.rentals.flatMap(r => r.reserved ? [] : r.cycles.filter(c => !c.cancelled).slice(1).filter(c => +c.amount > 0 && c.dueDate >= od && c.dueDate <= doo).map(c => ({ k: r.id + "-" + c.dueDate, r, date: c.dueDate, amount: +c.amount, wpl: c.paid ? c.paidDate || c.dueDate : "" }))).sort((x, y) => y.date.localeCompare(x.date)),
   wOkresie: (s, od, doo) => s.finances.filter(f => f.date >= od && f.date <= doo),
   katy: (s, typ) => (s.budget[typ === "income" ? "incomeCategories" : "expenseCategories"] || []).map(c => typeof c === "string" ? { name: c, subs: [] } : { name: c.name, subs: c.subs || [] }),
   /* stałe opłaty: cały miesiąc od razu; kwotę można zmienić w jednym miesiącu */

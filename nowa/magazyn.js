@@ -72,14 +72,14 @@ function Magazyn() {
         onClick: e => otworz("sztuka", {
           id: m.id
         }, e),
-        "aria-label": m.code + ", " + (r ? r.patientName : "na półce") + (uw ? ", uwaga" : "")
+        "aria-label": m.code + ", " + (m.type ? nazT(m.type) + ", " : "") + (r ? r.patientName : "na półce") + (uw ? ", uwaga" : "")
       }, /*#__PURE__*/React.createElement(Rysu, {
         k: k,
         stan: uw && !r ? "serwis" : stan,
         tlo: "p"
       }), (uw > 0 || pr !== null && pr < 0) && /*#__PURE__*/React.createElement("i", {
         className: "kropa"
-      }), /*#__PURE__*/React.createElement("span", null, /*#__PURE__*/React.createElement("b", null, m.code), /*#__PURE__*/React.createElement("small", null, q ? F.nazw(q.patientName) : SP[k].wolny), /*#__PURE__*/React.createElement("small", null, r ? r.renewable && !r.plannedReturn ? "co miesiąc" : L.odbior(r) < T ? F.za(L.odbior(r)) : "do " + (L.odbior(r) === T ? "dziś" : F.dmk(L.odbior(r))) : z ? "od " + F.dmk(z.startDate) : "")));
+      }), /*#__PURE__*/React.createElement("span", null, /*#__PURE__*/React.createElement("b", null, m.code), m.type && /*#__PURE__*/React.createElement("em", null, nazT(m.type)), /*#__PURE__*/React.createElement("small", null, q ? F.nazw(q.patientName) : SP[k].wolny), /*#__PURE__*/React.createElement("small", null, r ? r.renewable && !r.plannedReturn ? "co miesiąc" : L.odbior(r) < T ? F.za(L.odbior(r)) : "do " + (L.odbior(r) === T ? "dziś" : F.dmk(L.odbior(r))) : z ? "od " + F.dmk(z.startDate) : "")));
     })), bn.map(b => /*#__PURE__*/React.createElement("div", {
       key: b.typ,
       className: "bn"

@@ -185,7 +185,7 @@ const L = {
   wplywy: (s, ym) => s.finances.filter(f => f.date.startsWith(ym)),
   wplynelo: (s, ym, doDnia) => suma(s.finances, f => f.date.startsWith(ym) && (!doDnia || +f.date.slice(8) <= doDnia) ? f.amount : 0),
   wydatki: (s, ym) => ((s.budget.months[ym] || {}).expenses || []).concat(L.stale(s, ym, "expense")),
-  pasywny: (s, ym) => suma(s.rentals, r => r.renewable ? suma(r.cycles.slice(1), c => !c.cancelled && c.dueDate.startsWith(ym) ? c.amount : 0) : 0),
+  pasywny: (s, ym) => suma(L.pasywne(s, ym + "-01", ym + "-31"), x => x.amount),
   zamkniete: (s, ym) => L.zam(s, ym).filter(x => x.ok).length,
   /* lista punktów miesiąca: własna, a gdy jej nie ma, kopia ostatniej wcześniejszej */
   zamLista: (s, ym) => {

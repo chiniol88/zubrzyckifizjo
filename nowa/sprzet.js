@@ -114,8 +114,11 @@ function KartaW({
   }, r.notes))), dok.length > 0 && /*#__PURE__*/React.createElement("span", {
     className: "kwy-s"
   }, dok.map(x => /*#__PURE__*/React.createElement("em", {
-    key: x
-  }, x))));
+    key: x,
+    className: x === "Faktura" ? "fv" : ""
+  }, /*#__PURE__*/React.createElement(Ik, {
+    n: x === "Faktura" ? "lista" : "paragon"
+  }), x))));
 }
 function Sprzet() {
   const {
