@@ -471,12 +471,12 @@ function objazd(l, sk, s) {
     p = w.filter(x => Geo.zna(x.m)),
     z = p.filter(x => x.t);
   if (!p.length) return null;
-  const baza = L.miejsce(s, "dom");
-  let at = sk === "praca" ? L.miejsce(s, "praca") : baza;
-  const start = at,
-    tr = p.concat(null).map(x => {
+  const baza = L.miejsce(s, "dom"),
+    start = sk === "praca" ? L.miejsce(s, "praca") : baza;
+  let at = start;
+  const tr = p.concat(null).map(x => {
       const c = x ? punkt(x) : baza,
-        o = Geo.droga(at, c);
+        o = at && c ? Geo.droga(at, c) : null;
       at = c;
       return o;
     }),
@@ -492,10 +492,25 @@ function objazd(l, sk, s) {
     sk,
     start,
     baza,
-    wyj: z.length && z[0] === wt[0] ? zGodz(naGodz(z[0].t) - min(tr[0]) / 60) : "",
-    dom: z.length && zo === wt[wt.length - 1] ? zGodz(kon(zo) + min(tr[tr.length - 1]) / 60) : ""
+    brak: [...new Set([!start && sk, !baza && "dom"].filter(Boolean))],
+    wyj: start && z.length && z[0] === wt[0] ? zGodz(naGodz(z[0].t) - min(tr[0]) / 60) : "",
+    dom: baza && z.length && zo === wt[wt.length - 1] ? zGodz(kon(zo) + min(tr[tr.length - 1]) / 60) : ""
   };
 }
+const Ustal = ({
+  co
+}) => {
+  const {
+    otworz
+  } = useA();
+  return /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    className: "plk",
+    onClick: e => otworz("miejsce", {
+      co
+    }, e)
+  }, co === "praca" ? "Ustal adres pracy" : "Ustal adres domu");
+};
 function Dzien({
   d,
   co,
@@ -543,18 +558,22 @@ function Dzien({
     op: "Lista albo mapa"
   })), nadM && /*#__PURE__*/React.createElement("div", {
     className: "wyj-m"
-  }, /*#__PURE__*/React.createElement("span", null, "Wyjazd", o.wyj && /*#__PURE__*/React.createElement("b", null, o.wyj)), skad), o && (obok || wid === "mapa") && /*#__PURE__*/React.createElement(Mapa, {
+  }, o.brak.length ? /*#__PURE__*/React.createElement(Ustal, {
+    co: o.brak[0]
+  }) : /*#__PURE__*/React.createElement("span", null, "Wyjazd", o.wyj && /*#__PURE__*/React.createElement("b", null, o.wyj)), skad), o && (obok || wid === "mapa") && /*#__PURE__*/React.createElement(Mapa, {
     o: o,
     otw: (x, e) => otworzWpis(x, otworz, e)
   }), (obok || !o || wid === "lista") && /*#__PURE__*/React.createElement("div", {
     className: "tr"
   }, l.map((x, i) => /*#__PURE__*/React.createElement(React.Fragment, {
     key: x.k
-  }, o && o.wyj && x === z1 && /*#__PURE__*/React.createElement("div", {
+  }, o && (o.wyj || !o.start) && x === z1 && /*#__PURE__*/React.createElement("div", {
     className: "tr-w tr-dom tr-z"
   }, /*#__PURE__*/React.createElement("time", null, o.wyj), /*#__PURE__*/React.createElement("i", null, /*#__PURE__*/React.createElement(Ik, {
     n: o.sk === "praca" ? "teczka" : "dom"
-  })), /*#__PURE__*/React.createElement("span", null, "wyjazd", skad)), /*#__PURE__*/React.createElement("div", {
+  })), /*#__PURE__*/React.createElement("span", null, o.start ? "wyjazd" : /*#__PURE__*/React.createElement(Ustal, {
+    co: o.sk
+  }), skad)), /*#__PURE__*/React.createElement("div", {
     className: cx("tr-w", "k-" + x.kr, x.zrob && "byl"),
     style: {
       "--i": i
@@ -570,11 +589,13 @@ function Dzien({
     tlo: "p"
   }), x.kw > 0 ? /*#__PURE__*/React.createElement("em", null, F.zg(x.kw)) : x.zrob ? /*#__PURE__*/React.createElement(Ik, {
     n: "ok"
-  }) : null)), o && o.dom && x === zN && /*#__PURE__*/React.createElement("div", {
+  }) : null)), o && (o.dom || !o.baza && o.start) && x === zN && /*#__PURE__*/React.createElement("div", {
     className: "tr-w tr-dom"
   }, /*#__PURE__*/React.createElement("time", null, o.dom), /*#__PURE__*/React.createElement("i", null, /*#__PURE__*/React.createElement(Ik, {
     n: "dom"
-  })), /*#__PURE__*/React.createElement("span", null, "w domu"))))));
+  })), /*#__PURE__*/React.createElement("span", null, o.baza ? "w domu" : /*#__PURE__*/React.createElement(Ustal, {
+    co: "dom"
+  })))))));
 }
 /* grubość dróg w jednostkach mapy; przy dużym przybliżeniu linie nie grubieją */
 const GRUB = {
@@ -587,94 +608,24 @@ const GRUB = {
   oa: 1.05,
   sa: .72
 };
-function Mapa({
-  o,
-  otw
+function Teren({
+  x0,
+  y0,
+  vw,
+  vh,
+  kw,
+  children
 }) {
-  const ref = useRef(null),
-    [[w, h], set] = useState([0, 0]);
-  useLayoutEffect(() => {
-    const e = ref.current,
-      r = new ResizeObserver(() => set([e.clientWidth, e.clientHeight]));
-    r.observe(e);
-    set([e.clientWidth, e.clientHeight]);
-    return () => r.disconnect();
-  }, []);
-  const pk = o.p.map(punkt),
-    pts = o.tr.flatMap(t => t.pts).concat([o.baza]),
-    x = pts.map(p => p[0]),
-    y = pts.map(p => p[1]),
-    mx = (Math.min(...x) + Math.max(...x)) / 2,
-    my = (Math.min(...y) + Math.max(...y)) / 2;
-  const kw = Math.max((Math.max(...x) - Math.min(...x)) / Math.max(1, w - 120), (Math.max(...y) - Math.min(...y)) / Math.max(1, h - 130), 9 / Math.max(1, w)),
-    vw = w * kw,
-    vh = h * kw,
-    x0 = mx - vw / 2,
-    y0 = my - vh / 2,
-    na = p => ({
-      left: (p[0] - x0) / kw,
-      top: (p[1] - y0) / kw
-    });
   const gr = Math.min(1, kw / .14),
     G = (k, r) => /*#__PURE__*/React.createElement("g", {
+      key: k + r,
       className: "m-" + k + " m-" + r,
       strokeWidth: GRUB[k + r] * gr
     }, Geo.drogi.filter(d => d.k === r).map((d, i) => /*#__PURE__*/React.createElement("path", {
       key: i,
       d: d.d
-    }))),
-    tr = Geo.sciezka(o.tr.flatMap(t => t.pts));
-  /* etykieta staje tam, gdzie nie zasłania znaczków: po prawej, po lewej, nad albo pod */
-  const nak = (r, z) => r[0] < z[2] && r[2] > z[0] && r[1] < z[3] && r[3] > z[1],
-    zaj = [o.baza, o.start].map(na).concat(o.p.map((_, i) => na(pk[i]))).map(q => [q.left - 17, q.top - 17, q.left + 17, q.top + 17]);
-  const et = o.p.map((x, i) => {
-    const q = na(pk[i]),
-      s = Math.max(x.t ? 54 : 88, F.nazw(x.kto).length * 7.5 + 19),
-      K = [[18, -19], [-18 - s, -19], [-s / 2, -59], [-s / 2, 19], [14, 8], [14, -48], [-14 - s, 8], [-14 - s, -48], [18, -34], [18, -5], [-18 - s, -34], [-18 - s, -5], [-s / 2, 34], [-s / 2, -74]],
-      inne = zaj.filter((_, j) => j !== i + 2);
-    const koszt = ([a, b]) => {
-      const r = [q.left + a, q.top + b, q.left + a + s, q.top + b + 40];
-      return (r[0] < 4 || r[1] < 4 || r[2] > w - 4 || r[3] > h - 4 ? 5000 : 0) + suma(inne, z => nak(r, z) ? (Math.min(r[2], z[2]) - Math.max(r[0], z[0])) * (Math.min(r[3], z[3]) - Math.max(r[1], z[1])) : 0);
-    };
-    const [a, b] = K.map((k, i) => [k, koszt(k) + i / 10]).sort((x, y) => x[1] - y[1])[0][0];
-    zaj.push([q.left + a, q.top + b, q.left + a + s, q.top + b + 40]);
-    return {
-      left: a,
-      top: b,
-      minWidth: s
-    };
-  });
-  const tp = [];
-  pts.map(na).forEach((q, i, a) => {
-    const b = a[i + 1];
-    if (!b) return;
-    const l = Math.hypot(b.left - q.left, b.top - q.top),
-      n = Math.max(1, Math.ceil(l / 7));
-    for (let j = 0; j < n; j++) tp.push([q.left + (b.left - q.left) * j / n, q.top + (b.top - q.top) * j / n]);
-  });
-  const bl = new Set(o.p.map(q => q.m)),
-    moj = [];
-  Object.keys(Z.CITY).forEach(m => {
-    if (bl.has(m) || m === "Gliwice") return;
-    const q = na(Geo.miasto(m)),
-      p = m.length * 3.4 + 5;
-    for (const [a, b] of [[0, 0], [0, -17], [0, 17], [p + 6, 0], [-p - 6, 0], [p * .7, -20], [-p * .7, -20], [p * .7, 20], [-p * .7, 20]]) {
-      const x = q.left + a,
-        y = q.top + b,
-        r = [x - p, y - 9, x + p, y + 9];
-      if (r[0] < 4 || r[2] > w - 4 || r[1] < 4 || r[3] > h - 4 || zaj.some(z => nak(r, z)) || tp.some(t => t[0] > r[0] - 3 && t[0] < r[2] + 3 && t[1] > r[1] - 2 && t[1] < r[3] + 2)) continue;
-      zaj.push(r);
-      moj.push([m, {
-        left: x,
-        top: y
-      }]);
-      return;
-    }
-  });
-  return /*#__PURE__*/React.createElement("div", {
-    className: "mapa",
-    ref: ref
-  }, w > 0 && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("svg", {
+    })));
+  return /*#__PURE__*/React.createElement("svg", {
     viewBox: [x0, y0, vw, vh].join(" "),
     "aria-hidden": "true",
     style: {
@@ -701,7 +652,281 @@ function Mapa({
   }, Geo.rzeki.map((d, i) => /*#__PURE__*/React.createElement("path", {
     key: i,
     d: d
-  }))), ["l", "d", "e", "a"].map(k => G("o", k)), ["l", "d", "e", "a"].map(k => G("s", k)), /*#__PURE__*/React.createElement("path", {
+  }))), ["l", "d", "e", "a"].map(k => G("o", k)), ["l", "d", "e", "a"].map(k => G("s", k)), children);
+}
+/* adres domu albo pracy i jego miejsce na mapie; adres zostaje w ustawieniach apki, nigdzie nie jest wysyłany */
+function OMiejsce({
+  o
+}) {
+  const {
+      s,
+      act,
+      zamknij,
+      say
+    } = useA(),
+    co = o.p.co === "praca" ? "praca" : "dom",
+    w0 = (s.settings.miejsca || {})[co],
+    w = typeof w0 === "string" ? {
+      m: w0
+    } : w0 || {},
+    [v, setV] = useState({
+      ulica: w.ulica || "",
+      m: w.m || ""
+    }),
+    [p, setP] = useState(() => L.miejsce(s, co));
+  const zn = t => {
+      const m = F.miasto(t);
+      return m && Geo.zna(m) ? m : "";
+    },
+    m = zn(v.m),
+    sr = m ? Geo.miasto(m) : null,
+    pin = p || sr,
+    wid = useRef(null);
+  if (!wid.current || wid.current.m !== m) wid.current = {
+    m,
+    c: sr || p || Geo.miasto("Gliwice"),
+    sz: sr || p ? 13 : 60
+  };
+  const zap = () => {
+    if (!v.m.trim()) {
+      say("Wpisz miejscowość", "dzwonek");
+      return;
+    }
+    if (!pin) {
+      say("Zaznacz miejsce na mapie", "pin");
+      return;
+    }
+    const [lo, la] = Geo.odw(pin).map(x => Math.round(x * 1e5) / 1e5);
+    if (act("ust", [{
+      miejsca: {
+        ...s.settings.miejsca,
+        [co]: {
+          ulica: v.ulica.trim(),
+          m: m || v.m.trim(),
+          lo,
+          la
+        }
+      }
+    }], "Zapisane")) zamknij(o.id);
+  };
+  return /*#__PURE__*/React.createElement(Okno, {
+    o: o,
+    tyt: co === "praca" ? "Adres pracy" : "Adres domu",
+    stopka: /*#__PURE__*/React.createElement(Btn, {
+      onClick: zap
+    }, "Zapisz")
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "arkw"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "pola"
+  }, /*#__PURE__*/React.createElement(Pole, {
+    l: "Ulica i numer"
+  }, /*#__PURE__*/React.createElement(Wpis, {
+    v: v.ulica,
+    set: x => setV({
+      ...v,
+      ulica: x
+    }),
+    op: "Ulica i numer",
+    placeholder: "dopisz"
+  })), /*#__PURE__*/React.createElement(Pole, {
+    l: "Miejscowo\u015B\u0107"
+  }, /*#__PURE__*/React.createElement(Wpis, {
+    v: v.m,
+    set: x => {
+      if (zn(x) !== m) setP(null);
+      setV({
+        ...v,
+        m: x
+      });
+    },
+    op: "Miejscowo\u015B\u0107",
+    placeholder: "dopisz"
+  }))), /*#__PURE__*/React.createElement("section", null, /*#__PURE__*/React.createElement("h3", {
+    className: "gr"
+  }, "Miejsce na mapie"), /*#__PURE__*/React.createElement(MapaP, _extends({}, wid.current, {
+    p: pin,
+    set: setP,
+    ik: co === "praca" ? "teczka" : "dom"
+  })))));
+}
+function MapaP({
+  c,
+  sz,
+  p,
+  set,
+  ik
+}) {
+  const ref = useRef(null),
+    cig = useRef(false),
+    [[w, h], setW] = useState([0, 0]);
+  useLayoutEffect(() => {
+    const e = ref.current,
+      r = new ResizeObserver(() => setW([e.clientWidth, e.clientHeight]));
+    r.observe(e);
+    setW([e.clientWidth, e.clientHeight]);
+    return () => r.disconnect();
+  }, []);
+  const kw = sz / Math.max(1, w),
+    x0 = c[0] - sz / 2,
+    y0 = c[1] - h * kw / 2,
+    na = q => ({
+      left: (q[0] - x0) / kw,
+      top: (q[1] - y0) / kw
+    }),
+    wid = q => {
+      const a = na(q);
+      return a.left > 24 && a.left < w - 24 && a.top > 12 && a.top < h - 14;
+    };
+  const gdzie = e => {
+      const r = ref.current.getBoundingClientRect(),
+        g = (a, b, d) => Math.min(d - 14, Math.max(14, a - b));
+      set([x0 + g(e.clientX, r.left, w) * kw, y0 + g(e.clientY, r.top, h) * kw]);
+    },
+    KL = {
+      ArrowLeft: [-1, 0],
+      ArrowRight: [1, 0],
+      ArrowUp: [0, -1],
+      ArrowDown: [0, 1]
+    };
+  return /*#__PURE__*/React.createElement("div", {
+    className: "mapa mapa-p",
+    ref: ref,
+    tabIndex: 0,
+    role: "group",
+    "aria-label": "Miejsce na mapie",
+    onKeyDown: e => {
+      const k = KL[e.key];
+      if (!k) return;
+      e.preventDefault();
+      const q = p || c;
+      set([q[0] + k[0] * 8 * kw, q[1] + k[1] * 8 * kw]);
+    },
+    onPointerDown: e => {
+      cig.current = true;
+      e.currentTarget.setPointerCapture(e.pointerId);
+      gdzie(e);
+    },
+    onPointerMove: e => cig.current && gdzie(e),
+    onPointerUp: () => {
+      cig.current = false;
+    },
+    onPointerCancel: () => {
+      cig.current = false;
+    }
+  }, w > 0 && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(Teren, {
+    x0: x0,
+    y0: y0,
+    vw: sz,
+    vh: h * kw,
+    kw: kw
+  }), Object.keys(Z.CITY).filter(m => wid(Geo.miasto(m))).map(m => /*#__PURE__*/React.createElement("span", {
+    key: m,
+    className: "m-n",
+    style: {
+      ...na(Geo.miasto(m)),
+      marginTop: 24
+    }
+  }, m)), Geo.tarcze.filter(t => wid(t.p)).map((t, i) => /*#__PURE__*/React.createElement("span", {
+    key: i,
+    className: "m-n m-tar",
+    style: na(t.p)
+  }, t.t)), p && /*#__PURE__*/React.createElement("span", {
+    className: "m-p m-dom",
+    style: na(p)
+  }, /*#__PURE__*/React.createElement("i", null, /*#__PURE__*/React.createElement(Ik, {
+    n: ik
+  })))));
+}
+function Mapa({
+  o,
+  otw
+}) {
+  const ref = useRef(null),
+    [[w, h], set] = useState([0, 0]);
+  useLayoutEffect(() => {
+    const e = ref.current,
+      r = new ResizeObserver(() => set([e.clientWidth, e.clientHeight]));
+    r.observe(e);
+    set([e.clientWidth, e.clientHeight]);
+    return () => r.disconnect();
+  }, []);
+  const pk = o.p.map(punkt),
+    kon = [o.baza, o.start].filter(Boolean),
+    dr = o.tr.flatMap(t => t ? t.pts : []),
+    pts = dr.concat(pk, kon),
+    x = pts.map(p => p[0]),
+    y = pts.map(p => p[1]),
+    mx = (Math.min(...x) + Math.max(...x)) / 2,
+    my = (Math.min(...y) + Math.max(...y)) / 2;
+  const kw = Math.max((Math.max(...x) - Math.min(...x)) / Math.max(1, w - 120), (Math.max(...y) - Math.min(...y)) / Math.max(1, h - 130), 9 / Math.max(1, w)),
+    vw = w * kw,
+    vh = h * kw,
+    x0 = mx - vw / 2,
+    y0 = my - vh / 2,
+    na = p => ({
+      left: (p[0] - x0) / kw,
+      top: (p[1] - y0) / kw
+    });
+  const gr = Math.min(1, kw / .14),
+    tr = Geo.sciezka(dr);
+  /* etykieta staje tam, gdzie nie zasłania znaczków: po prawej, po lewej, nad albo pod */
+  const nak = (r, z) => r[0] < z[2] && r[2] > z[0] && r[1] < z[3] && r[3] > z[1],
+    zaj = kon.map(na).concat(o.p.map((_, i) => na(pk[i]))).map(q => [q.left - 17, q.top - 17, q.left + 17, q.top + 17]);
+  const et = o.p.map((x, i) => {
+    const q = na(pk[i]),
+      s = Math.max(x.t ? 54 : 88, F.nazw(x.kto).length * 7.5 + 19),
+      K = [[18, -19], [-18 - s, -19], [-s / 2, -59], [-s / 2, 19], [14, 8], [14, -48], [-14 - s, 8], [-14 - s, -48], [18, -34], [18, -5], [-18 - s, -34], [-18 - s, -5], [-s / 2, 34], [-s / 2, -74]],
+      inne = zaj.filter((_, j) => j !== i + kon.length);
+    const koszt = ([a, b]) => {
+      const r = [q.left + a, q.top + b, q.left + a + s, q.top + b + 40];
+      return (r[0] < 4 || r[1] < 4 || r[2] > w - 4 || r[3] > h - 4 ? 5000 : 0) + suma(inne, z => nak(r, z) ? (Math.min(r[2], z[2]) - Math.max(r[0], z[0])) * (Math.min(r[3], z[3]) - Math.max(r[1], z[1])) : 0);
+    };
+    const [a, b] = K.map((k, i) => [k, koszt(k) + i / 10]).sort((x, y) => x[1] - y[1])[0][0];
+    zaj.push([q.left + a, q.top + b, q.left + a + s, q.top + b + 40]);
+    return {
+      left: a,
+      top: b,
+      minWidth: s
+    };
+  });
+  const tp = [];
+  dr.map(na).forEach((q, i, a) => {
+    const b = a[i + 1];
+    if (!b) return;
+    const l = Math.hypot(b.left - q.left, b.top - q.top),
+      n = Math.max(1, Math.ceil(l / 7));
+    for (let j = 0; j < n; j++) tp.push([q.left + (b.left - q.left) * j / n, q.top + (b.top - q.top) * j / n]);
+  });
+  const bl = new Set(o.p.map(q => q.m)),
+    moj = [];
+  Object.keys(Z.CITY).forEach(m => {
+    if (bl.has(m)) return;
+    const q = na(Geo.miasto(m)),
+      p = m.length * 3.4 + 5;
+    for (const [a, b] of [[0, 0], [0, -17], [0, 17], [p + 6, 0], [-p - 6, 0], [p * .7, -20], [-p * .7, -20], [p * .7, 20], [-p * .7, 20]]) {
+      const x = q.left + a,
+        y = q.top + b,
+        r = [x - p, y - 9, x + p, y + 9];
+      if (r[0] < 4 || r[2] > w - 4 || r[1] < 4 || r[3] > h - 4 || zaj.some(z => nak(r, z)) || tp.some(t => t[0] > r[0] - 3 && t[0] < r[2] + 3 && t[1] > r[1] - 2 && t[1] < r[3] + 2)) continue;
+      zaj.push(r);
+      moj.push([m, {
+        left: x,
+        top: y
+      }]);
+      return;
+    }
+  });
+  return /*#__PURE__*/React.createElement("div", {
+    className: "mapa",
+    ref: ref
+  }, w > 0 && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(Teren, {
+    x0: x0,
+    y0: y0,
+    vw: vw,
+    vh: vh,
+    kw: kw
+  }, tr && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("path", {
     className: "m-t0",
     strokeWidth: 1.9 * gr,
     d: tr
@@ -710,18 +935,18 @@ function Mapa({
     strokeWidth: gr,
     pathLength: "1",
     d: tr
-  })), moj.map(([m, st]) => /*#__PURE__*/React.createElement("span", {
+  }))), moj.map(([m, st]) => /*#__PURE__*/React.createElement("span", {
     key: m,
     className: "m-n",
     style: st
-  }, m)), /*#__PURE__*/React.createElement("span", {
+  }, m)), o.baza && /*#__PURE__*/React.createElement("span", {
     className: "m-p m-dom",
     style: na(o.baza)
   }, /*#__PURE__*/React.createElement("i", null, /*#__PURE__*/React.createElement(Ik, {
     n: "dom"
-  }))), o.sk === "praca" && /*#__PURE__*/React.createElement("span", {
+  }))), o.sk === "praca" && o.start && /*#__PURE__*/React.createElement("span", {
     className: "m-p m-dom",
-    style: na(Geo.praca)
+    style: na(o.start)
   }, /*#__PURE__*/React.createElement("i", null, /*#__PURE__*/React.createElement(Ik, {
     n: "teczka"
   }))), o.p.map((q, i) => /*#__PURE__*/React.createElement("button", {

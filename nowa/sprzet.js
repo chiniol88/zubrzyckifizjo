@@ -285,7 +285,7 @@ function OWyp({
     kon = r.status === "zakończone",
     ps = L.pozycje(r),
     razem = suma(ps, q => q.kw),
-    tel = p && p.phone || r.phone,
+    tel = L.tel(s, r),
     kd = L.odbior(r),
     m = L.szt(s, r.machineId),
     od = r.renewable && !r.reserved ? dod(L.nastepny(r), L.nastepny(r) === T ? 0 : -30) : r.startDate;
@@ -1215,7 +1215,7 @@ function OZwrot({
     o: o,
     tyt: L.kod(s, r),
     prawo: /*#__PURE__*/React.createElement(Dzwon, {
-      tel: r.phone,
+      tel: L.tel(s, r),
       kto: r.patientName
     }),
     stopka: /*#__PURE__*/React.createElement(Btn, {
@@ -1300,7 +1300,7 @@ function OSms({
       phone: osZ(s, z).phone
     } : {
       name: r.patientName,
-      phone: r.phone
+      phone: L.tel(s, r)
     }),
     zal = z || w && L.zalegle(s).find(x => x.r && x.r.id === w.id);
   const sz = [w && w.status === "aktywne" && !w.reserved && ["odbior", "Odbiór", () => SMSY.odbior(s, w)], zal && ["zaplata", "Zapłata", () => SMSY.zaplata(s, zal)], ["opinia", "Opinia", () => SMSY.opinia(s)], ["zwykly", "Własny", () => SMSY.zwykly(s)]].filter(Boolean),

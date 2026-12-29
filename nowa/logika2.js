@@ -21,6 +21,8 @@ Object.assign(L, {
   kod: (s, r) => { const m = L.szt(s, r.machineId), k = L.rodz(r.equipment || (m && m.type)); return SP[k].n + (m ? " " + m.code : L.doUstalenia(r) ? " do ustalenia" : ""); },
   /* sprzęt jeszcze niewybrany: w obecnej apce pusta nazwa, tutaj sama nazwa rodzaju */
   doUstalenia: r => !r.machineId && (!r.equipment || RODZAJE.some(k => SP[k].n === r.equipment)),
+  /* telefon wpisany przy wypożyczeniu ma pierwszeństwo przed kartą osoby, jak w obecnej apce */
+  tel: (s, r) => r.phone || (L.os(s, r.patientId) || {}).phone || "",
   adres: (s, r) => r.address || (L.os(s, r.patientId) || {}).address || "",
   miasto: (s, r) => F.miasto(r.address) || F.miasto((L.os(s, r.patientId) || {}).address),
   /* Pulpit w układzie obecnej apki: opłaty miesięczne w kalendarzu, a uwagi, serwis, urodziny i wnioski poza „Do zrobienia” */
@@ -165,14 +167,14 @@ Object.assign(A, {
     const im = st.name !== name; if (!im && st.phone === p.phone && st.address === p.address) return n;
     const moje = x => x.patientId === id, cz = (a, b, c) => !a || a === b ? c : a, kon = x => ({ ...x, patientName: name, phone: cz(x.phone, st.phone, p.phone), address: cz(x.address, st.address, p.address) });
     n.rentals = s.rentals.map(r => moje(r) ? kon(r) : r); n.nfz = s.nfz.map(c => moje(c) ? kon(c) : c);
-    if (im) { const src = new Set(s.visits.filter(moje).map(v => "visit-" + v.id).concat(s.nfz.filter(moje).map(c => "wozek-" + c.id))); n.visits = s.visits.map(v => moje(v) ? { ...v, patientName: name } : v); n.finances = s.finances.map(x => src.has(x.sourceId) || (L.wypDla(s, x) || {}).patientId === id ? { ...x, description: (x.description || "").split(st.name).join(name) } : x); }
+    if (im) { const src = new Set(s.visits.filter(moje).map(v => "visit-" + v.id).concat(s.nfz.filter(moje).map(c => "wozek-" + c.id))); n.visits = s.visits.map(v => moje(v) ? { ...v, patientName: name } : v); n.finances = s.finances.map(x => { const r = L.wypDla(s, x), jr = r && r.patientId === id; return src.has(x.sourceId) || jr ? { ...x, description: (jr && r.patientName ? (x.description || "").split(r.patientName).join(name) : x.description || "").split(st.name).join(name) } : x; }); }
     return n;
   },
   osobaArch: (s, id, tak) => ({ ...s, patients: zmienW(s.patients, id, { archived: tak }) }),
   /* dane osobowe znikają wszędzie, daty i kwoty zostają */
   osobaAnon: (s, id) => {
     const p = L.os(s, id); if (!p) return s; const moje = x => x.patientId === id, rs = s.rentals.filter(moje), nf = s.nfz.filter(moje), an = "Pacjent usunięty " + (1 + Math.max(0, ...s.patients.map(x => +((x.name || "").match(/^Pacjent usunięty (\d+)$/) || [0, 0])[1])));
-    const q = czyscik(p.name, [p.phone].concat((p.phones || []).map(x => x.number), rs.concat(nf).map(x => x.phone)), [p.address].concat(rs.concat(nf).map(x => x.address)), (p.emails || []).map(x => x.address), an), t = (l, k) => l.map(x => typeof x[k] === "string" ? { ...x, [k]: q(x[k]) } : x), cz = x => ({ ...x, patientName: an, phone: "", address: "", notes: "" });
+    const inne = [...new Set(rs.concat(nf, s.visits.filter(moje)).map(x => x.patientName))].filter(n => n && n !== p.name).map(n => czyscik(n, [], [], [], an)), q0 = czyscik(p.name, [p.phone].concat((p.phones || []).map(x => x.number), rs.concat(nf).map(x => x.phone)), [p.address].concat(rs.concat(nf).map(x => x.address)), (p.emails || []).map(x => x.address), an), q = x => inne.reduce((a, f) => f(a), q0(x)), t = (l, k) => l.map(x => typeof x[k] === "string" ? { ...x, [k]: q(x[k]) } : x), cz = x => ({ ...x, patientName: an, phone: "", address: "", notes: "" });
     return { ...s, patients: t(s.patients, "notes").map(x => x.id === id ? { id, name: an, archived: true, anonymized: true, phone: "", phones: [], emails: [], address: "", diagnosis: "", notes: "", access: "", birthday: "", defaultPrice: "", source: x.source || "" } : x), visits: t(s.visits, "notes").map(v => moje(v) ? { ...v, patientName: an, notes: "" } : v), rentals: t(s.rentals, "notes").map(r => moje(r) ? { ...cz(r), cpm: null } : r), nfz: t(s.nfz, "notes").map(n => moje(n) ? { ...cz(n), email: "" } : n), finances: t(s.finances, "description"), todos: t(s.todos, "text"), events: s.events.map(e => ({ ...e, title: q(e.title), notes: q(e.notes), address: q(e.address) })), stock: { ...s.stock, issues: wGlab(s.stock.issues, q) }, machines: s.machines.map(m => ({ ...m, notes: q(m.notes), serviceLog: wGlab(m.serviceLog, q) })), budget: { ...s.budget, months: wGlab(s.budget.months, q) } };
   },
 

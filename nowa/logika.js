@@ -100,8 +100,9 @@ const L = {
   skad: (s, d) => (s.settings.skad || {})[d] || (dow(d) < 5 && !swieto(d) ? "praca" : "dom"),
   odbiorGodz: r => r.plannedReturn ? (r.plannedReturnAllDay ? "" : r.plannedReturnTime || "") : r.renewable || r.endAllDay ? "" : r.endTime || "",
   odbiorDo: r => r.plannedReturn ? (r.plannedReturnAllDay ? "" : r.plannedReturnUntil || "") : r.renewable || r.endAllDay ? "" : r.endUntil || "",
-  /* dom i praca z Ustawień, tylko miejscowość */
-  miejsce: (s, co) => { const n = ((s || { settings: {} }).settings.miejsca || {})[co]; return !n || n === (co === "praca" ? "Zabrze" : "Gliwice") ? Geo[co === "praca" ? "praca" : "baza"] : Geo.poz({ city: n, id: 3 }); },
+  /* dom i praca z Ustawień: punkt wskazany na mapie albo sama miejscowość; miejsce nieustalone zostaje puste, apka go nie zgaduje */
+  miejsce: (s, co) => { const w = (s.settings.miejsca || {})[co]; return !w ? null : typeof w === "object" ? (w.lo ? Geo.pr(w.lo, w.la) : null) : w === (co === "praca" ? "Zabrze" : "Gliwice") ? Geo[co === "praca" ? "praca" : "baza"] : Geo.zna(w) ? Geo.poz({ city: w, id: 3 }) : null; },
+  miejsceT: (s, co) => { const w = (s.settings.miejsca || {})[co]; return !w ? "" : typeof w === "string" ? w : [w.ulica, w.m].filter(Boolean).join(", "); },
   transportDo: r => { const k = +r.transport || 0; return !k || r.transportPaid || (r.startDate < NIEZMIENNE_OD) ? 0 : k; },
   wplacone: r => r.renewable ? suma(r.cycles, c => c.paid ? c.amount : 0) : (r.payments.length ? suma(r.payments, p => p.amount) : +r.amountPaid || 0) + suma(r.extensions, e => e.amountPaid),
   /* co jeszcze zostało do zapłaty za jedno wypożyczenie */

@@ -623,9 +623,13 @@ function Pulpit({
 }
 
 /* Zaległe: kto, za co, ile; przy osobie Zadzwoń, SMS, Wpłacone */
-const osZ = (s, z) => L.os(s, z.pid) || {
-  name: z.kto,
-  phone: z.r ? z.r.phone : ""
+const osZ = (s, z) => {
+  const p = L.os(s, z.pid) || {};
+  return {
+    ...p,
+    name: z.kto,
+    phone: z.r ? L.tel(s, z.r) : p.phone || ""
+  };
 };
 function OZalegle({
   o

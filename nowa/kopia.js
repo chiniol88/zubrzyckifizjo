@@ -20,13 +20,14 @@ const Kopia = (() => {
 
   /* ---- wczytywanie ---- */
   async function pobierz(st) {
-    const nazwy = st.zmieniona ? MOJE : OF, w = await Siec.wiersze(nazwy), brak = nazwy.filter(k => !w[k]);
-    if (Object.keys(w).some(k => w[k].zamkn)) throw new Siec.Blad("klucz", "Dane są zamknięte, a brakuje klucza");
+    const nazwy = st.zmieniona ? MOJE : OF, stara = st.zmieniona && !st.osoby, w = await Siec.wiersze(stara ? nazwy.concat(OF) : nazwy), brak = nazwy.filter(k => !w[k]);
+    if (nazwy.some(k => w[k] && w[k].zamkn)) throw new Siec.Blad("klucz", "Dane są zamknięte, a brakuje klucza");
     if (st.zmieniona ? brak.length : brak.length === nazwy.length) throw new Siec.Blad(st.zmieniona ? "kopia" : "dane", st.zmieniona ? "Kopia jest niepełna" : "Nie udało się wczytać danych");
-    const d = {}; ZB.forEach((k, i) => { if (w[nazwy[i]]) d[k] = w[nazwy[i]].d; }); return { st, d, ts: Object.fromEntries(nazwy.map(k => [k, w[k] ? w[k].ts : 0])) };
+    const d = {}; ZB.forEach((k, i) => { if (w[nazwy[i]]) d[k] = w[nazwy[i]].d; }); const z = {}; if (stara) ZB.forEach((k, i) => { const x = w[OF[i]]; if (x && !x.zamkn) z[k] = x.d; }); return { st, d, ...(z.rentals && z.patients ? { stara: z } : {}), ts: Object.fromEntries(nazwy.map(k => [k, w[k] ? w[k].ts : 0])) };
   }
   /* z pobranych wierszy robi stan apki; gdy coś jest nie tak, zgłasza błąd, zanim cokolwiek podmieni */
-  const zloz = w => { const q = w.st.zmieniona ? { s: dopelnij(w.d), rap: null } : naNowe(w.d), n = { ...q.s, settings: { ...q.s.settings, ...wlasne } }; return { s: A.dopisz(L.ustTypy(n)), rap: q.rap }; };
+  const napraw = (s, w) => { if (!w.stara) return s; try { const n = naprawOsoby(s, w.stara); w.st = { ...w.st, osoby: 1 }; return n; } catch (e) { return s; } };
+  const zloz = w => { const q = w.st.zmieniona ? { s: napraw(dopelnij(w.d), w), rap: null } : naNowe(w.d), n = { ...q.s, settings: { ...q.s.settings, ...wlasne } }; return { s: A.dopisz(L.ustTypy(n)), rap: q.rap }; };
   const przyjmij = (w, z) => { stan = w.st; wBazie = w.st.zmieniona ? { ...w.d } : {}; rap = z.rap; s = z.s; Object.assign(czas, w.ts); if (!w.st.zmieniona) pobrano = teraz(); };
   const zMalych = m => { const st = m["nowa-stan"], us = m["nowa-ustawienia"]; czas["nowa-stan"] = st ? st.ts : 0; czas["nowa-ustawienia"] = us ? us.ts : 0; wlasne = { ...((us && us.d) || {}), ...brudW }; return st && st.d && st.d.v ? { ...stan0(), ...st.d } : stan0(); };
   function otworz() {
@@ -54,7 +55,7 @@ const Kopia = (() => {
     if (zm.length > 1 || zm[0] !== "settings" || reszta(przed.settings) !== reszta(po.settings)) { zamroz(); stan = { ...stan, n: stan.n + 1 }; brudD = true; kol.push([n, args || []]); }
     zaraz(stan.n === 1 ? 0 : 500); powiedz();
   }
-  const zamroz = () => { if (!stan.zmieniona) { stan = { ...stan0(), zmieniona: true, od: teraz(), baza: Object.fromEntries(OF.map(k => [k, czas[k] || 0])) }; wBazie = {}; } };
+  const zamroz = () => { if (!stan.zmieniona) { stan = { ...stan0(), zmieniona: true, osoby: 1, od: teraz(), baza: Object.fromEntries(OF.map(k => [k, czas[k] || 0])) }; wBazie = {}; } };
   const zaraz = ms => { clearTimeout(zegar); zegar = setTimeout(() => wyslij(), ms); };
   function wyslij(krotki) {
     clearTimeout(zegar); if (wysyla) return wysyla; if (!brudne() || !s && !brudU || faza !== "gotowe" || !sesja) return Promise.resolve(false);

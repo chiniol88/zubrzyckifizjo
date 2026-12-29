@@ -6,6 +6,7 @@ Z.INNE = { "Siemianowice Śląskie": [19.029, 50.327], "Toszek": [18.521, 50.455
 const Geo = (() => {
   const KX = 71.2, KY = 111.2, LO = 18.3, LA = 50.6;
   const pr = (lo, la) => [(lo - LO) * KX, (LA - la) * KY];
+  const odw = q => [LO + q[0] / KX, LA - q[1] / KY];
   const dl = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 
   // węzły dróg
@@ -109,6 +110,6 @@ const Geo = (() => {
     [[18.98, 50.52], [18.99, 50.46], [18.985, 50.4], [19.04, 50.35], [19.075, 50.31], [19.11, 50.265], [19.143, 50.244]], [[19.3, 50.5], [19.2, 50.44], [19.21, 50.36], [19.15, 50.335], [19.125, 50.3], [19.143, 50.244], [19.18, 50.215], [19.215, 50.16], [19.235, 50.09], [19.24, 49.98]]
   ].map(t => pol(t));
   const tarcze = [["A4", 18.622, 50.2705], ["A4", 19.212, 50.187], ["A1", 18.712, 50.2355], ["A1", 18.9, 50.398], ["DTŚ", 18.828, 50.2985], ["S1", 19.202, 50.291], ["81", 18.846, 50.142], ["86", 19.0225, 50.155]].map(a => ({ t: a[0], p: pr(a[1], a[2]) }));
-  return { zna, pr, poz, baza, praca, miasto, miasta, droga, plan, objazd, drogi, lasy, jeziora, rzeki, tarcze, sciezka, dl };
+  return { zna, pr, odw, poz, baza, praca, miasto, miasta, droga, plan, objazd, drogi, lasy, jeziora, rzeki, tarcze, sciezka, dl };
 })();
 window.Geo = Geo;

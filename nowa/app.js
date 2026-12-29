@@ -103,23 +103,13 @@ function Ustawienia() {
   }, [["praca", "Praca"], ["dom", "Dom"]].map(([k, n]) => /*#__PURE__*/React.createElement(Pole, {
     key: k,
     l: n
-  }, /*#__PURE__*/React.createElement("label", {
-    className: "wyb-m"
-  }, /*#__PURE__*/React.createElement("select", {
-    className: "wpis",
-    "aria-label": n,
-    value: (z.miejsca || {})[k] || (k === "praca" ? "Zabrze" : "Gliwice"),
-    onChange: e => set({
-      miejsca: {
-        ...z.miejsca,
-        [k]: e.target.value
-      }
-    })
-  }, MIASTAF.map(m => /*#__PURE__*/React.createElement("option", {
-    key: m[0]
-  }, m[0]))), /*#__PURE__*/React.createElement(Ik, {
-    n: "dol"
-  })))))), /*#__PURE__*/React.createElement("section", null, /*#__PURE__*/React.createElement("h3", {
+  }, /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    className: "lnk",
+    onClick: e => otworz("miejsce", {
+      co: k
+    }, e)
+  }, L.miejsceT(s, k) || "Ustal adres"))))), /*#__PURE__*/React.createElement("section", null, /*#__PURE__*/React.createElement("h3", {
     className: "gr gr-p"
   }, "Ile trwa", Object.keys(DL0).some(k => L.dlugo(s, k) !== DL0[k]) && /*#__PURE__*/React.createElement("button", {
     type: "button",
@@ -556,7 +546,8 @@ const OKNA = {
   kontrola: OKontrola,
   nfzKwota: ONfzKwota,
   miasta: OMiasta,
-  link: OLink
+  link: OLink,
+  miejsce: OMiejsce
 };
 const ZAKL = [["pulpit", "Pulpit", "kal"], ["pacjenci", "Pacjenci", "ludzie"], ["sprzet", "Sprzęt", "szyna"], ["wozki", "Wózki", "wozek"], ["finanse", "Finanse", "wykres"], ["magazyn", "Magazyn", "pudlo"], ["ustawienia", "Ustawienia", "suwaki"]];
 
@@ -703,7 +694,7 @@ function Powiad() {
     }
   }, /*#__PURE__*/React.createElement("span", {
     className: "ap"
-  }, /*#__PURE__*/React.createElement(Logo, null)), /*#__PURE__*/React.createElement("span", null, /*#__PURE__*/React.createElement("b", null, n ? "Dziś " + n + " " + odm(n, "dojazd", "dojazdy", "dojazdów") : "Dziś nic nie masz"), /*#__PURE__*/React.createElement("small", null, o && o.wyj ? "wyjdź o " + o.wyj + ", pierwszy o " + p1.t : "wolne popołudnie")), /*#__PURE__*/React.createElement("small", null, "teraz")));
+  }, /*#__PURE__*/React.createElement(Logo, null)), /*#__PURE__*/React.createElement("span", null, /*#__PURE__*/React.createElement("b", null, n ? "Dziś " + n + " " + odm(n, "dojazd", "dojazdy", "dojazdów") : "Dziś nic nie masz"), /*#__PURE__*/React.createElement("small", null, o && o.wyj && p1 ? "wyjdź o " + o.wyj + ", pierwszy o " + p1.t : p1 ? "pierwszy o " + p1.t : n ? "bez godziny" : "wolne popołudnie")), /*#__PURE__*/React.createElement("small", null, "teraz")));
 }
 
 /* gdy coś się wywróci, znika tylko ten ekran albo okno, a nie cała apka */

@@ -2,7 +2,7 @@
    Jeden zły wpis nie może wywrócić apki: uszkodzone są naprawiane albo pomijane, a liczby trafiają do raportu (bez danych osobowych).
    Gdy cały zbiór ma nieznany układ, nie zgaduje, tylko zgłasza błąd wczytania. */
 const STARE_TYPY = ["Artromot K1 2025", "Artromot K1 I", "Kinetec Spectra", "Kinetec Spectra SZ", "Optiflex", "OrthoRehab", "Ambonka Paula", "Balkonik ortopedyczny", "Wózek inwalidzki Elite Tim", "Wózek Vermeiren V500"];
-const naNowe = sur => {
+const naNowe = (sur, dawne) => {
   const rap = { pominiete: {}, poprawione: {}, ile: {} }, li1 = (o, k, n) => { o[k] = (o[k] || 0) + (n || 1); }, pomin = (k, n) => li1(rap.pominiete, k, n), popr = k => li1(rap.poprawione, k);
   const rek = x => !!x && typeof x === "object" && !Array.isArray(x), ob = x => rek(x) ? x : {}, tx = v => v === null || v === undefined || typeof v === "object" ? "" : String(v);
   const li = v => { if (typeof v === "number") return isFinite(v) ? v : 0; const m = /-?\d+(\.\d+)?/.exec(tx(v).replace(/[\s\u00a0]/g, "").replace(",", ".")); return m ? +m[0] : 0; };
@@ -20,16 +20,21 @@ const naNowe = sur => {
     const em = wew(p.emails).map((x, i) => ({ id: x.id || i + 1, address: tx(x.address).trim(), label: tx(x.label).trim() })).filter(x => x.address), e1 = tx(p.email).trim();
     return { ...p, name: tx(p.name).trim() || "Bez nazwiska", phone: gl, phoneLabel: (og && og.label) || "", phones: w.filter(x => x !== og && cyf(x.number) !== cyf(gl)), emails: em.length || !e1 ? em : [{ id: 1, address: e1, label: "" }], address: city && !F.miasto(adr) ? [adr, city].filter(Boolean).join(", ") : adr, diagnosis: tx(p.diagnosis), notes: tx(p.notes), access: tx(p.access), defaultPrice: li(p.defaultPrice) ? String(li(p.defaultPrice)) : "", birthday: da(p.birthday) || (/^\d\d-\d\d$/.test(tx(p.birthday)) ? "0000-" + p.birthday : ""), archived: !!p.archived, source: zr(p.source) };
   });
-  const poId = new Map(patients.map(p => [p.id, p])), klN = t => bezOg(t), poNaz = new Map(); patients.forEach(p => { const k = klN(p.name); if (k) poNaz.set(k, poNaz.has(k) ? null : p); });   // imiennicy: samo nazwisko nie wystarcza
+  const poId = new Map(patients.map(p => [p.id, p])), klN = t => bezOg(t) || tx(t).trim().toLowerCase(), poNaz = new Map(), dopN = p => { const k = klN(p.name); poNaz.set(k, (poNaz.get(k) || []).concat(p)); }; patients.forEach(dopN);
+  const tenSam = (p, x) => { const t = cyf(x.phone), a = bezOg(tx(x.address)); return !!t && [p.phone].concat(p.phones.map(q => q.number)).some(n => cyf(n) === t) || !!a && a === bezOg(p.address); };
+  const zNaz = (n, x) => { const l = poNaz.get(klN(n)) || []; return l.length < 2 ? l[0] : l.find(p => tenSam(p, x)); };   // imiennicy: samo nazwisko nie wystarcza
   /* wpis bez karty osoby (dawne wypożyczenia): łączy po nazwisku, a gdy karty nie ma wcale, zakłada ją w archiwum */
-  const nrN = n => { let h = 5381; for (const c of klN(n)) h = (h * 33 + c.charCodeAt(0)) % 9e13; let id = 8e14 + h; while (poId.has(id)) id++; return id; }, czyj = (x, czynny) => {
-    let p = poId.get(x.patientId); const n = tx(x.patientName).trim() || (/^ac-/.test(tx(x.patientId)) ? tx(x.patientId).slice(3).trim() : ""); if (!p && n) p = poNaz.get(klN(n));
-    if (!p && n && !poNaz.has(klN(n))) { p = { id: nrN(n), zast: true, name: n, phone: tx(x.phone).trim(), phoneLabel: "", phones: [], emails: [], address: tx(x.address).trim(), diagnosis: "", notes: "", access: "", defaultPrice: "", birthday: "", archived: true, source: zr(x.source) }; patients.push(p); poId.set(p.id, p); poNaz.set(klN(n), p); popr("bez karty osoby"); }
-    if (p && czynny && p.archived && p.zast) p.archived = false; return p ? { patientId: p.id, patientName: p.name } : { patientId: 0, patientName: n || "Bez nazwiska" };
+  const nrN = n => { let h = 5381; for (const c of klN(n)) h = (h * 33 + c.charCodeAt(0)) % 9e13; let id = 8e14 + h; while (poId.has(id)) id++; return id; }, czyj = (x, czynny, k) => {
+    if (dawne && k) dawne[k].set(x.id, x.patientId); let p = poId.get(x.patientId); const n = tx(x.patientName).trim() || (/^ac-/.test(tx(x.patientId)) ? tx(x.patientId).slice(3).trim() : ""); 
+    /* numer karty potrafi wskazywać poprzedniego klienta (błąd obecnej apki sprzed 23.12.2026): wtedy rządzi nazwisko wpisane w samym wpisie, tak jak pokazuje je obecna apka */
+    if (p && n && klN(p.name) !== klN(n)) { const q = zNaz(n, x); if (q || !tenSam(p, x) && (tx(x.phone).trim() || tx(x.address).trim())) { p = q; popr("inna osoba"); } }
+    if (!p && n) p = zNaz(n, x);
+    if (!p && n && !poNaz.has(klN(n))) { p = { id: nrN(n), zast: true, name: n, phone: tx(x.phone).trim(), phoneLabel: "", phones: [], emails: [], address: tx(x.address).trim(), diagnosis: "", notes: "", access: "", defaultPrice: "", birthday: "", archived: true, source: zr(x.source) }; patients.push(p); poId.set(p.id, p); dopN(p); popr("bez karty osoby"); }
+    if (p && czynny && p.archived && p.zast) p.archived = false; return p ? { patientId: p.id, patientName: n && klN(n) !== klN(p.name) ? n : p.name } : { patientId: 0, patientName: n || "Bez nazwiska" };
   };
 
   /* wizyty: bez daty nie da się pokazać; miniona zaplanowana liczy się jak odbyta */
-  const visits = numery(lis("visits", sur.visits), "visits").map(v => ({ ...v, date: da(v.date) })).filter(v => v.date || (pomin("visits"), false)).map(v => ({ ...v, ...czyj(v, true), time: v.allDay ? "" : go(v.time) || "00:00", endTime: v.allDay ? "" : go(v.endTime), type: tx(v.type) || "Rehabilitacja domowa", price: String(li(v.price)), notes: tx(v.notes), status: ["zakończona", "anulowana"].includes(v.status) ? v.status : v.date < T ? "zakończona" : "zaplanowana" }));
+  const visits = numery(lis("visits", sur.visits), "visits").map(v => ({ ...v, date: da(v.date) })).filter(v => v.date || (pomin("visits"), false)).map(v => ({ ...v, ...czyj(v, true, "visits"), time: v.allDay ? "" : go(v.time) || "00:00", endTime: v.allDay ? "" : go(v.endTime), type: tx(v.type) || "Rehabilitacja domowa", price: String(li(v.price)), notes: tx(v.notes), status: ["zakończona", "anulowana"].includes(v.status) ? v.status : v.date < T ? "zakończona" : "zaplanowana" }));
 
   /* sprzęt: karty, typy, liczby sztuk */
   const machines = numery(lis("machines", sur.machines), "machines").map(m => ({ ...m, type: tx(m.type).trim(), code: tx(m.code).trim(), serialNo: tx(m.serialNo), purchaseDate: da(m.purchaseDate), price: li(m.price), notes: tx(m.notes), lastServiceDate: da(m.lastServiceDate), servicePeriodDays: li(m.servicePeriodDays) || 365, seatWidth: tx(m.seatWidth), totalWidth: tx(m.totalWidth), features: ob(m.features), archived: !!m.archived, retired: !!m.retired, retiredDate: da(m.retiredDate), retiredReason: tx(m.retiredReason), retiredSale: li(m.retiredSale), createdAt: da(m.createdAt),
@@ -47,7 +52,7 @@ const naNowe = sur => {
   /* wypożyczenia */
   const fin0 = lis("finances", sur.finances).filter(f => f.type === "przychód" || f.type === undefined), zmSrc = new Map(), doFin = [];
   const rentals = numery(lis("rentals", sur.rentals), "rentals").map(r => {
-    const akt = r.status !== "zakończone", kto = czyj(r, akt), m = szt.get(r.machineId), typ = tx(r.equipment).trim() || (m ? m.type : "") || (SP[r.rodzaj] || {}).n || "", start = da(r.startDate) || wew(r.cycles).map(c => da(c.dueDate) || (my(c.month) && my(c.month) + "-01")).filter(Boolean).sort()[0] || wew(r.payments).map(p => da(p.date)).filter(Boolean).sort()[0] || da(r.endDate);
+    const akt = r.status !== "zakończone", kto = czyj(r, akt, "rentals"), m = szt.get(r.machineId), typ = tx(r.equipment).trim() || (m ? m.type : "") || (SP[r.rodzaj] || {}).n || "", start = da(r.startDate) || wew(r.cycles).map(c => da(c.dueDate) || (my(c.month) && my(c.month) + "-01")).filter(Boolean).sort()[0] || wew(r.payments).map(p => da(p.date)).filter(Boolean).sort()[0] || da(r.endDate);
     if (!start) { pomin("rentals"); return null; } if (!da(r.startDate)) popr("rentals");
     const co = !!r.renewable || akt && ["Wózek inwalidzki Elite Tim", "Wózek Vermeiren V500"].includes(typ), kon = da(r.endDate), pl = da(r.plannedReturn), cal = (v, d) => v === undefined || v === null ? d : !!v;
     const n = { ...r, ...kto, phone: tx(r.phone).trim(), address: tx(r.address).trim(), equipment: typ, machineId: m ? m.id : null, startDate: start, startTime: go(r.startTime), startUntil: go(r.startUntil), startAllDay: cal(r.startAllDay, !!r.allDay) || !go(r.startTime), endDate: kon, endTime: go(r.endTime), endUntil: go(r.endUntil), endAllDay: cal(r.endAllDay, !!r.allDay) || !go(r.endTime), renewable: co, amount: li(r.amount), amountPaid: li(r.amountPaid), transport: li(r.transport) || "", transportPaid: !!r.transportPaid, transportPaidDate: da(r.transportPaidDate) || null, transportDoc: dok(r.transportDoc) || undefined, notes: tx(r.notes), source: zr(r.source), cpm: rek(r.cpm) ? r.cpm : null, status: akt ? "aktywne" : "zakończone", potw: akt && !!r.reserved, reserved: akt && (!!r.reserved || start > T), reservedAt: tx(r.reservedAt) || null, plannedReturn: akt ? pl : "", plannedReturnAllDay: cal(r.plannedReturnAllDay, true) || !go(r.plannedReturnTime), plannedReturnTime: go(r.plannedReturnTime), plannedReturnUntil: go(r.plannedReturnUntil) };
@@ -74,7 +79,7 @@ const naNowe = sur => {
   doFin.forEach(([sourceId, date, amount, description, doc]) => { if (!widz.has(sourceId) && amount) { widz.add(sourceId); finances.push({ id: "d" + sourceId, sourceId, date, type: "przychód", category: "Wypożyczalnia", amount, description, how: "", doc: doc || "" }); } });
   visits.forEach(v => { if (v.status !== "zakończona" || v.skipFinance || !(+v.price > 0) || v.date > T) return; const s = "visit-" + v.id, f = ob(wizO.get(s)); finances.push({ id: f.id || "d" + s, sourceId: s, date: v.date, type: "przychód", category: "Wizyta", amount: +v.price, description: "Wizyta – " + v.patientName, how: JAK.includes(f.how) ? f.how : "", doc: dok(f.doc) }); });
 
-  const nfz = numery(lis("nfz", sur.nfz), "nfz").map(n => ({ ...n, ...czyj(n, !n.realized), phone: tx(n.phone).trim(), address: tx(n.address).trim(), email: tx(n.email).trim(), hasDisabilityCert: !!n.hasDisabilityCert, wheelchairModel: tx(n.wheelchairModel), orderDate: da(n.orderDate), notes: tx(n.notes), source: zr(n.source), realized: !!n.realized }));
+  const nfz = numery(lis("nfz", sur.nfz), "nfz").map(n => ({ ...n, ...czyj(n, !n.realized, "nfz"), phone: tx(n.phone).trim(), address: tx(n.address).trim(), email: tx(n.email).trim(), hasDisabilityCert: !!n.hasDisabilityCert, wheelchairModel: tx(n.wheelchairModel), orderDate: da(n.orderDate), notes: tx(n.notes), source: zr(n.source), realized: !!n.realized }));
   const todos = numery(lis("todos", sur.todos), "todos").map(t => ({ ...t, text: tx(t.text).trim(), done: !!t.done })).filter(t => t.text);
   const events = numery(lis("events", sur.events), "events").map(e => { const p = rek(e.repeat) && Array.isArray(e.repeat.days) ? e.repeat.days.map(Number).filter(d => d >= 0 && d < 7) : []; return { ...e, title: tx(e.title).trim() || "Wpis", date: da(e.date), allDay: !!e.allDay || !go(e.time), time: e.allDay ? "" : go(e.time), endTime: e.allDay ? "" : go(e.endTime), notes: tx(e.notes), address: tx(e.address), cat: e.cat === "dzieci" ? "dzieci" : "", repeat: p.length ? { ...e.repeat, days: p, until: da(e.repeat.until) } : null, skip: Array.isArray(e.skip) ? e.skip.map(da).filter(Boolean) : [] }; }).filter(e => e.date || (pomin("events"), false));
 
@@ -95,6 +100,20 @@ const naNowe = sur => {
   Object.entries(ob(ob(st.healthMuted).items)).forEach(([k, v]) => { if (v) stock.healthMuted.items[k.replace(/^nosrc:[nc](?=\d)/, "nosrc:w")] = true; });
   const poD = (a, c) => (c.date || c.startDate).localeCompare(a.date || a.startDate);
   return { s: { visits: visits.sort(poD), patients, rentals: rentals.sort(poD), finances: finances.sort(poD), stock, nfz, todos, events, settings, budget, machines, wealth }, rap };
+};
+/* kopia zapisana wersją sprzed 29.12.2026: część wpisów wisiała pod kartą cudzej osoby. Bierze osobę z danych obecnej apki, a wpisów zmienionych od tamtej pory tutaj nie rusza */
+const naprawOsoby = (s, sur) => {
+  const dawne = { visits: new Map(), rentals: new Map(), nfz: new Map() }, q = naNowe(sur, dawne).s, os = new Map(q.patients.map(p => [p.id, p])), tu = new Map(s.patients.map(p => [p.id, p])), nowe = new Map(), n = {}, zm = { visits: new Map(), rentals: new Map(), nfz: new Map() };
+  Object.keys(dawne).forEach(k => {
+    const w = new Map(q[k].map(x => [x.id, x])), l = s[k].map(x => {
+      const y = w.get(x.id), p = y && tu.get(x.patientId); if (!p || x.patientName !== p.name) return x;
+      const inna = y.patientId !== x.patientId && (x.patientId === dawne[k].get(x.id) || p.zast), wlasne = y.patientId === x.patientId && y.patientName !== p.name && (os.get(p.id) || {}).name === p.name; if (!inna && !wlasne) return x;
+      if (!tu.has(y.patientId) && os.has(y.patientId)) nowe.set(y.patientId, os.get(y.patientId)); zm[k].set(String(x.id), [x.patientName, y.patientName]); return { ...x, patientId: y.patientId, patientName: y.patientName };
+    }); if (zm[k].size) n[k] = l;
+  });
+  if (nowe.size) n.patients = s.patients.concat([...nowe.values()]);
+  if (zm.visits.size || zm.rentals.size) n.finances = s.finances.map(f => { const z = /^visit-/.test(f.sourceId || "") ? zm.visits.get(f.sourceId.slice(6)) : zm.rentals.get(String((L.wypDla(s, f) || {}).id)); return z && (f.description || "").includes(z[0]) ? { ...f, description: f.description.split(z[0]).join(z[1]) } : f; });
+  return { ...s, ...n };
 };
 /* kopia zapisana wcześniejszą wersją tej apki: dokłada pola, których wtedy nie było, a niczego nie zmienia */
 const dopelnij = s => {

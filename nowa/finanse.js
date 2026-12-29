@@ -79,6 +79,7 @@ function Rozw({
   pr,
   kol,
   mx,
+  ram,
   children
 }) {
   const [ot, setOt] = useState(false);
@@ -98,7 +99,7 @@ function Rozw({
       width: Math.min(100, Math.max(0, kw / mx * 100)) + "%"
     }
   }))), ot && /*#__PURE__*/React.createElement("div", {
-    className: "rz-w"
+    className: ram ? "rz-r" : "rz-w"
   }, children));
 }
 const opWpl = f => f.description || f.category || "Wpływ",
@@ -400,15 +401,12 @@ function Firma({
   })), !pas.length && /*#__PURE__*/React.createElement("p", {
     className: "cicho"
   }, "Nic w tym okresie")))), msc.length > 0 && /*#__PURE__*/React.createElement(Kar, {
+    kl: "kar-1"
+  }, /*#__PURE__*/React.createElement(Rozw, {
     t: "Koszty firmy",
-    p: /*#__PURE__*/React.createElement("button", {
-      type: "button",
-      className: "plk",
-      onClick: e => otworz("koszty", {
-        ym,
-        nowy: true
-      }, e)
-    }, "Dodaj koszt")
+    d: /*#__PURE__*/React.createElement(React.Fragment, null, "zostaje ", /*#__PURE__*/React.createElement("em", null, F.zg(w - ko))),
+    kw: ko,
+    ram: true
   }, gk.map(x => /*#__PURE__*/React.createElement(Rozw, {
     key: x.k,
     t: x.k,
@@ -434,7 +432,15 @@ function Firma({
     onClick: e => otworz("koszty", {
       ym
     }, e)
-  }, "Wszystkie koszty i sta\u0142e"))), /*#__PURE__*/React.createElement("div", {
+  }, "Wszystkie koszty i sta\u0142e"), /*#__PURE__*/React.createElement(Btn, {
+    dr: true,
+    sz: true,
+    ik: "plus",
+    onClick: e => otworz("koszty", {
+      ym,
+      nowy: true
+    }, e)
+  }, "Dodaj koszt")))), /*#__PURE__*/React.createElement("div", {
     className: "fin-p"
   }, os.length > 0 && /*#__PURE__*/React.createElement(Kar, {
     t: "Pacjenci"
