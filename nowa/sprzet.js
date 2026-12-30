@@ -1,7 +1,16 @@
 /* Sprzęt: lista od najpilniejszych i wszystko, co robi się z wypożyczeniem. */
-/* wybór sztuki: numery, typy bez numeru i „do ustalenia” */
-const nazT = t => (t || "").replace(/^Wózek (inwalidzki )?/, "");
-const opSzt = (karty, bn) => karty.map(m => [m.id, m.code || nazT(m.type)]).concat(bn.map(x => ["t:" + x.typ, nazT(x.typ) + " bez numeru"]), [["", "do ustalenia"]]);
+/* wybór sztuki: model, a numer obok jako dodatek; na końcu „do ustalenia” */
+const NazK = ({
+  t,
+  k
+}) => /*#__PURE__*/React.createElement(React.Fragment, null, t, k && /*#__PURE__*/React.createElement("small", null, k));
+const opSzt = (karty, bn) => karty.slice().sort((a, b) => nazT(a.type).localeCompare(nazT(b.type), "pl")).map(m => [m.id, m.type ? /*#__PURE__*/React.createElement(NazK, {
+  t: nazT(m.type),
+  k: m.code
+}) : m.code]).concat(bn.map(x => ["t:" + x.typ, /*#__PURE__*/React.createElement(NazK, {
+  t: nazT(x.typ),
+  k: "bez numeru"
+})]), [["", "do ustalenia"]]);
 const zeSzt = (w, k) => typeof w === "string" ? {
   sztuka: 0,
   typ: w.slice(2) || SP[k].n
@@ -265,6 +274,19 @@ function Tablica({
     n: "p"
   }));
 }
+/* termin dowozu i odbioru od razu na karcie; dotknięcie otwiera wybór dnia i godziny */
+const Ter = ({
+  t,
+  b,
+  d,
+  on
+}) => /*#__PURE__*/React.createElement("button", {
+  type: "button",
+  className: "tmn-k",
+  onClick: on
+}, /*#__PURE__*/React.createElement("span", null, /*#__PURE__*/React.createElement("small", null, t), /*#__PURE__*/React.createElement("b", null, b), d && /*#__PURE__*/React.createElement("em", null, d)), /*#__PURE__*/React.createElement(Ik, {
+  n: "pioro"
+}));
 function OWyp({
   o
 }) {
@@ -287,6 +309,8 @@ function OWyp({
     razem = suma(ps, q => q.kw),
     tel = L.tel(s, r),
     kd = L.odbior(r),
+    ke = r.renewable ? kd : r.endDate || kd,
+    bezT = r.renewable && !r.plannedReturn,
     m = L.szt(s, r.machineId),
     od = r.renewable && !r.reserved ? dod(L.nastepny(r), L.nastepny(r) === T ? 0 : -30) : r.startDate;
   const cof = () => {
@@ -328,18 +352,7 @@ function OWyp({
     onClick: e => razem ? otworz("wplata", {
       rid: r.id
     }, e) : say("Wszystko zapłacone")
-  }, "Wp\u0142acone"), r.reserved ? /*#__PURE__*/React.createElement(Akc, {
-    ik: "kal",
-    onClick: e => otworz("termin", {
-      id: r.id,
-      start: true
-    }, e)
-  }, "Termin") : r.renewable ? /*#__PURE__*/React.createElement(Akc, {
-    ik: "kal",
-    onClick: e => otworz("termin", {
-      id: r.id
-    }, e)
-  }, "Odbi\xF3r") : /*#__PURE__*/React.createElement(Akc, {
+  }, "Wp\u0142acone"), !r.reserved && !r.renewable && /*#__PURE__*/React.createElement(Akc, {
     ik: "przedl",
     onClick: e => otworz("przedluz", {
       id: r.id
@@ -366,7 +379,7 @@ function OWyp({
     stopka: st
   }, /*#__PURE__*/React.createElement("div", {
     className: "hero"
-  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("h1", null, r.patientName), /*#__PURE__*/React.createElement("p", null, [!L.doUstalenia(r) && nazT(r.equipment), L.miasto(s, r)].filter(Boolean).join(", "))), /*#__PURE__*/React.createElement(Rysu, {
+  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("h1", null, r.patientName), /*#__PURE__*/React.createElement("p", null, L.miasto(s, r))), /*#__PURE__*/React.createElement(Rysu, {
     k: k,
     stan: r.reserved ? "wolny" : "pacjent",
     tlo: "t"
@@ -394,14 +407,31 @@ function OWyp({
     }
   })), /*#__PURE__*/React.createElement("span", null, /*#__PURE__*/React.createElement("small", null, F.dz(od)), /*#__PURE__*/React.createElement("small", {
     className: cx((x.sp || x.po > 0) && !kon && "zle")
-  }, kon ? "zakończone " + F.dm(L.koniec(r)) : r.reserved ? "dowóz " + F.za(r.startDate) : x.po ? x.pd : r.renewable && !r.plannedReturn ? "miesiąc do " + F.dm(kd) : kd === T ? "koniec dziś" : "koniec " + F.dz(kd) + (kd > dod(T, 1) ? ", " + F.za(kd) : "")))), /*#__PURE__*/React.createElement("div", {
+  }, kon ? "zakończone " + F.dm(L.koniec(r)) : r.reserved ? "dowóz " + F.za(r.startDate) : x.po ? x.pd : r.renewable && !r.plannedReturn ? "miesiąc do " + F.dm(kd) : ke === T ? "koniec dziś" : "koniec " + F.dz(ke) + (ke > dod(T, 1) ? ", " + F.za(ke) : "")))), !kon && /*#__PURE__*/React.createElement("div", {
+    className: "tmn"
+  }, r.reserved && /*#__PURE__*/React.createElement(Ter, {
+    t: "Dow\xF3z",
+    b: r.startDate ? F.dz(r.startDate) : "Ustal termin",
+    d: r.startDate && (r.startAllDay ? "cały dzień" : odDo(r.startTime, r.startUntil)),
+    on: e => otworz("termin", {
+      id: r.id,
+      start: true
+    }, e)
+  }), /*#__PURE__*/React.createElement(Ter, {
+    t: "Odbi\xF3r",
+    b: bezT || !kd ? "Ustal termin" : F.dz(kd),
+    d: bezT || !kd ? "" : odDo(L.odbiorGodz(r), L.odbiorDo(r)) || "cały dzień",
+    on: e => otworz("termin", {
+      id: r.id
+    }, e)
+  })), /*#__PURE__*/React.createElement("div", {
     className: "arkw"
   }, /*#__PURE__*/React.createElement("ol", {
     className: "os"
   }, osWyp(s, r).map((q, i) => /*#__PURE__*/React.createElement("li", {
     key: i,
     className: cx(q.ok && "ok", q.zle && "zle")
-  }, /*#__PURE__*/React.createElement("time", null, F.dmk(q.d)), /*#__PURE__*/React.createElement("i", null), React.createElement(q.src || q.ext || q.ter && !kon ? "button" : "div", {
+  }, /*#__PURE__*/React.createElement("time", null, F.dmk(q.d)), /*#__PURE__*/React.createElement("i", null), React.createElement(q.src || q.ext ? "button" : "div", {
     className: "os-t",
     ...(q.src ? {
       type: "button",
@@ -415,13 +445,8 @@ function OWyp({
         id: r.id,
         e: q.ext
       }, e)
-    } : q.ter && !kon ? {
-      type: "button",
-      onClick: e => otworz("termin", {
-        id: r.id
-      }, e)
     } : {})
-  }, /*#__PURE__*/React.createElement("span", null, /*#__PURE__*/React.createElement("b", null, q.t), q.op && /*#__PURE__*/React.createElement("small", null, q.op)), q.kw ? /*#__PURE__*/React.createElement("em", null, F.zg(q.kw)) : q.ter && !kon || q.ext ? /*#__PURE__*/React.createElement(Ik, {
+  }, /*#__PURE__*/React.createElement("span", null, /*#__PURE__*/React.createElement("b", null, q.t), q.op && /*#__PURE__*/React.createElement("small", null, q.op)), q.kw ? /*#__PURE__*/React.createElement("em", null, F.zg(q.kw)) : q.ext ? /*#__PURE__*/React.createElement(Ik, {
     n: "pioro"
   }) : null)))), r.renewable && /*#__PURE__*/React.createElement("section", null, /*#__PURE__*/React.createElement("h3", {
     className: "gr"
@@ -616,7 +641,10 @@ function OPopraw({
       transport: +r.transport || 0,
       adres: r.address || "",
       zrodlo: r.source || "",
-      zwrot: L.koniec(r)
+      zwrot: L.koniec(r),
+      odb: r.renewable || r.plannedReturn !== r.endDate ? r.plannedReturn || "" : "",
+      og: L.odbiorGodz(r),
+      ogd: L.odbiorDo(r)
     }),
     [bl, setBl] = useState({}),
     set = q => {
@@ -639,25 +667,30 @@ function OPopraw({
     szt = m0 && !l.includes(m0) ? [m0].concat(l) : l,
     zaw = ZAWSZE_MIES.includes((L.szt(s, v.sztuka) || {}).type || (typeof v.sztuka === "string" ? v.sztuka.slice(2) : "")),
     op = opSzt(szt, L.bezNr(bez, k).filter(x => x.wolne || kon));
-  if (typeof v.sztuka === "string" && !op.some(x => x[0] === v.sztuka)) op.unshift([v.sztuka, nazT(v.sztuka.slice(2)) + " bez numeru"]);
-  const zap = () => {
-    const b = {
-      kto: !v.osoba && v.imie.trim().length < 3,
-      koniec: !v.mies && v.koniec < v.start,
-      zwrot: kon && v.zwrot < v.start,
-      kwota: !(+v.kwota > 0)
+  if (typeof v.sztuka === "string" && !op.some(x => x[0] === v.sztuka)) op.unshift([v.sztuka, /*#__PURE__*/React.createElement(NazK, {
+    t: nazT(v.sztuka.slice(2)),
+    k: "bez numeru"
+  })]);
+  const co = v.mies || zaw,
+    zap = () => {
+      const b = {
+        kto: !v.osoba && v.imie.trim().length < 3,
+        koniec: !v.mies && v.koniec < v.start,
+        odb: !kon && !!v.odb && v.odb < v.start,
+        zwrot: kon && v.zwrot < v.start,
+        kwota: !(+v.kwota > 0)
+      };
+      if (b.kto || b.koniec || b.odb || b.zwrot || b.kwota) {
+        setBl(b);
+        say(b.kto ? "Wybierz osobę" : b.koniec ? "Koniec jest przed dowozem" : b.odb ? "Odbiór jest przed dowozem" : b.zwrot ? "Zwrot jest przed dowozem" : "Wpisz kwotę", "dzwonek");
+        return;
+      }
+      if (act("popraw", [r.id, {
+        ...v,
+        mies: zaw || v.mies,
+        ...zeSzt(v.sztuka, k)
+      }], "Zapisane")) zamknij(o.id);
     };
-    if (b.kto || b.koniec || b.zwrot || b.kwota) {
-      setBl(b);
-      say(b.kto ? "Wybierz osobę" : b.koniec ? "Koniec jest przed dowozem" : b.zwrot ? "Zwrot jest przed dowozem" : "Wpisz kwotę", "dzwonek");
-      return;
-    }
-    if (act("popraw", [r.id, {
-      ...v,
-      mies: zaw || v.mies,
-      ...zeSzt(v.sztuka, k)
-    }], "Zapisane")) zamknij(o.id);
-  };
   return /*#__PURE__*/React.createElement(Okno, {
     o: o,
     tyt: "Popraw dane",
@@ -711,6 +744,7 @@ function OPopraw({
     }),
     op: "dow\xF3z"
   })), /*#__PURE__*/React.createElement(GodzOdDo, {
+    co: "dowozu",
     a: v.godz,
     b: v.godzDo,
     min: L.dlugo(s, "delivery"),
@@ -728,6 +762,33 @@ function OPopraw({
       koniec: x
     }),
     op: "koniec"
+  })), !kon && co && /*#__PURE__*/React.createElement(Pole, {
+    l: "Termin odbioru"
+  }, /*#__PURE__*/React.createElement(Przel, {
+    v: !!v.odb,
+    set: x => set({
+      odb: x ? L.odbior(r) > T ? L.odbior(r) : T : ""
+    }),
+    op: "Termin odbioru"
+  })), !kon && (!co || v.odb) && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(Pole, {
+    l: "Odbi\xF3r",
+    kl: bl.odb && "blad"
+  }, /*#__PURE__*/React.createElement(WybDat, {
+    v: v.odb || v.koniec,
+    set: x => set({
+      odb: !co && x === v.koniec ? "" : x
+    }),
+    op: "odbi\xF3r"
+  })), /*#__PURE__*/React.createElement(GodzOdDo, {
+    co: "odbioru",
+    a: v.og,
+    b: v.ogd,
+    min: L.dlugo(s, "pickup"),
+    pusta: true,
+    set: (a, b) => set({
+      og: a,
+      ogd: b
+    })
   })), kon && /*#__PURE__*/React.createElement(Pole, {
     l: "Zwr\xF3cone",
     kl: bl.zwrot && "blad"
@@ -773,7 +834,7 @@ function OPopraw({
     set: x => set({
       zrodlo: x
     }),
-    o: Object.keys(ZRODLA).map(x => [x, ZRODLA[x][0]]),
+    o: Object.keys(ZRODLA).map(x => [x, ZRODLA[x][0]]).concat([["", "nie wiem"]]),
     op: "\u0179r\xF3d\u0142o"
   })))));
 }
@@ -1169,6 +1230,7 @@ function OTermin({
   }), /*#__PURE__*/React.createElement("div", {
     className: "pola"
   }, /*#__PURE__*/React.createElement(GodzOdDo, {
+    co: st ? "dowozu" : "odbioru",
     a: g,
     b: gd,
     min: L.dlugo(s, st ? "delivery" : "pickup"),
@@ -1207,7 +1269,7 @@ function OZwrot({
     pr = m && L.przeglad(m),
     uw = m ? L.uwagi(s, m) : [];
   const zap = () => {
-    if (!act("zwrot", [r.id, d], L.kod(s, r) + " " + sp.wolny)) return;
+    if (!act("zwrot", [r.id, d], L.kodK(s, r) + " " + sp.wolny)) return;
     setGot(true);
     setTimeout(() => okna.filter(x => x.typ === "wypozyczenie" || x.id === o.id).forEach(x => zamknij(x.id)), spokoj() ? 0 : 1100);
   };
@@ -1474,7 +1536,7 @@ const Zrodla = ({
   role: "radio",
   "aria-checked": v === k,
   className: cx("kaf kaf-i", v === k && "on"),
-  onClick: () => set(k)
+  onClick: () => set(v === k ? "" : k)
 }, /*#__PURE__*/React.createElement(Ik, {
   n: ZRODLA[k][1],
   k: "c-" + ZRODLA[k][2]
@@ -1513,7 +1575,9 @@ function ONowe({
       potw: false,
       zapl: false,
       wpl: "",
-      dok: "Paragon"
+      dok: "Paragon",
+      og: "",
+      ogd: ""
     })),
     [bl, setBl] = useState({}),
     set = q => {
@@ -1617,6 +1681,7 @@ function ONowe({
     }),
     op: "dow\xF3z"
   })), /*#__PURE__*/React.createElement(GodzOdDo, {
+    co: "dowozu",
     a: v.godz,
     b: v.godzDo,
     min: L.dlugo(s, "delivery"),
@@ -1645,7 +1710,17 @@ function ONowe({
     })
   }), /*#__PURE__*/React.createElement("small", null, "dni"))), /*#__PURE__*/React.createElement(Pole, {
     l: mies ? "Co miesiąc" : "Odbiór"
-  }, mies ? "następna wpłata " + F.dm(dod(v.start, 30)) : F.dz(kon) + ", cały dzień"), /*#__PURE__*/React.createElement(Pole, {
+  }, mies ? "następna wpłata " + F.dm(dod(v.start, 30)) : F.dz(kon)), !mies && /*#__PURE__*/React.createElement(GodzOdDo, {
+    co: "odbioru",
+    a: v.og,
+    b: v.ogd,
+    min: L.dlugo(s, "pickup"),
+    pusta: true,
+    set: (a, b) => set({
+      og: a,
+      ogd: b
+    })
+  }), /*#__PURE__*/React.createElement(Pole, {
     l: mies ? "Kwota za miesiąc" : "Kwota",
     kl: bl.kwota && "blad"
   }, /*#__PURE__*/React.createElement(Kwota, {
@@ -1808,7 +1883,7 @@ function OZdanie({
     className: "pola"
   }, /*#__PURE__*/React.createElement(W, {
     l: "Co",
-    v: k ? wiz ? "Wizyta" : SP[k].n + (m ? " " + m.code : "") : ""
+    v: k ? wiz ? "Wizyta" : m ? L.szN(m) : SP[k].n : ""
   }), /*#__PURE__*/React.createElement(W, {
     l: "Kto",
     v: p ? p.name : z.imie ? z.imie + ", nowa osoba" : ""

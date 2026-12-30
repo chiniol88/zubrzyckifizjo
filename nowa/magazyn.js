@@ -116,7 +116,7 @@ function Magazyn() {
   }, wy.map((m, j) => /*#__PURE__*/React.createElement(Wiersz, {
     key: m.id,
     i: j,
-    t: SP[L.rodz(m.type)].n + " " + m.code,
+    t: L.szN(m),
     d: [m.retiredReason, F.dm(m.retiredDate)].filter(Boolean).join(", "),
     p: +m.retiredSale ? F.zg(m.retiredSale) : "",
     onClick: e => otworz("sztuka", {

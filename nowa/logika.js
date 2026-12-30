@@ -80,7 +80,8 @@ const SP = {
 const RODZAJE = ["cpm", "wozek", "balkonik", "ambonka"];
 const KAUCJA = 0, CENA = { wozek: 100, balkonik: 70, ambonka: 100, wizyta: 230 };
 const cenaSzyny = dni => 450 + Math.ceil(Math.max(0, dni - 14) / 7) * 200;
-const ZRODLA = { reklama: ["Reklama", "mega", "b"], organicznie: ["Internet", "glob", "s4"], szpital: ["Szpital", "krzyz", "s3"], polecenie: ["Polecenie", "uscisk", "kw"] };
+/* te same cztery źródła i ta sama kolejność co w obecnej apce */
+const ZRODLA = { reklama: ["Reklama", "mega", "b"], polecenie: ["Polecenie", "uscisk", "kw"], szpital: ["Szpital", "krzyz", "s3"], organicznie: ["Organicznie", "glob", "s4"] };
 const JAK = ["Gotówka", "Przelew", "BLIK"], JAK0 = JAK[0], DOK = ["Paragon", "Faktura"], DOKW = [...DOK, ["", "Nic"]];   // „Nic”: wpłata bez dokumentu
 const NIEZMIENNE_OD = "2026-11-09";   // od tego dnia transport jest osobną pozycją
 
@@ -172,8 +173,8 @@ const L = {
     s.rentals.forEach(r => { if (r.potw && r.status === "aktywne") o.push({ k: "potw" + r.id, t: "Potwierdź: " + r.patientName, d: SP[L.rodz(r.equipment)].n.toLowerCase() + (r.startDate ? ", od " + F.dm(r.startDate) : ""), ik: "kal", potw: true, r }); });
     L.aktywne(s).forEach(r => { const d = r.reserved ? r.startDate : L.odbior(r); if (!r.potw && (!r.renewable || r.plannedReturn || r.reserved) && dalej.includes(d)) o.push({ k: "tel" + r.id + d, t: "Zadzwoń: " + r.patientName, d: (d === dod(T, 1) ? "jutro" : WDNI[dow(d)]) + " " + (r.reserved ? "dowóz " : "odbiór ") + SP[L.rodz(r.equipment)].d, ik: "tel", tel: r.phone, r }); });
     s.todos.filter(t => !t.done).forEach(t => o.push({ k: "zad" + t.id, t: t.text, zad: t }));
-    L.wszUwagi(s).forEach(({ m, u }) => o.push({ k: "uwa" + m.type + u.id, t: u.text, d: SP[L.rodz(m.type)].n.toLowerCase() + " " + m.code, ik: "klucz", uwaga: u, m }));
-    L.karty1(s).forEach(m => { const n = L.przeglad(m); if (n !== null && n <= 14) o.push({ k: "ser" + m.id + (m.lastServiceDate || ""), t: "Przegląd szyny " + m.code, d: n < 0 ? F.dni(-n) + " po terminie" : n === 0 ? "dziś" : "za " + F.dni(n), po: n < 0, ik: "klucz", serwis: m }); });
+    L.wszUwagi(s).forEach(({ m, u }) => o.push({ k: "uwa" + m.type + u.id, t: u.text, d: L.szN(m), ik: "klucz", uwaga: u, m }));
+    L.karty1(s).forEach(m => { const n = L.przeglad(m); if (n !== null && n <= 14) o.push({ k: "ser" + m.id + (m.lastServiceDate || ""), t: "Przegląd " + L.szN(m), d: n < 0 ? F.dni(-n) + " po terminie" : n === 0 ? "dziś" : "za " + F.dni(n), po: n < 0, ik: "klucz", serwis: m }); });
     s.patients.forEach(p => { if (!p.birthday || p.archived) return; for (let i = 0; i <= 7; i++) { const d = dod(T, i); if (p.birthday.slice(5) === d.slice(5)) { const w = +d.slice(0, 4) - +p.birthday.slice(0, 4); o.push({ k: "uro" + p.id + d.slice(0, 4), t: p.name + ", " + w + " " + odm(w, "rok", "lata", "lat"), d: i === 0 ? "urodziny dziś" : i === 1 ? "urodziny jutro" : "urodziny " + WDNI[dow(d)], ik: "tort", os: p }); } } });
     s.nfz.forEach(n => { const d = L.nastWniosek(n); if (d && roznica(T, d) <= 14 && roznica(T, d) > -60) o.push({ k: "nfz" + n.id + d, t: "Wniosek: " + n.patientName, d: d <= T ? "można już złożyć" : "można złożyć od " + F.dm(d), ik: "wozek", nfz: n }); });
     const ym = +T.slice(8) <= 12 ? ymDod(YM, -1) : YM, zr = L.zamkniete(s, ym), zl = L.zam(s, ym).length, kon = roznica(T, ym + "-" + dwa(dniW(ym)));
@@ -201,7 +202,7 @@ const L = {
     const p = (id, t, d, auto, zle) => ({ id, t, d, auto: auto !== undefined, zle, ok: auto !== undefined ? auto : !!g[id] });
     const znane = [
       p("s8", "Nieopłacone wypożyczenia", z.length ? z.length + " " + odm(z.length, "osoba", "osoby", "osób") + " po terminie, " + F.zl(suma(z, x => x.po)) : "wszystko zapłacone", !z.length, true),
-      p("s9", "Przeglądy i uwagi", uw.length || prz.length ? [uw.length ? uw.length + " " + odm(uw.length, "uwaga", "uwagi", "uwag") : "", prz.length ? "przegląd " + prz.map(m => m.code).join(", ") : ""].filter(Boolean).join(", ") : "nic nie czeka", !uw.length && !prz.length, true),
+      p("s9", "Przeglądy i uwagi", uw.length || prz.length ? [uw.length ? uw.length + " " + odm(uw.length, "uwaga", "uwagi", "uwag") : "", prz.length ? "przegląd: " + prz.map(m => nazT(m.type) + " " + m.code).join(", ") : ""].filter(Boolean).join(", ") : "nic nie czeka", !uw.length && !prz.length, true),
       p("s10", "Terminy odbioru szyn", bez.length ? bez.length + " " + odm(bez.length, "szyna", "szyny", "szyn") + " bez nowego terminu" : "ustalone", !bez.length, true),
       p("s13", "Kopia zapasowa", kop > 400 ? "jeszcze nie było" : kop === 0 ? "zrobiona dziś" : "zrobiona " + (kop === 1 ? "wczoraj" : F.dni(kop) + " temu"), kop <= 7, true),
       p("s1", "Koszty reklamy", "w apce " + F.zl(rekl) + ", porównaj z Google Ads"), p("s2", "Faktury kosztowe", "paliwo, serwis, zakupy"),
@@ -235,7 +236,7 @@ const L = {
     const w3 = w.length > 2, ju = new Set(kal.map(x => x.k)), wn = [], zaw = x => b(x).includes(w);
     if (w3) s.visits.filter(v => ma(v.patientName) || zaw(v.notes) || zaw(v.type)).sort((a, c) => c.date.localeCompare(a.date)).forEach(v => { if (wn.length < 5 && !ju.has("w" + v.id)) wn.push({ k: "w" + v.id, typ: "wizyta", v, d: v.date, t: v.time, kto: v.patientName, op: zaw(v.notes) ? v.notes : zaw(v.type) ? v.type.toLowerCase() : "wizyta" }); });
     if (w3) s.events.filter(e => (zaw(e.title) || zaw(e.notes)) && ![...ju].some(k => k.startsWith("e" + e.id))).slice(0, 3).forEach(e => wn.push({ k: "e" + e.id, typ: "wyd", e, d: e.date, t: e.allDay ? "" : e.time, kto: e.title, op: e.notes || "" }));
-    return { os, wn, wyp: s.rentals.filter(r => id.has(r.patientId) || ma(r.patientName) || ma(L.kod(s, r)) || ma(r.equipment) || w3 && zaw(r.address)).sort((a, c) => (a.status === "zakończone") - (c.status === "zakończone")).slice(0, 6), szt: s.machines.filter(m => (!m.archived || m.retired) && (ma(m.code) || ma(m.type) || b(m.code).replace("-", "").includes(w.replace("-", "")))).slice(0, 5), kal };
+    return { os, wn, wyp: s.rentals.filter(r => id.has(r.patientId) || ma(r.patientName) || ma(L.kodK(s, r)) || ma(L.kod(s, r)) || ma(r.equipment) || w3 && zaw(r.address)).sort((a, c) => (a.status === "zakończone") - (c.status === "zakończone")).slice(0, 6), szt: s.machines.filter(m => (!m.archived || m.retired) && (ma(m.code) || ma(m.type) || b(m.code).replace("-", "").includes(w.replace("-", "")))).slice(0, 5), kal };
   }
 };
 
@@ -280,7 +281,7 @@ const A = {
   noweWyp: (s, f) => {
     let n = s, pid = f.osoba; if (!pid) { n = A.osoba(s, { name: f.imie, phone: f.tel, street: f.ulica, city: f.miasto, source: f.zrodlo }); pid = n._ost; } else n = A.uzupelnij(n, pid, f);
     const p = L.os(n, pid), m = L.szt(n, f.sztuka), mies = !f.koniec || ZAWSZE_MIES.includes(m ? m.type : f.typ || SP[f.k].n), id = nid(), potw = !!f.potw, rez = potw || f.start > T;
-    const r = { id, patientId: pid, patientName: p.name, phone: p.phone, address: f.adres || p.address, equipment: m ? m.type : f.typ || SP[f.k].n, machineId: m ? m.id : null, startDate: f.start, startTime: f.godz || "17:00", startUntil: f.godz && f.godzDo || "", startAllDay: !f.godz, endDate: mies ? "" : f.koniec, endTime: "10:00", endAllDay: true, renewable: mies, amount: +f.kwota || 0, amountPaid: 0, transport: +f.transport || "", transportPaid: false, transportPaidDate: null, notes: f.notatka || "", source: f.zrodlo || p.source || "", payments: [], cycles: mies && !potw ? [{ dueDate: f.start, month: f.start.slice(0, 7), amount: +f.kwota || 0, paid: false, paidDate: null }] : [], extensions: [], cpm: null, status: "aktywne", potw, reserved: rez, reservedAt: potw ? T : null, ...(mies && f.koniec ? { plannedReturn: f.koniec, plannedReturnAllDay: true } : {}) };
+    const r = { id, patientId: pid, patientName: p.name, phone: p.phone, address: f.adres || p.address, equipment: m ? m.type : f.typ || SP[f.k].n, machineId: m ? m.id : null, startDate: f.start, startTime: f.godz || "17:00", startUntil: f.godz && f.godzDo || "", startAllDay: !f.godz, endDate: mies ? "" : f.koniec, endTime: f.og || "10:00", endUntil: f.og && f.ogd || "", endAllDay: !f.og, renewable: mies, amount: +f.kwota || 0, amountPaid: 0, transport: +f.transport || "", transportPaid: false, transportPaidDate: null, notes: f.notatka || "", source: f.zrodlo || p.source || "", payments: [], cycles: mies && !potw ? [{ dueDate: f.start, month: f.start.slice(0, 7), amount: +f.kwota || 0, paid: false, paidDate: null }] : [], extensions: [], cpm: null, status: "aktywne", potw, reserved: rez, reservedAt: potw ? T : null, ...(mies && f.koniec ? { plannedReturn: f.koniec, plannedReturnAllDay: !f.og, plannedReturnTime: f.og || "", plannedReturnUntil: f.og && f.ogd || "" } : {}) };
     const w = { ...n, rentals: [r].concat(n.rentals) }, poz = +f.wplacone > 0 && !potw ? naPoz(L.pozycje(r), +f.wplacone) : [];
     return { ...(poz.length ? A.wplata(w, { r, kto: r.patientName }, poz, { data: T, dok: f.dok }) : w), _ost: id };
   },
@@ -315,7 +316,7 @@ const A = {
     const m = L.szt(s, f.sztuka), typ = m ? m.type : f.typ || r.equipment, kw = +f.kwota || 0, prz = r.extensions.length, ile = roznica(r.startDate, f.start), zadna = !r.cycles.some(c => c.paid), prz1 = d => ({ dueDate: dod(d, ile), month: dod(d, ile).slice(0, 7) });
     const n = A.wyp(s, id, { machineId: m ? m.id : f.typ ? null : r.machineId, equipment: typ, ...(os ? { patientId: os.id, patientName: os.name, phone: os.phone } : {}), ...(mies !== r.renewable ? { renewable: mies } : {}), startDate: f.start, startAllDay: !f.godz, startTime: f.godz || r.startTime, startUntil: f.godz && f.godzDo || "", amount: kw, transport: r.transportPaid ? r.transport : +f.transport || "", address: os && f.adres.trim() === (r.address || "").trim() ? os.address : f.adres.trim(), source: f.zrodlo, reserved: r.status === "aktywne" && (r.potw || f.start > T),
       ...(mies ? { cycles: r.cycles.map(c => c.paid ? c : { ...c, amount: kw, ...(zadna ? prz1(c.dueDate) : {}) }) } : { endDate: f.koniec, extensions: r.extensions.map((e, i) => i === prz - 1 ? { ...e, newEndDate: f.koniec } : e) }),
-      ...(r.status === "zakończone" ? { returnDate: f.zwrot, ...(mies ? { endDate: f.zwrot } : {}) } : {}) });
+      ...(r.status === "zakończone" ? { returnDate: f.zwrot, ...(mies ? { endDate: f.zwrot } : {}) } : f.og === undefined ? {} : mies || f.odb && f.odb !== f.koniec ? { plannedReturn: f.odb || "", plannedReturnAllDay: !f.og, plannedReturnTime: f.odb && f.og || "", plannedReturnUntil: f.odb && f.og && f.ogd || "" } : { plannedReturn: "", endAllDay: !f.og, ...(f.og ? { endTime: f.og, endUntil: f.ogd || "" } : {}) }) });
     return typ === r.equipment && !os ? n : { ...n, finances: n.finances.map(x => (L.wypDla(s, x) || {}).id === id ? { ...x, description: (os ? x.description.split(r.patientName).join(os.name) : x.description).replace("(" + (r.equipment || "Do ustalenia") + ")", "(" + typ + ")") } : x) };
   },
   cofnijZwrot: (s, id) => A.wyp(s, id, r => ({ status: "aktywne", returnDate: null, ...(r.renewable ? { endDate: "" } : { plannedReturn: r.returnDate && r.returnDate > r.endDate ? r.returnDate : "" }) })),

@@ -331,7 +331,7 @@ function OWplataPopraw({
     w = src.startsWith("visit-") && s.visits.find(x => "visit-" + x.id === src),
     n = src.startsWith("wozek-") && s.nfz.find(x => "wozek-" + x.id === src),
     m = src.startsWith("sprzedaz-") && s.machines.find(x => "sprzedaz-" + x.id === src),
-    cel = r ? ["wypozyczenie", r.id, r.patientName, L.kod(s, r)] : w ? ["wizytaK", w.id, w.patientName, "wizyta " + F.dm(w.date)] : n ? ["nfz", n.id, n.patientName, "wózek na NFZ"] : m ? ["sztuka", m.id, "Sprzedaż sprzętu", m.code] : null;
+    cel = r ? ["wypozyczenie", r.id, r.patientName, L.kod(s, r)] : w ? ["wizytaK", w.id, w.patientName, "wizyta " + F.dm(w.date)] : n ? ["nfz", n.id, n.patientName, "wózek na NFZ"] : m ? ["sztuka", m.id, "Sprzedaż sprzętu", L.szN(m)] : null;
   const zap = () => {
     if (!(+v.kw > 0)) {
       setBl(true);
@@ -491,14 +491,16 @@ function OSerwis({
   if (!m || !x) return null;
   return /*#__PURE__*/React.createElement(Okno, {
     o: o,
-    tyt: "Serwis, " + m.code,
+    tyt: "Serwis",
     stopka: /*#__PURE__*/React.createElement(Btn, {
       onClick: () => {
         if (act("serwisZmien", [m.id, x.id, v], "Zapisane")) zamknij(o.id);
       }
     }, "Zapisz")
   }, /*#__PURE__*/React.createElement("div", {
-    className: "arkw sam"
+    className: "notg"
+  }, /*#__PURE__*/React.createElement("h1", null, nazT(m.type)), /*#__PURE__*/React.createElement("small", null, m.code)), /*#__PURE__*/React.createElement("div", {
+    className: "arkw"
   }, /*#__PURE__*/React.createElement(PolaSerwisu, {
     v: v,
     set: q => setV({
@@ -664,7 +666,7 @@ function OWycofaj({
   if (!m) return null;
   return /*#__PURE__*/React.createElement(Arkusz, {
     o: o,
-    tyt: "Wycofaj " + m.code,
+    tyt: "Wycofaj z magazynu",
     stopka: /*#__PURE__*/React.createElement(Btn, {
       onClick: () => {
         if (act("wycofaj", [m.id, v], m.code + " wycofane")) okna.filter(x => x.id === o.id || x.typ === "sztuka").forEach(x => zamknij(x.id));
@@ -680,6 +682,8 @@ function OWycofaj({
   }), /*#__PURE__*/React.createElement("div", {
     className: "pola"
   }, /*#__PURE__*/React.createElement(Pole, {
+    l: "Sztuka"
+  }, L.szN(m)), /*#__PURE__*/React.createElement(Pole, {
     l: "Dzie\u0144"
   }, /*#__PURE__*/React.createElement(WybDat, {
     v: v.data,
@@ -1794,7 +1798,7 @@ function OKontrola({
   }, g.w.slice(0, 40).map((w, i) => /*#__PURE__*/React.createElement(Wiersz, {
     key: w.id,
     i: i,
-    t: w.r ? w.r.patientName : w.n ? w.n.patientName : SP[L.rodz(w.m.type)].n + " " + w.m.code,
+    t: w.r ? w.r.patientName : w.n ? w.n.patientName : L.szN(w.m),
     d: w.r ? L.kod(s, w.r) + ", " + F.dm(w.r.startDate) : w.n ? "wózek na NFZ" + (w.n.orderDate ? ", " + F.dm(w.n.orderDate) : "") : nazT(w.m.type),
     onClick: e => otw(g.k, w, e),
     akcja: /*#__PURE__*/React.createElement(Ikp, {

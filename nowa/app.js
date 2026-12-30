@@ -407,8 +407,8 @@ function OSzukaj({
         stan: L.stan(s, m).stan,
         tlo: "t"
       }),
-      t: zn(SP[L.rodz(m.type)].n + " " + m.code),
-      d: m.type,
+      t: zn(L.szN(m)),
+      d: SP[L.rodz(m.type)].n,
       onClick: e => otworz("sztuka", {
         id: m.id
       }, e)

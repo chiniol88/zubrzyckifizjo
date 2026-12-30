@@ -101,6 +101,7 @@ function Prov({
     } : pok0,
     ekran = kop && !u.demo ? kop.ekran : null,
     laduje = !!kop && !u.demo && !kop.gotowe && !ekran;
+  ZRODLA.polecenie[0] = KOPIA && !u.demo ? "Sławek" : "Polecenie"; /* nazwa jak w obecnej apce, także tam w demo jest „Polecenie” */
   const sw = pok.pusto ? "pusto" : u.demo ? "demo" : "zwykle";
   const [s, setS] = useState(() => wczytaj(sw)),
     ref = useRef(s),
@@ -1012,7 +1013,8 @@ function WybDat({
 const Godz = ({
   v,
   set,
-  pusta
+  pusta,
+  op
 }) => /*#__PURE__*/React.createElement("span", {
   className: "godz"
 }, pusta && /*#__PURE__*/React.createElement("button", {
@@ -1023,28 +1025,31 @@ const Godz = ({
   type: "time",
   className: "wpis",
   value: v,
-  "aria-label": "Godzina",
+  "aria-label": op || "Godzina",
   onChange: e => set(e.target.value)
 }));
+/* co: „dowozu” albo „odbioru”, gdy w jednym oknie są dwie godziny */
 const GodzOdDo = ({
   a,
   b,
   set,
   min,
-  pusta
+  pusta,
+  co
 }) => /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(Pole, {
-  l: "Godzina"
+  l: "Godzina" + (co ? " " + co : "")
 }, /*#__PURE__*/React.createElement(Godz, {
   v: a,
   set: x => set(x, doGodz(a, b, x, min)),
-  pusta: pusta
+  pusta: pusta,
+  op: "Godzina" + (co ? " " + co : "")
 })), a && /*#__PURE__*/React.createElement(Pole, {
   l: "Do godziny"
 }, /*#__PURE__*/React.createElement("input", {
   type: "time",
   className: "wpis",
   value: b || "",
-  "aria-label": "Do godziny",
+  "aria-label": "Do godziny" + (co ? ", koniec " + co : ""),
   onChange: e => set(a, e.target.value)
 })));
 const Plki = ({

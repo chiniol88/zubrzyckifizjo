@@ -4,6 +4,8 @@ const przesun = (l, i, d) => { const j = i + d; if (i < 0 || j < 0 || j >= l.len
 const KATM0 = { assets: [["cash", "Gotówka i konta"], ["stocks", "Inwestycje"], ["crypto", "Kryptowaluty"], ["realestate", "Nieruchomości"], ["cars", "Samochody"], ["equipment", "Sprzęt"], ["other", "Inne"]], liabilities: [["mortgage", "Kredyt na mieszkanie"], ["loan", "Pożyczka"], ["creditcard", "Karta kredytowa"], ["otherliab", "Inne"]] };
 const DL0 = { visit: 60, delivery: 30, pickup: 10, event: 60 };
 const GRUPY = { szyny: "Szyny", wozki: "Wózki", balkoniki: "Balkoniki" };
+/* sama nazwa modelu, bez „Wózek” na początku */
+const nazT = t => { const n = (t || "").replace(/^Wózek (inwalidzki )?/, ""); return /^[a-ząćęłńóśźż]/.test(n) ? t : n; };
 const zrod = f => (f && f.sourceId) || "", okrSrc = (id, k) => "cycle-" + id + "-" + k;
 const wybr = (o, k) => Object.fromEntries(k.filter(x => o[x] !== undefined).map(x => [x, o[x]]));
 const szt0 = x => x === undefined || x === null || x === "" ? 1 : Math.max(0, +x || 0);
@@ -18,7 +20,11 @@ Object.assign(L, {
   ustTypy: s => { const o = {}; s.stock.equipment.forEach(e => { if (e && e.name) o[e.name] = e.category === "szyny" ? "cpm" : e.category === "wozki" ? "wozek" : e.category === "balkoniki" ? (/ambon/i.test(e.name) ? "ambonka" : "balkonik") : _rodz0(e.name); }); L.typy = o; return s; },
   rodz: t => L.typy[t] || _rodz0(t || ""),
   grupa: t => ({ cpm: "szyny", wozek: "wozki" })[L.rodz(t)] || "balkoniki",
-  kod: (s, r) => { const m = L.szt(s, r.machineId), k = L.rodz(r.equipment || (m && m.type)); return SP[k].n + (m ? " " + m.code : L.doUstalenia(r) ? " do ustalenia" : ""); },
+  /* sztuka po ludzku: najpierw model, numer tylko jako dodatek */
+  szN: m => m.type ? nazT(m.type) + (m.code ? ", " + m.code : "") : m.code,
+  kod: (s, r) => { const m = L.szt(s, r.machineId); return m ? L.szN({ ...m, type: m.type || r.equipment }) : L.doUstalenia(r) ? SP[L.rodz(r.equipment)].n + " do ustalenia" : nazT(r.equipment); },
+  /* krótko, do dymków i szukania: „Szyna S-03” */
+  kodK: (s, r) => { const m = L.szt(s, r.machineId), k = L.rodz(r.equipment || (m && m.type)); return SP[k].n + (m ? " " + m.code : ""); },
   /* sprzęt jeszcze niewybrany: w obecnej apce pusta nazwa, tutaj sama nazwa rodzaju */
   doUstalenia: r => !r.machineId && (!r.equipment || RODZAJE.some(k => SP[k].n === r.equipment)),
   /* telefon wpisany przy wypożyczeniu ma pierwszeństwo przed kartą osoby, jak w obecnej apce */
@@ -68,7 +74,7 @@ Object.assign(L, {
   katy: (s, typ) => (s.budget[typ === "income" ? "incomeCategories" : "expenseCategories"] || []).map(c => typeof c === "string" ? { name: c, subs: [] } : { name: c.name, subs: c.subs || [] }),
   /* stałe opłaty: cały miesiąc od razu; kwotę można zmienić w jednym miesiącu */
   stale: (s, ym, typ) => ym > YM ? [] : s.budget.recurring.filter(r => r.type === typ && (r.startMonth || "0000-00").slice(0, 7) <= ym && (r.endMonth || "9999-99").slice(0, 7) >= ym).map(r => { const o = ((s.budget.months[ym] || {}).recurringOverrides || {})[r.id], kw = o ? +o.amount || 0 : +r.amount || 0; return { id: "st" + r.id, rid: r.id, cat: r.cat, subcat: r.subcat || "", desc: (o && o.desc) || r.desc, amount: r.cycle === "weekly" ? kw * 52 / 12 : kw, date: ym + "-" + dwa(Math.min(r.dayOfMonth || 1, dniW(ym))), stale: true, zm: !!o }; }),
-  serwisy: (s, ym) => s.machines.flatMap(m => m.serviceLog.filter(x => (x.date || "").startsWith(ym) && +x.cost).map(x => ({ id: "sl" + m.id + "-" + x.id, cat: "Firma", subcat: "Serwis", desc: m.code + ", " + (x.desc || x.type || "serwis").toLowerCase(), amount: +x.cost, date: x.date, serwis: m.id }))).concat(Object.keys(s.stock.costs || {}).flatMap(t => ((s.stock.costs[t] || {}).repairs || []).filter(x => (x.date || "").startsWith(ym) && +x.amount).map(x => ({ id: "nt" + x.id, cat: "Firma", subcat: "Serwis", desc: x.desc || x.notes || x.kind || "Naprawa", amount: +x.amount, date: x.date, typ: t })))),
+  serwisy: (s, ym) => s.machines.flatMap(m => m.serviceLog.filter(x => (x.date || "").startsWith(ym) && +x.cost).map(x => ({ id: "sl" + m.id + "-" + x.id, cat: "Firma", subcat: "Serwis", desc: L.szN(m) + ", " + (x.desc || x.type || "serwis").toLowerCase(), amount: +x.cost, date: x.date, serwis: m.id }))).concat(Object.keys(s.stock.costs || {}).flatMap(t => ((s.stock.costs[t] || {}).repairs || []).filter(x => (x.date || "").startsWith(ym) && +x.amount).map(x => ({ id: "nt" + x.id, cat: "Firma", subcat: "Serwis", desc: x.desc || x.notes || x.kind || "Naprawa", amount: +x.amount, date: x.date, typ: t })))),
   koszty: (s, ym) => L.wydatki(s, ym).filter(x => (x.cat || "").trim().toLowerCase() === "firma").concat(L.serwisy(s, ym)).sort((a, b) => (b.date || "").localeCompare(a.date || "")),
 
   /* obłożenie szyn: typ po typie, od dodania albo pierwszego wypożyczenia, do końca wypożyczenia (nie do odbioru) */
