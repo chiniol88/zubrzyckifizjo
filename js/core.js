@@ -426,8 +426,6 @@ const uniqueVisitIds = (visits,finances) => {
     return {...v,id};
   });
 };
-// karta pacjenta dla formularza: wybrana z listy (po numerze), a przy nazwisku wpisanym ręcznie po nazwisku
-const pickPatient = (patients,pid,name) => (patients||[]).find(p=>p.id===pid&&p.name===name)||(patients||[]).find(p=>p.name===name);
 // ── OSOBA BEZ NAZWISKA ────────────────────────────────────────────────────
 // Dostawa z SMS-a bez nazwiska: w miejscu nazwiska stoi nazwa tymczasowa (adres, potem telefon), a pole noName pamięta tę nazwę.
 // Znacznik działa tylko, dopóki nazwa się nie zmieni, więc nazwisko wpisane gdziekolwiek (także w /nowa/) samo go gasi.
@@ -455,30 +453,49 @@ const joinCards = (p,t) => {
   if(Array.isArray(t.cpmLog)&&t.cpmLog.length)o.cpmLog=[...(Array.isArray(p.cpmLog)?p.cpmLog:[]),...t.cpmLog];
   return o;
 };
-// Czyje jest to wypożyczenie: przygotowuje zmiany we wszystkich zbiorach naraz (każda jako funkcja na liście, do setX).
-// d: name (puste = nazwiska nadal nie ma), pickedId (istniejąca karta tej osoby), phone, address. newId = numer ewentualnej nowej karty.
-// Karta „XXX” z wpisami kilku osób nie jest przemianowywana: to wypożyczenie dostaje własną.
-function personPlan(S,rentalId,d,newId) {
-  const P=S.patients||[],R=S.rentals||[],N=S.nfzCases||[],V=S.visits||[];
-  const r=R.find(x=>x.id===rentalId);if(!r)return null;
-  const ids=new Set(P.map(p=>p.id));
-  const T=(r.patientId!=null&&P.find(p=>p.id===r.patientId))||P.find(p=>p.name===r.patientName)||null;
-  const ofT=x=>!!T&&!!x&&(x.patientId===T.id||(!ids.has(x.patientId)&&x.patientName===T.name));
-  const others=R.filter(x=>x.id!==rentalId&&ofT(x)).length+V.filter(ofT).length+N.filter(ofT).length;
-  const whole=!!T&&isNoName(T)&&!(isXXX(T.name)&&others>0);   // karta tylko tej jednej osoby, więc zmiana dotyczy całej karty
-  const isMineR=x=>x.id===rentalId||(whole&&ofT(x)), isMine=x=>whole&&ofT(x);
+// Do kogo należy wpis (wypożyczenie, wizyta, wózek): po numerze karty, a wpis bez numeru tylko wtedy, gdy kartę o tej nazwie ma jedna osoba.
+const personKeyer = patients => {
+  const ids=new Set(),byN=new Map();
+  (patients||[]).forEach(p=>{if(!p)return;ids.add(p.id);byN.set(p.name,byN.has(p.name)?null:p.id);});
+  const cardOf=x=>{if(!x)return null;if(x.patientId!=null&&ids.has(x.patientId))return x.patientId;const c=byN.get(x.patientName);return c==null?null:c;};
+  return {ids,cardOf,key:x=>{const c=cardOf(x);return c!=null?"c"+c:"n"+((x&&x.patientName)||"");}};
+};
+const sameName = (a,b) => String(a||"").trim().toLowerCase()===String(b||"").trim().toLowerCase();
+const mapSame = (l,fn) => {let ch=false;const o=l.map(x=>{const y=fn(x);if(y!==x)ch=true;return y;});return ch?o:l;};
+// JEDYNE miejsce, w którym wpis dostaje osobę (nowe i edytowane wypożyczenia, wózki, wizyty). Nigdy nie zgaduje po samej nazwie.
+// Przygotowuje zmiany we wszystkich zbiorach naraz (każda jako funkcja na liście, do setX); recId=null: wpis dopiero powstaje, jego pola są w rec.
+// d: name (puste = nazwiska nadal nie ma), pickedId (istniejąca karta tej osoby), rename (poprawka nazwiska tej samej osoby), phone, address,
+//    apart (to ktoś inny niż klient bez karty o tym samym nazwisku: tamten dostaje wtedy swoją kartę).
+// newId = numer ewentualnej nowej karty. Karta „XXX” z wpisami kilku osób nie jest przemianowywana: ten wpis dostaje własną.
+function personPlan(S,recId,d,newId,kind="rental") {
+  const P=S.patients||[],L={rental:S.rentals||[],nfz:S.nfzCases||[],visit:S.visits||[]},KINDS=["rental","visit","nfz"];
+  const r=recId==null?null:L[kind].find(x=>x.id===recId);if(recId!=null&&!r)return null;
+  const K=personKeyer(P),tid=r?K.cardOf(r):null,T=tid==null?null:P.find(p=>p.id===tid);
+  const ofT=x=>!!T&&K.cardOf(x)===T.id;
+  const others=KINDS.reduce((n,k)=>n+L[k].filter(x=>!(k===kind&&x.id===recId)&&ofT(x)).length,0);
+  const tmpT=!!T&&isNoName(T)&&!(isXXX(T.name)&&others>0);   // karta tymczasowa tylko tej jednej osoby
+  const E=d.pickedId!=null?P.find(p=>p.id===d.pickedId&&!(tmpT&&p.id===T.id)):null;
+  const whole=!!T&&(tmpT||(!E&&!!d.rename));                  // zmiana dotyczy całej karty, nie tylko tego wpisu
+  const mine=(k,x)=>(r&&k===kind&&x.id===recId)||(whole&&ofT(x));
   const phone=String(d.phone||"").trim(),address=String(d.address||"").trim(),typed=String(d.name||"").trim();
-  const E=d.pickedId!=null?P.find(p=>p.id===d.pickedId&&!(whole&&T&&p.id===T.id)):null;
   const temp=!E&&(!typed||isXXX(typed));
-  const name=E?E.name:temp?tempPersonName(address,phone,takenNames(P,R,N,(x,k)=>k==="p"?whole&&x.id===T.id:k==="r"?isMineR(x):isMine(x))):typed;
+  const name=E?E.name:temp?tempPersonName(address,phone,takenNames(P,L.rental,L.nfz,(x,k)=>k==="p"?whole&&x.id===T.id:mine(k==="r"?"rental":"nfz",x))):typed;
   const noName=E?(isNoName(E)?E.name:undefined):temp?name:undefined;
   const cardId=E?E.id:whole?T.id:newId;
   const link=x=>({...x,patientId:cardId,patientName:name,noName});
+  // imiennik: starsze wpisy bez numeru przypinamy do dotychczasowej karty o tej nazwie, zanim pojawi się druga taka sama
+  const twins=E||temp?[]:P.filter(p=>p.name===name&&!(whole&&p.id===T.id)),loose=(k,x)=>!!x&&x.patientName===name&&!K.ids.has(x.patientId)&&!mine(k,x);
+  const alone=d.apart&&!E&&!temp&&!P.some(p=>p.name===name)?["rental","nfz","visit"].flatMap(k=>L[k].filter(x=>loose(k,x))):[];
+  const first=k=>(alone.find(x=>x[k])||{})[k]||"";
+  const bindTo=twins.length===1?twins[0].id:alone.length?newId+9:null;
+  const addAlone=l=>alone.length?[...l,{id:bindTo,name,phone:first("phone"),address:first("address"),diagnosis:"",notes:"",defaultPrice:"",birthday:""}]:l;
+  const move=k=>x=>mine(k,x)?(k!=="visit"&&r&&k===kind&&x.id===recId?{...link(x),phone,address}:link(x))
+    :bindTo!=null&&loose(k,x)?{...x,patientId:bindTo}:x;
   // opisy w Finansach: wiersze tych wypożyczeń, wizyt i wózków
   const rows=[];
-  R.filter(isMineR).forEach(x=>rows.push([x.patientName,s=>(x.payments||[]).some(q=>s==="payment-"+q.id)||s==="transport-"+x.id||s.startsWith("cycle-"+x.id+"-")||s.startsWith("extend-"+x.id+"-")]));
-  V.filter(isMine).forEach(x=>rows.push([x.patientName,s=>s==="visit-"+x.id]));
-  N.filter(isMine).forEach(x=>rows.push([x.patientName,s=>s==="wozek-"+x.id]));
+  L.rental.filter(x=>mine("rental",x)).forEach(x=>rows.push([x.patientName,s=>(x.payments||[]).some(q=>s==="payment-"+q.id)||s==="transport-"+x.id||s.startsWith("cycle-"+x.id+"-")||s.startsWith("extend-"+x.id+"-")]));
+  L.visit.filter(x=>mine("visit",x)).forEach(x=>rows.push([x.patientName,s=>s==="visit-"+x.id]));
+  L.nfz.filter(x=>mine("nfz",x)).forEach(x=>rows.push([x.patientName,s=>s==="wozek-"+x.id]));
   const reDesc=f=>{
     const sid=String((f&&f.sourceId)||""),ds=f&&f.description;if(!sid||!ds)return f;
     const row=rows.find(q=>q[1](sid)),old=row&&row[0];
@@ -490,28 +507,30 @@ function personPlan(S,rentalId,d,newId) {
     const l=Array.isArray(p.phones)?p.phones:[];
     return {...p,phone,phones:l.length?l.map((q,i)=>i===0?{...q,number:phone}:q):l};
   };
-  return {cardId,name,noName,
+  // na istniejącej karcie dopisujemy tylko to, czego brakuje
+  const fill=p=>{let o=!p.phone&&phone?withPhone(p):p;if(!p.address&&address)o={...o,address};return o;};
+  return {cardId,name,noName,mode:E?"pick":whole?"rename":"new",rec:{patientId:cardId,patientName:name,noName},
     patients:ps=>{
-      let o=ps||[];
+      const o=ps||[];
       if(E){
-        const t=whole?o.find(p=>p.id===T.id):null;
-        o=o.map(p=>p.id===E.id?joinCards({...(p.phone?p:withPhone(p)),address:p.address||address},t):p);
-        if(whole)o=o.filter(p=>p.id!==T.id);   // karta tymczasowa znika, bo wszystko z niej przeszło na kartę tej osoby
-        return o;
+        const t=tmpT?o.find(p=>p.id===T.id):null;   // karta tymczasowa znika, bo wszystko z niej przeszło na kartę tej osoby
+        return mapSame(tmpT?o.filter(p=>p.id!==T.id):o,p=>p.id===E.id?joinCards(fill(p),t):p);
       }
-      if(whole)return o.map(p=>p.id===T.id?{...withPhone(p),name,noName,address:address||p.address||""}:p);
-      return [...o,{id:cardId,name,noName,phone,address,diagnosis:"",notes:"",defaultPrice:"",birthday:""}];
+      if(whole)return addAlone(o).map(p=>p.id===T.id?(tmpT?{...withPhone(p),name,noName,address:address||p.address||""}:{...fill(p),name,noName}):p);
+      return [...addAlone(o),{id:cardId,name,...(noName?{noName}:{}),phone,address,diagnosis:"",notes:"",defaultPrice:"",birthday:""}];
     },
-    rentals:rs=>(rs||[]).map(x=>x.id===rentalId?{...link(x),phone,address}:isMineR(x)?link(x):x),
-    visits:vs=>(vs||[]).map(x=>isMine(x)?link(x):x),
-    nfzCases:cs=>(cs||[]).map(x=>isMine(x)?link(x):x),
-    finances:fs=>(fs||[]).map(reDesc)};
+    rentals:l=>mapSame(l||[],move("rental")),
+    visits:l=>mapSame(l||[],move("visit")),
+    nfzCases:l=>mapSame(l||[],move("nfz")),
+    finances:l=>mapSame(l||[],reDesc)};
 }
+// zapisuje przygotowane zmiany; zbiorów, w których nic się nie zmienia, nie rusza. set: {patients:setPatients,...}
+const applyPerson = (S,pl,set) => ["patients","rentals","visits","nfzCases","finances"].forEach(k=>{if(set[k]&&(!S[k]||pl[k](S[k])!==S[k]))set[k](pl[k]);});
 // Karta „XXX”, na której leżą wypożyczenia różnych osób: każde dostaje własną kartę (ten sam telefon i adres = ta sama osoba).
 const xxxRentals = (S,cardId) => {
   const T=(S.patients||[]).find(p=>p.id===cardId);if(!T||!isXXX(T.name))return [];
-  const ids=new Set((S.patients||[]).map(p=>p.id));
-  return (S.rentals||[]).filter(x=>x.patientId===T.id||(!ids.has(x.patientId)&&x.patientName===T.name));
+  const K=personKeyer(S.patients);
+  return (S.rentals||[]).filter(x=>K.cardOf(x)===T.id);
 };
 function splitXXX(S,cardId,baseId) {
   // najstarsze na końcu: to od niego powstała ta karta, więc ono ją zachowuje (razem z notatkami i e-mailem)
@@ -630,7 +649,8 @@ const cpmPack = (c,equipment) => cpmHas(c) ? {brand:cpmBrandOf(equipment)||(CPM_
 const cpmDate = d => /^\d{4}-\d{2}-\d{2}$/.test(d||"") ? d.slice(8,10)+"."+d.slice(5,7)+"."+d.slice(0,4) : (d||"");
 const cpmText = (e,demo) => demo ? "udo •• · podudzie ••" : [e.thigh?"udo "+e.thigh+" cm":null,e.shank?"podudzie "+e.shank+" cm":null].filter(Boolean).join(" · ");
 // wszystkie wpisy pacjenta (z wypożyczeń i z karty), najnowsze pierwsze; excludeRentalId pomija wpis z danego wypożyczenia
-function cpmEntries(pat, rentals, excludeRentalId){
+// cardIds: numery wszystkich kart; wypożyczenie z numerem innej karty to imiennik, nie ta osoba
+function cpmEntries(pat, rentals, excludeRentalId, cardIds){
   if(!pat)return [];
   const out=[];
   (Array.isArray(pat.cpmLog)?pat.cpmLog:[]).forEach(e=>{
@@ -638,7 +658,7 @@ function cpmEntries(pat, rentals, excludeRentalId){
   });
   (rentals||[]).forEach(r=>{
     if(!r||r.id===excludeRentalId||!cpmHas(r.cpm)||!/^\d{4}-\d{2}-\d{2}$/.test(r.startDate||""))return;
-    if(!(r.patientId!=null&&r.patientId===pat.id)&&!(pat.name&&r.patientName===pat.name))return;
+    if(!(r.patientId!=null&&r.patientId===pat.id)&&!(pat.name&&r.patientName===pat.name&&!(cardIds&&cardIds.has(r.patientId))))return;
     out.push({key:"r"+r.id,order:+r.id||0,rentalId:r.id,date:r.startDate,brand:r.cpm.brand||cpmBrandOf(r.equipment),thigh:cpmInt(r.cpm.thigh),shank:cpmInt(r.cpm.shank),src:"wypożyczenie",equipment:r.equipment||""});
   });
   return out.sort((a,b)=>b.date.localeCompare(a.date)||b.order-a.order);
@@ -787,6 +807,7 @@ const calcRentalPaid = r => {
 const RENTAL_SOURCES = [
   {value:"reklama",label:"📢 Reklama",color:"#7C6AF4"},
   {value:"slawek",label:FZ_DEMO?"🤝 Polecenie":"🤝 Sławek",color:"#3DAA72"},
+  {value:"krystian",label:FZ_DEMO?"🤝 Polecenie 2":"🤝 Krystian",color:"#D4699B"},
   {value:"szpital",label:"🏥 Szpital",color:"#3E6FB0"},
   {value:"organicznie",label:"🌱 Organicznie",color:"#F4A261"},
 ];

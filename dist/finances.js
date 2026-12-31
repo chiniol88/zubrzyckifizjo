@@ -4436,7 +4436,8 @@ function RentalStats(_ref0) {
 // ── FINANCES ──────────────────────────────────────────────────────────────
 
 function Finances(_ref16) {
-  var finances = _ref16.finances,
+  var patients = _ref16.patients,
+    finances = _ref16.finances,
     setFinances = _ref16.setFinances,
     visits = _ref16.visits,
     setVisits = _ref16.setVisits,
@@ -4626,30 +4627,43 @@ function Finances(_ref16) {
 
   // Pacjenci (wizyty + wypożyczenia + wózki)
   var topPats = useMemo(function () {
-    var map = {};
-    var cnt = {};
+    var K = personKeyer(patients),
+      by = {},
+      recs = new Map();
+    (rentals || []).forEach(function (r) {
+      (r.payments || []).forEach(function (q) {
+        return recs.set("payment-" + q.id, r);
+      });
+      recs.set("rental-" + r.id, r);
+    });
+    (nfzCases || []).forEach(function (c) {
+      return recs.set("wozek-" + c.id, c);
+    });
+    var recOf = function recOf(sid) {
+      return recs.get(sid) || recs.get("rental-" + ((/^(?:cycle|extend|transport)-(\d+)/.exec(sid) || [])[1] || ""));
+    };
+    var add = function add(rec, name, v, n) {
+      if (!name || name === "Nieznany") return;
+      var k = K.key(rec || {
+          patientName: name
+        }),
+        o = by[k] || (by[k] = [name, 0, 0, k]);
+      o[1] += v;
+      o[2] += n;
+    };
     periodVisits.forEach(function (v) {
-      var name = v.patientName || "Nieznany";
-      if (name === "Nieznany") return;
-      cnt[name] = (cnt[name] || 0) + 1;
-      map[name] = (map[name] || 0) + (+v.price || 0);
+      return add(v, v.patientName, +v.price || 0, 1);
     });
     periodNonVisitFinances.forEach(function (f) {
       var raw = (f.description || "").split(" – ")[1];
       if (!raw) return;
-      var name = raw.split(" (")[0].trim();
-      if (!name) return;
-      map[name] = (map[name] || 0) + (+f.amount || 0);
+      var rec = recOf(String(f.sourceId || ""));
+      add(rec, rec && rec.patientName || raw.split(" (")[0].trim(), +f.amount || 0, 0);
     });
-    return Object.entries(map).sort(function (a, b) {
+    return Object.values(by).sort(function (a, b) {
       return b[1] - a[1];
-    }).map(function (_ref21) {
-      var _ref22 = _slicedToArray(_ref21, 2),
-        n = _ref22[0],
-        v = _ref22[1];
-      return [n, v, cnt[n] || 0];
     });
-  }, [periodVisits, periodNonVisitFinances]);
+  }, [periodVisits, periodNonVisitFinances, patients, rentals, nfzCases]);
   var visiblePats = showAllPats ? topPats : topPats.slice(0, 5);
 
   // Lista wpisów: wizyty z visits + reszta z finances
@@ -5422,13 +5436,14 @@ function Finances(_ref16) {
     style: {
       marginBottom: 12
     }
-  }, "Pacjenci"), visiblePats.map(function (_ref23, i) {
-    var _ref24 = _slicedToArray(_ref23, 3),
-      name = _ref24[0],
-      v = _ref24[1],
-      c = _ref24[2];
+  }, "Pacjenci"), visiblePats.map(function (_ref21, i) {
+    var _ref22 = _slicedToArray(_ref21, 4),
+      name = _ref22[0],
+      v = _ref22[1],
+      c = _ref22[2],
+      key = _ref22[3];
     return /*#__PURE__*/React.createElement("div", {
-      key: name,
+      key: key,
       style: {
         display: "flex",
         justifyContent: "space-between",

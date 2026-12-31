@@ -156,6 +156,7 @@ function BirthdayInput(_ref) {
 function PatientCpmCard(_ref2) {
   var pat = _ref2.pat,
     rentals = _ref2.rentals,
+    patients = _ref2.patients,
     setPatients = _ref2.setPatients;
   var dk = useContext(DarkCtx);
   var demo = useDemo();
@@ -175,7 +176,7 @@ function PatientCpmCard(_ref2) {
     _useState8 = _slicedToArray(_useState7, 2),
     date = _useState8[0],
     setDate = _useState8[1];
-  var entries = cpmEntries(pat, rentals);
+  var entries = cpmEntries(pat, rentals, null, personKeyer(patients).ids);
   var latest = CPM_BRANDS.map(function (b) {
     return cpmLast(entries, b);
   }).filter(Boolean);
@@ -850,43 +851,36 @@ function Patients(_ref6) {
     contactSyncPending = _useState46[0],
     setContactSyncPending = _useState46[1];
   var equipClients = useMemo(function () {
-    var byName = {};
+    var K = personKeyer(patients),
+      by = {}; // po karcie, więc dwie osoby o tym samym nazwisku to dwa wiersze
+    var add = function add(x, cnt, date) {
+      if (!x.patientName) return;
+      var k = K.key(x),
+        c = by[k] || (by[k] = {
+          key: k,
+          cardId: K.cardOf(x),
+          name: x.patientName,
+          phone: "",
+          address: "",
+          rc: 0,
+          wc: 0,
+          lastDate: ""
+        });
+      if (x.phone && !c.phone) c.phone = x.phone;
+      if (x.address && !c.address) c.address = x.address;
+      c[cnt]++;
+      if ((date || "") > c.lastDate) c.lastDate = date || "";
+    };
     (rentals || []).forEach(function (r) {
-      if (!r.patientName) return;
-      var n = r.patientName;
-      if (!byName[n]) byName[n] = {
-        name: n,
-        phone: "",
-        address: "",
-        rc: 0,
-        wc: 0,
-        lastDate: ""
-      };
-      if (r.phone && !byName[n].phone) byName[n].phone = r.phone;
-      if (r.address && !byName[n].address) byName[n].address = r.address;
-      byName[n].rc++;
-      if ((r.startDate || "") > byName[n].lastDate) byName[n].lastDate = r.startDate || "";
+      return add(r, "rc", r.startDate);
     });
     (nfzCases || []).forEach(function (c) {
-      if (!c.patientName) return;
-      var n = c.patientName;
-      if (!byName[n]) byName[n] = {
-        name: n,
-        phone: "",
-        address: "",
-        rc: 0,
-        wc: 0,
-        lastDate: ""
-      };
-      if (c.phone && !byName[n].phone) byName[n].phone = c.phone;
-      if (c.address && !byName[n].address) byName[n].address = c.address;
-      byName[n].wc++;
-      if ((c.orderDate || "") > byName[n].lastDate) byName[n].lastDate = c.orderDate || "";
+      return add(c, "wc", c.orderDate);
     });
-    return Object.values(byName).sort(function (a, b) {
+    return Object.values(by).sort(function (a, b) {
       return a.name.localeCompare(b.name, "pl");
     });
-  }, [rentals, nfzCases]);
+  }, [rentals, nfzCases, patients]);
   var pat = selId ? patients.find(function (p) {
     return p.id === selId;
   }) : null;
@@ -1275,6 +1269,7 @@ function Patients(_ref6) {
     }), /*#__PURE__*/React.createElement(PatientCpmCard, {
       pat: pat,
       rentals: rentals,
+      patients: patients,
       setPatients: setPatients
     }), (patDoneVisits.length > 0 || patRentals.length > 0 || patWozki.length > 0) && /*#__PURE__*/React.createElement(Card, {
       style: {
@@ -1855,6 +1850,10 @@ function Patients(_ref6) {
         var _new = editForm.name || (_tmp ? tempPersonName(editForm.address, _phone, takenNames(patients, rentals, nfzCases, function (x, k) {
           return k === "p" ? x.id === _pid : _own(x);
         })) : _old);
+        var same = _new !== _old ? patients.filter(function (p) {
+          return p.id !== _pid && !p.anonymized && sameName(p.name, _new);
+        }) : [];
+        if (same.length && !window.confirm("W Pacjentach jest już " + same[0].name + ".\n\nOK = to dwie różne osoby o tym samym nazwisku.\nAnuluj = to ta sama osoba. Wtedy wejdź w jej wypożyczenie albo wózek, kliknij „Edytuj” i wybierz ją z listy.")) return;
         var _emails = (editForm.emails || []).map(function (e) {
           return _objectSpread(_objectSpread({}, e), {}, {
             address: String(e.address || "").trim(),
@@ -1883,13 +1882,21 @@ function Patients(_ref6) {
         var mine = twin ? function (x) {
           return x.patientId === _pid;
         } : ownerOf(_pid, _old);
+        var _ids = new Set(patients.map(function (p) {
+            return p.id;
+          })),
+          _namesake = patients.filter(function (p) {
+            return p.id !== _pid && p.name === _new;
+          }); // wpisy imiennika bez numeru zostają przy nim
         var relink = function relink(x) {
           return mine(x) ? _objectSpread(_objectSpread({}, x), {}, {
             patientName: _new,
             patientId: _pid
           }, _tmp || x.noName ? {
             noName: _tmp ? _new : undefined
-          } : {}) : x;
+          } : {}) : _new !== _old && _namesake.length === 1 && x.patientName === _new && !_ids.has(x.patientId) ? _objectSpread(_objectSpread({}, x), {}, {
+            patientId: _namesake[0].id
+          }) : x;
         };
         if (_new !== _old) {
           setVisits(function (vs) {
@@ -2570,15 +2577,15 @@ function Patients(_ref6) {
   }), search && equipFiltered.length === 0 && equipClients.length > 0 && /*#__PURE__*/React.createElement(Empty, {
     text: "Nie znaleziono"
   }), equipFiltered.map(function (c, ci) {
-    var inBase = patients.some(function (p) {
-      return p.name === c.name;
-    });
+    var ex = patients.find(function (p) {
+        return p.id === c.cardId;
+      }) || patients.find(function (p) {
+        return p.name === c.name;
+      }),
+      inBase = !!ex;
     return /*#__PURE__*/React.createElement(Card, {
-      key: c.name,
+      key: c.key,
       onClick: function onClick() {
-        var ex = patients.find(function (p) {
-          return p.name === c.name;
-        });
         if (ex) {
           setSelId(ex.id);
         } else {
@@ -2753,6 +2760,30 @@ function Patients(_ref6) {
     },
     onClick: function onClick() {
       if (!newForm.name) return;
+      var same = patients.filter(function (p) {
+        return !p.anonymized && sameName(p.name, newForm.name);
+      });
+      if (same.length && !window.confirm("W Pacjentach jest już " + same[0].name + (same[0].phone ? " (" + same[0].phone + ")" : "") + ".\n\nDodać drugą osobę o tym samym nazwisku?")) return;
+      var nid = Date.now(),
+        S = {
+          rentals: rentals,
+          visits: visits,
+          nfzCases: nfzCases,
+          finances: finances
+        };
+      // starsze wpisy imiennika bez numeru zostają przy jego karcie
+      if (same.length) {
+        var pl = personPlan(_objectSpread({
+          patients: patients
+        }, S), null, {
+          name: newForm.name
+        }, nid);
+        applyPerson(S, pl, {
+          rentals: setRentals,
+          visits: setVisits,
+          nfzCases: setNfzCases
+        });
+      }
       var phones = (newForm.phones || []).filter(function (ph) {
         return ph.number.trim();
       });
@@ -2771,7 +2802,7 @@ function Patients(_ref6) {
           phone: ((_phones$2 = phones[0]) === null || _phones$2 === void 0 ? void 0 : _phones$2.number) || "",
           emails: emails,
           email: ((_emails$2 = emails[0]) === null || _emails$2 === void 0 ? void 0 : _emails$2.address) || "",
-          id: Date.now()
+          id: nid
         })]);
       });
       setNewForm({

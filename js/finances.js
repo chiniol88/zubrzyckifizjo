@@ -1242,7 +1242,7 @@
 
     // ── FINANCES ──────────────────────────────────────────────────────────────
 
-    function Finances({finances,setFinances,visits,setVisits,rentals,setRentals,nfzCases,setNfzCases,budget,setBudget,desk,stock,setStock,machines,setMachines,wealth,setWealth,settings,setSettings,goToRental,goToWozki}) {
+    function Finances({patients,finances,setFinances,visits,setVisits,rentals,setRentals,nfzCases,setNfzCases,budget,setBudget,desk,stock,setStock,machines,setMachines,wealth,setWealth,settings,setSettings,goToRental,goToWozki}) {
       const demo=useDemo();
       const dk=useContext(DarkCtx);
       const [editE,setEditE]=useState(null);
@@ -1312,22 +1312,20 @@
 
       // Pacjenci (wizyty + wypożyczenia + wózki)
       const topPats=useMemo(()=>{
-        const map={};const cnt={};
-        periodVisits.forEach(v=>{
-          const name=v.patientName||"Nieznany";
-          if(name==="Nieznany")return;
-          cnt[name]=(cnt[name]||0)+1;
-          map[name]=(map[name]||0)+(+v.price||0);
-        });
+        const K=personKeyer(patients),by={},recs=new Map();
+        (rentals||[]).forEach(r=>{(r.payments||[]).forEach(q=>recs.set("payment-"+q.id,r));recs.set("rental-"+r.id,r);});
+        (nfzCases||[]).forEach(c=>recs.set("wozek-"+c.id,c));
+        const recOf=sid=>recs.get(sid)||recs.get("rental-"+((/^(?:cycle|extend|transport)-(\d+)/.exec(sid)||[])[1]||""));
+        const add=(rec,name,v,n)=>{if(!name||name==="Nieznany")return;const k=K.key(rec||{patientName:name}),o=by[k]||(by[k]=[name,0,0,k]);o[1]+=v;o[2]+=n;};
+        periodVisits.forEach(v=>add(v,v.patientName,+v.price||0,1));
         periodNonVisitFinances.forEach(f=>{
           const raw=(f.description||"").split(" – ")[1];
           if(!raw)return;
-          const name=raw.split(" (")[0].trim();
-          if(!name)return;
-          map[name]=(map[name]||0)+(+f.amount||0);
+          const rec=recOf(String(f.sourceId||""));
+          add(rec,(rec&&rec.patientName)||raw.split(" (")[0].trim(),+f.amount||0,0);
         });
-        return Object.entries(map).sort((a,b)=>b[1]-a[1]).map(([n,v])=>([n,v,cnt[n]||0]));
-      },[periodVisits,periodNonVisitFinances]);
+        return Object.values(by).sort((a,b)=>b[1]-a[1]);
+      },[periodVisits,periodNonVisitFinances,patients,rentals,nfzCases]);
       const visiblePats=showAllPats?topPats:topPats.slice(0,5);
 
       // Lista wpisów: wizyty z visits + reszta z finances
@@ -1508,8 +1506,8 @@
 
               {topPats.length>0&&<div style={{background:bg2,borderRadius:16,padding:"16px",marginBottom:12,boxShadow:dk?"0 2px 14px rgba(0,0,0,.22)":"0 2px 14px rgba(16,40,40,.06)"}}>
                 <SectionLabel style={{marginBottom:12}}>Pacjenci</SectionLabel>
-                {visiblePats.map(([name,v,c],i)=>(
-                  <div key={name} style={{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"7px 0",borderBottom:i<visiblePats.length-1?`1px solid ${border}`:"none"}}>
+                {visiblePats.map(([name,v,c,key],i)=>(
+                  <div key={key} style={{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"7px 0",borderBottom:i<visiblePats.length-1?`1px solid ${border}`:"none"}}>
                     <div style={{display:"flex",alignItems:"center",gap:8}}>
                       <div style={{width:22,height:22,borderRadius:7,background:"#3E6FB020",display:"flex",alignItems:"center",justifyContent:"center",fontSize:11,fontWeight:700,color:"#3E6FB0"}}>{i+1}</div>
                       <div>

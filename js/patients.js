@@ -33,14 +33,14 @@
     }
 
     // Ustawienia szyny CPM w karcie pacjenta: ostatnie dla każdej marki + pełna historia (z wypożyczeń i wpisów ręcznych)
-    function PatientCpmCard({pat,rentals,setPatients}) {
+    function PatientCpmCard({pat,rentals,patients,setPatients}) {
       const dk=useContext(DarkCtx);
       const demo=useDemo();
       const [adding,setAdding]=useState(false);
       const [showAll,setShowAll]=useState(false);
       const [val,setVal]=useState({});
       const [date,setDate]=useState(todayLocal());
-      const entries=cpmEntries(pat,rentals);
+      const entries=cpmEntries(pat,rentals,null,personKeyer(patients).ids);
       const latest=CPM_BRANDS.map(b=>cpmLast(entries,b)).filter(Boolean);
       const save=()=>{
         const packed=cpmPack(val,null);
@@ -195,27 +195,19 @@
       const [contactSyncPending,setContactSyncPending]=useState(null);
 
       const equipClients=useMemo(()=>{
-        const byName={};
-        (rentals||[]).forEach(r=>{
-          if(!r.patientName)return;
-          const n=r.patientName;
-          if(!byName[n])byName[n]={name:n,phone:"",address:"",rc:0,wc:0,lastDate:""};
-          if(r.phone&&!byName[n].phone)byName[n].phone=r.phone;
-          if(r.address&&!byName[n].address)byName[n].address=r.address;
-          byName[n].rc++;
-          if((r.startDate||"")>byName[n].lastDate)byName[n].lastDate=r.startDate||"";
-        });
-        (nfzCases||[]).forEach(c=>{
-          if(!c.patientName)return;
-          const n=c.patientName;
-          if(!byName[n])byName[n]={name:n,phone:"",address:"",rc:0,wc:0,lastDate:""};
-          if(c.phone&&!byName[n].phone)byName[n].phone=c.phone;
-          if(c.address&&!byName[n].address)byName[n].address=c.address;
-          byName[n].wc++;
-          if((c.orderDate||"")>byName[n].lastDate)byName[n].lastDate=c.orderDate||"";
-        });
-        return Object.values(byName).sort((a,b)=>a.name.localeCompare(b.name,"pl"));
-      },[rentals,nfzCases]);
+        const K=personKeyer(patients),by={};   // po karcie, więc dwie osoby o tym samym nazwisku to dwa wiersze
+        const add=(x,cnt,date)=>{
+          if(!x.patientName)return;
+          const k=K.key(x),c=by[k]||(by[k]={key:k,cardId:K.cardOf(x),name:x.patientName,phone:"",address:"",rc:0,wc:0,lastDate:""});
+          if(x.phone&&!c.phone)c.phone=x.phone;
+          if(x.address&&!c.address)c.address=x.address;
+          c[cnt]++;
+          if((date||"")>c.lastDate)c.lastDate=date||"";
+        };
+        (rentals||[]).forEach(r=>add(r,"rc",r.startDate));
+        (nfzCases||[]).forEach(c=>add(c,"wc",c.orderDate));
+        return Object.values(by).sort((a,b)=>a.name.localeCompare(b.name,"pl"));
+      },[rentals,nfzCases,patients]);
 
       const pat = selId ? patients.find(p=>p.id===selId) : null;
       if(selId && !pat) { setSelId(null); return null; }
@@ -306,7 +298,7 @@
                 <div style={{fontSize:18,fontWeight:800,color:"#3DAA72"}}>{maskAmt(demo,pat.defaultPrice)} zł</div>
               </Card>}
               {pat.birthday&&<BirthdayCard birthday={pat.birthday} dk={dk}/>}
-              <PatientCpmCard pat={pat} rentals={rentals} setPatients={setPatients}/>
+              <PatientCpmCard pat={pat} rentals={rentals} patients={patients} setPatients={setPatients}/>
 
               {(patDoneVisits.length>0||patRentals.length>0||patWozki.length>0)&&<Card style={{marginBottom:10,background:dk?"#18202F":"#F4F7FC",border:"1.5px solid #D9E2F0"}}>
                 <SectionLabel>Statystyki</SectionLabel>
@@ -423,12 +415,15 @@
                     const _tmp=!editForm.name&&isNoName(orig)&&!isXXX(_old);
                     const _own=ownerOf(_pid,_old);
                     const _new=editForm.name||(_tmp?tempPersonName(editForm.address,_phone,takenNames(patients,rentals,nfzCases,(x,k)=>k==="p"?x.id===_pid:_own(x))):_old);
+                    const same=_new!==_old?patients.filter(p=>p.id!==_pid&&!p.anonymized&&sameName(p.name,_new)):[];
+                    if(same.length&&!window.confirm("W Pacjentach jest już "+same[0].name+".\n\nOK = to dwie różne osoby o tym samym nazwisku.\nAnuluj = to ta sama osoba. Wtedy wejdź w jej wypożyczenie albo wózek, kliknij „Edytuj” i wybierz ją z listy."))return;
                     const _emails=(editForm.emails||[]).map(e=>({...e,address:String(e.address||"").trim(),label:String(e.label||"").trim()})).filter(e=>e.address);
                     setPatients(ps=>ps.map(p=>p.id===_pid?{...p,...editForm,name:_new,noName:_tmp?_new:undefined,phones:_phones,phone:_phone,emails:_emails,email:_emails[0]?.address||""}:p));
                     // rekordy tej karty: po numerze, a bez numeru po starej nazwie, o ile nie nosi jej też druga karta (imiennik)
                     const twin=patients.some(p=>p.id!==_pid&&p.name===_old);
                     const mine=twin?x=>x.patientId===_pid:ownerOf(_pid,_old);
-                    const relink=x=>mine(x)?{...x,patientName:_new,patientId:_pid,...(_tmp||x.noName?{noName:_tmp?_new:undefined}:{})}:x;
+                    const _ids=new Set(patients.map(p=>p.id)),_namesake=patients.filter(p=>p.id!==_pid&&p.name===_new);   // wpisy imiennika bez numeru zostają przy nim
+                    const relink=x=>mine(x)?{...x,patientName:_new,patientId:_pid,...(_tmp||x.noName?{noName:_tmp?_new:undefined}:{})}:_new!==_old&&_namesake.length===1&&x.patientName===_new&&!_ids.has(x.patientId)?{...x,patientId:_namesake[0].id}:x;
                     if(_new!==_old){
                       setVisits(vs=>vs.map(relink));
                       const _mineSid=ownSidMatcher(mine);
@@ -579,9 +574,8 @@
             {equipClients.length===0&&<Empty text="Brak klientów sprzętu"/>}
             {search&&equipFiltered.length===0&&equipClients.length>0&&<Empty text="Nie znaleziono"/>}
             {equipFiltered.map((c,ci)=>{
-              const inBase=patients.some(p=>p.name===c.name);
-              return <Card key={c.name} onClick={()=>{
-                const ex=patients.find(p=>p.name===c.name);
+              const ex=patients.find(p=>p.id===c.cardId)||patients.find(p=>p.name===c.name),inBase=!!ex;
+              return <Card key={c.key} onClick={()=>{
                 if(ex){setSelId(ex.id);}
                 else{const nid=Date.now()+ci;setPatients(ps=>[...(ps||[]),{id:nid,name:c.name,phone:c.phone||"",address:c.address||"",diagnosis:"",notes:"",defaultPrice:"",birthday:""}]);setSelId(nid);}
               }}>
@@ -614,7 +608,13 @@
           <Txa label="Notatki" value={newForm.notes} onChange={v=>setNewForm(f=>({...f,notes:v}))} rows={2}/>
           <Inp label="Domyślna cena wizyty (zł)" value={newForm.defaultPrice||""} onChange={v=>setNewForm(f=>({...f,defaultPrice:v}))} type="number" placeholder="np. 150"/>
           <BirthdayInput value={newForm.birthday||""} onChange={v=>setNewForm(f=>({...f,birthday:v}))}/>
-          <Btn disabled={!newForm.name} style={{width:"100%",justifyContent:"center"}} onClick={()=>{if(!newForm.name)return;const phones=(newForm.phones||[]).filter(ph=>ph.number.trim());const emails=(newForm.emails||[]).map(e=>({...e,address:String(e.address||"").trim(),label:String(e.label||"").trim()})).filter(e=>e.address);setPatients(ps=>[...ps,{...newForm,phones,phone:phones[0]?.number||"",emails,email:emails[0]?.address||"",id:Date.now()}]);setNewForm({name:"",phone:"",phones:[],emails:[],email:"",address:"",diagnosis:"",notes:"",defaultPrice:"",birthday:""});setShowAdd(false);}}>Dodaj pacjenta</Btn>
+          <Btn disabled={!newForm.name} style={{width:"100%",justifyContent:"center"}} onClick={()=>{if(!newForm.name)return;
+            const same=patients.filter(p=>!p.anonymized&&sameName(p.name,newForm.name));
+            if(same.length&&!window.confirm("W Pacjentach jest już "+same[0].name+(same[0].phone?" ("+same[0].phone+")":"")+".\n\nDodać drugą osobę o tym samym nazwisku?"))return;
+            const nid=Date.now(),S={rentals,visits,nfzCases,finances};
+            // starsze wpisy imiennika bez numeru zostają przy jego karcie
+            if(same.length){const pl=personPlan({patients,...S},null,{name:newForm.name},nid);applyPerson(S,pl,{rentals:setRentals,visits:setVisits,nfzCases:setNfzCases});}
+            const phones=(newForm.phones||[]).filter(ph=>ph.number.trim());const emails=(newForm.emails||[]).map(e=>({...e,address:String(e.address||"").trim(),label:String(e.label||"").trim()})).filter(e=>e.address);setPatients(ps=>[...ps,{...newForm,phones,phone:phones[0]?.number||"",emails,email:emails[0]?.address||"",id:nid}]);setNewForm({name:"",phone:"",phones:[],emails:[],email:"",address:"",diagnosis:"",notes:"",defaultPrice:"",birthday:""});setShowAdd(false);}}>Dodaj pacjenta</Btn>
         </Modal>}
         {showQuickV&&quickV&&<Modal title={"Wizyta – "+(demo?"Pacjent":quickV.patientName)} onClose={()=>setShowQuickV(false)}>
           <Inp label="Data" value={quickV.date} onChange={v=>setQuickV(f=>({...f,date:v}))} type="date"/>

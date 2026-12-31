@@ -227,12 +227,14 @@ function App(_ref) {
     finances: finances,
     setFinances: setFinances,
     patients: patients,
+    setPatients: setPatients,
     allClients: allClients,
     goToRental: function goToRental(id) {
       return _goToRental(id, "dashboard");
     },
     onAddRental: goToAddRental,
     nfzCases: nfzCases,
+    setNfzCases: setNfzCases,
     goToWozki: goToWozki,
     goToPatient: goToPatient,
     todos: todos,
@@ -304,6 +306,7 @@ function App(_ref) {
     settings: settings,
     desk: desk
   }), tab === "finances" && /*#__PURE__*/React.createElement(Finances, {
+    patients: patients,
     finances: finances,
     setFinances: setFinances,
     visits: visits,
@@ -334,6 +337,9 @@ function App(_ref) {
     onSelCleared: function onSelCleared() {
       return setWozkiSel(null);
     },
+    visits: visits,
+    setVisits: setVisits,
+    finances: finances,
     setFinances: setFinances,
     patients: patients,
     setPatients: setPatients,

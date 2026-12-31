@@ -2,19 +2,19 @@
 "use strict";
 
 function _typeof(o) { "@babel/helpers - typeof"; return _typeof = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function (o) { return typeof o; } : function (o) { return o && "function" == typeof Symbol && o.constructor === Symbol && o !== Symbol.prototype ? "symbol" : typeof o; }, _typeof(o); }
-var _excluded = ["email"],
-  _excluded2 = ["email"];
+var _excluded_nfz = ["email"],
+  _excluded2_nfz = ["email"];
 function _objectWithoutProperties(e, t) { if (null == e) return {}; var o, r, i = _objectWithoutPropertiesLoose(e, t); if (Object.getOwnPropertySymbols) { var n = Object.getOwnPropertySymbols(e); for (r = 0; r < n.length; r++) o = n[r], -1 === t.indexOf(o) && {}.propertyIsEnumerable.call(e, o) && (i[o] = e[o]); } return i; }
 function _objectWithoutPropertiesLoose(r, e) { if (null == r) return {}; var t = {}; for (var n in r) if ({}.hasOwnProperty.call(r, n)) { if (-1 !== e.indexOf(n)) continue; t[n] = r[n]; } return t; }
+function _toConsumableArray(r) { return _arrayWithoutHoles(r) || _iterableToArray(r) || _unsupportedIterableToArray(r) || _nonIterableSpread(); }
+function _nonIterableSpread() { throw new TypeError("Invalid attempt to spread non-iterable instance.\nIn order to be iterable, non-array objects must have a [Symbol.iterator]() method."); }
+function _iterableToArray(r) { if ("undefined" != typeof Symbol && null != r[Symbol.iterator] || null != r["@@iterator"]) return Array.from(r); }
+function _arrayWithoutHoles(r) { if (Array.isArray(r)) return _arrayLikeToArray(r); }
 function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbols) { var o = Object.getOwnPropertySymbols(e); r && (o = o.filter(function (r) { return Object.getOwnPropertyDescriptor(e, r).enumerable; })), t.push.apply(t, o); } return t; }
 function _objectSpread(e) { for (var r = 1; r < arguments.length; r++) { var t = null != arguments[r] ? arguments[r] : {}; r % 2 ? ownKeys(Object(t), !0).forEach(function (r) { _defineProperty(e, r, t[r]); }) : Object.getOwnPropertyDescriptors ? Object.defineProperties(e, Object.getOwnPropertyDescriptors(t)) : ownKeys(Object(t)).forEach(function (r) { Object.defineProperty(e, r, Object.getOwnPropertyDescriptor(t, r)); }); } return e; }
 function _defineProperty(e, r, t) { return (r = _toPropertyKey(r)) in e ? Object.defineProperty(e, r, { value: t, enumerable: !0, configurable: !0, writable: !0 }) : e[r] = t, e; }
 function _toPropertyKey(t) { var i = _toPrimitive(t, "string"); return "symbol" == _typeof(i) ? i : i + ""; }
 function _toPrimitive(t, e) { if ("object" != _typeof(t) || !t) return t; var r; if ("undefined" != typeof Symbol && void 0 !== (r = t[Symbol.toPrimitive])) { var i = r.call(t, e || "default"); if ("object" != _typeof(i)) return i; throw new TypeError("@@toPrimitive must return a primitive value."); } return ("string" === e ? String : Number)(t); }
-function _toConsumableArray(r) { return _arrayWithoutHoles(r) || _iterableToArray(r) || _unsupportedIterableToArray(r) || _nonIterableSpread(); }
-function _nonIterableSpread() { throw new TypeError("Invalid attempt to spread non-iterable instance.\nIn order to be iterable, non-array objects must have a [Symbol.iterator]() method."); }
-function _iterableToArray(r) { if ("undefined" != typeof Symbol && null != r[Symbol.iterator] || null != r["@@iterator"]) return Array.from(r); }
-function _arrayWithoutHoles(r) { if (Array.isArray(r)) return _arrayLikeToArray(r); }
 function _slicedToArray(r, e) { return _arrayWithHoles(r) || _iterableToArrayLimit(r, e) || _unsupportedIterableToArray(r, e) || _nonIterableRest(); }
 function _nonIterableRest() { throw new TypeError("Invalid attempt to destructure non-iterable instance.\nIn order to be iterable, non-array objects must have a [Symbol.iterator]() method."); }
 function _unsupportedIterableToArray(r, a) { if (r) { if ("string" == typeof r) return _arrayLikeToArray(r, a); var t = {}.toString.call(r).slice(8, -1); return "Object" === t && r.constructor && (t = r.constructor.name), "Map" === t || "Set" === t ? Array.from(r) : "Arguments" === t || /^(?:Ui|I)nt(?:8|16|32)(?:Clamped)?Array$/.test(t) ? _arrayLikeToArray(r, a) : void 0; } }
@@ -36,6 +36,9 @@ function NFZ(_ref) {
     setNfzCases = _ref.setNfzCases,
     initialSel = _ref.initialSel,
     onSelCleared = _ref.onSelCleared,
+    visits = _ref.visits,
+    setVisits = _ref.setVisits,
+    finances = _ref.finances,
     setFinances = _ref.setFinances,
     patients = _ref.patients,
     setPatients = _ref.setPatients,
@@ -45,80 +48,69 @@ function NFZ(_ref) {
   var dk = useContext(DarkCtx);
   var demo = useDemo();
   // e-mail z formularza idzie do KARTY PACJENTA (jak w wypożyczeniach), nie do samej sprawy NFZ
-  var patOf = function patOf(f) {
-    return (patients || []).find(function (p) {
-      return p.id === f.patientId;
-    }) || (patients || []).find(function (p) {
-      return p.name === f.patientName;
-    });
-  };
-  var emailToCard = function emailToCard(f, emailTyped) {
-    var em = String(emailTyped == null ? "" : emailTyped).trim();
-    if (!em || !setPatients) return;
-    var pat = patOf(f);
-    if (pat) rentalEmailToPatient(setPatients, pat.id, pat.name, em);else setPatients(function (ps) {
-      return [].concat(_toConsumableArray(ps || []), [{
-        id: Date.now() + 2,
-        name: f.patientName,
-        phone: f.phone || "",
-        address: f.address || "",
-        emails: [{
-          id: Date.now() + 3,
-          address: em,
-          label: ""
-        }],
-        email: em,
-        diagnosis: "",
-        notes: "",
-        defaultPrice: "",
-        birthday: ""
-      }]);
-    });
-  };
+  var pS = {
+      patients: patients,
+      rentals: rentals,
+      visits: visits,
+      nfzCases: nfzCases,
+      finances: finances
+    },
+    pSet = {
+      patients: setPatients,
+      rentals: setRentals,
+      visits: setVisits,
+      nfzCases: setNfzCases,
+      finances: setFinances
+    }; // dla personPlan i applyPerson
+  var people = allClients || patients || [];
   var _useState = useState(false),
     _useState2 = _slicedToArray(_useState, 2),
-    showAdd = _useState2[0],
-    setShowAdd = _useState2[1];
-  var _useState3 = useState(emptyNFZ),
+    fill = _useState2[0],
+    setFill = _useState2[1]; // okno „Uzupełnij nazwisko”
+  var _useState3 = useState(false),
     _useState4 = _slicedToArray(_useState3, 2),
-    form = _useState4[0],
-    setForm = _useState4[1];
-  var _useState5 = useState(null),
+    showAdd = _useState4[0],
+    setShowAdd = _useState4[1];
+  var _useState5 = useState(emptyNFZ),
     _useState6 = _slicedToArray(_useState5, 2),
-    selId = _useState6[0],
-    setSelId = _useState6[1];
+    form = _useState6[0],
+    setForm = _useState6[1];
   var _useState7 = useState(null),
     _useState8 = _slicedToArray(_useState7, 2),
-    editForm = _useState8[0],
-    setEditForm = _useState8[1];
-  var _useState9 = useState(false),
+    selId = _useState8[0],
+    setSelId = _useState8[1];
+  var _useState9 = useState(null),
     _useState0 = _slicedToArray(_useState9, 2),
-    confirmDel = _useState0[0],
-    setConfirmDel = _useState0[1];
-  var _useState1 = useState(null),
+    editForm = _useState0[0],
+    setEditForm = _useState0[1];
+  var _useState1 = useState(false),
     _useState10 = _slicedToArray(_useState1, 2),
-    toast = _useState10[0],
-    setToast = _useState10[1];
-  var _useState11 = useState("newest"),
+    confirmDel = _useState10[0],
+    setConfirmDel = _useState10[1];
+  var _useState11 = useState(null),
     _useState12 = _slicedToArray(_useState11, 2),
-    sortMode = _useState12[0],
-    setSortMode = _useState12[1];
-  var _useState13 = useState("pending"),
+    toast = _useState12[0],
+    setToast = _useState12[1];
+  var _useState13 = useState("newest"),
     _useState14 = _slicedToArray(_useState13, 2),
-    filterMode = _useState14[0],
-    setFilterMode = _useState14[1];
-  var _useState15 = useState(null),
+    sortMode = _useState14[0],
+    setSortMode = _useState14[1];
+  var _useState15 = useState("pending"),
     _useState16 = _slicedToArray(_useState15, 2),
-    payModal = _useState16[0],
-    setPayModal = _useState16[1]; // {casId, date, name}
-  var _useState17 = useState(""),
+    filterMode = _useState16[0],
+    setFilterMode = _useState16[1];
+  var _useState17 = useState(null),
     _useState18 = _slicedToArray(_useState17, 2),
-    payAmount = _useState18[0],
-    setPayAmount = _useState18[1];
-  var _useState19 = useState(null),
+    payModal = _useState18[0],
+    setPayModal = _useState18[1]; // {casId, date, name}
+  var _useState19 = useState(""),
     _useState20 = _slicedToArray(_useState19, 2),
-    contactSyncPending = _useState20[0],
-    setContactSyncPending = _useState20[1];
+    payAmount = _useState20[0],
+    setPayAmount = _useState20[1];
+  var _useState21 = useState(null),
+    _useState22 = _slicedToArray(_useState21, 2),
+    contactSyncPending = _useState22[0],
+    setContactSyncPending = _useState22[1];
   useEffect(function () {
     if (initialSel != null) {
       setSelId(initialSel);
@@ -206,9 +198,11 @@ function NFZ(_ref) {
   var cases = nfzCases || [];
   var today = todayLocal();
   var sourceFromRentals = function sourceFromRentals(p) {
-    var mine = (rentals || []).filter(function (r) {
-      return r.source && (r.patientId ? r.patientId === p.id : r.patientName === p.name);
-    });
+    var K = personKeyer(patients),
+      mine = (rentals || []).filter(function (r) {
+        var c = K.cardOf(r);
+        return r.source && (c != null ? c === p.id : r.patientName === p.name && !K.ids.has(p.id));
+      });
     if (!mine.length) return "";
     return mine.reduce(function (a, b) {
       return (b.startDate || "") > (a.startDate || "") ? b : a;
@@ -296,15 +290,17 @@ function NFZ(_ref) {
       small: true,
       variant: "secondary",
       onClick: function onClick() {
-        return setEditForm(_objectSpread(_objectSpread({}, cas), {}, {
-          email: patientFirstEmail(patOf(cas))
-        }));
+        return setEditForm(_objectSpread(_objectSpread({}, cas), personInit(patients, cas)));
       }
     }, "\u270F\uFE0F Edytuj")), /*#__PURE__*/React.createElement(Card, {
       style: {
         marginBottom: 10
       }
-    }, /*#__PURE__*/React.createElement(SectionLabel, null, "Dane pacjenta"), /*#__PURE__*/React.createElement("div", {
+    }, /*#__PURE__*/React.createElement(SectionLabel, null, "Dane pacjenta"), isNoName(cas) && /*#__PURE__*/React.createElement(NoNameStrip, {
+      onClick: function onClick() {
+        return setFill(true);
+      }
+    }), /*#__PURE__*/React.createElement("div", {
       style: {
         display: "grid",
         gap: 10
@@ -528,30 +524,25 @@ function NFZ(_ref) {
       onClose: function onClose() {
         return setEditForm(null);
       }
-    }, /*#__PURE__*/React.createElement(PatientPicker, {
+    }, /*#__PURE__*/React.createElement(PersonField, {
       label: "Klient",
-      value: editForm.patientName,
-      onChange: function onChange(v) {
-        return setEditForm(function (f) {
-          return _objectSpread(_objectSpread({}, f), {}, {
-            patientName: v
-          });
-        });
-      },
-      onSelect: function onSelect(p) {
-        return setEditForm(function (f) {
-          return _objectSpread(_objectSpread({}, f), {}, {
-            patientName: p.name,
-            phone: p.phone || f.phone,
-            address: p.address || f.address,
-            patientId: p.id,
-            email: patientFirstEmail(p),
-            source: f.source || sourceFromRentals(p)
-          });
-        });
-      },
-      patients: allClients || patients || []
-    }), /*#__PURE__*/React.createElement(Inp, {
+      f: editForm,
+      setF: setEditForm,
+      people: people,
+      own: personOwn(patients, cas),
+      allowNoName: !isNoName(cas),
+      extra: function extra(p, x) {
+        return {
+          source: x.source || sourceFromRentals(p)
+        };
+      }
+    }), isNoName(cas) && !String(editForm.patientName || "").trim() && /*#__PURE__*/React.createElement("div", {
+      style: {
+        fontSize: 12,
+        color: "#E05C5C",
+        margin: "-8px 0 14px"
+      }
+    }, "\u26A0\uFE0F Brak nazwiska. Mo\u017Cesz zostawi\u0107 puste i wpisa\u0107 p\xF3\u017Aniej."), /*#__PURE__*/React.createElement(Inp, {
       label: "Adres",
       value: editForm.address || "",
       onChange: function onChange(v) {
@@ -582,7 +573,7 @@ function NFZ(_ref) {
           });
         });
       },
-      patient: patOf(editForm)
+      patient: personCard(people, editForm, personOwn(patients, cas))
     }), /*#__PURE__*/React.createElement("div", {
       style: {
         display: "flex",
@@ -678,52 +669,68 @@ function NFZ(_ref) {
         justifyContent: "center"
       },
       onClick: function onClick() {
+        var _orig$patientId;
         var orig = cases.find(function (x) {
           return x.id === selId;
         });
-        var emailTyped = editForm.email,
-          efSave = _objectWithoutProperties(editForm, _excluded);
+        if (!orig) return;
+        var own = personOwn(patients, orig),
+          _personStrip = personStrip(editForm),
+          _e = _personStrip.email,
+          efRest = _objectWithoutProperties(_personStrip, _excluded_nfz);
+        if (!isNoName(orig) && !String(editForm.patientName || "").trim()) {
+          alert("Wpisz nazwisko.");
+          return;
+        }
+        if (personUnclear(people, editForm, own)) return;
+        var plan = personEditPlan(pS, orig, "nfz", people, editForm, Date.now() + 5);
+        var efSave = _objectSpread(_objectSpread({}, efRest), {}, {
+          patientName: String(editForm.patientName || "").trim(),
+          patientId: own ? own.id : (_orig$patientId = orig.patientId) !== null && _orig$patientId !== void 0 ? _orig$patientId : null
+        }, plan ? plan.rec : {});
+        if (plan) applyPerson(pS, plan, pSet);
         setNfzCases(function (cs) {
           return cs.map(function (x) {
             return x.id === selId ? _objectSpread(_objectSpread({}, x), efSave) : x;
           });
         });
-        emailToCard(editForm, emailTyped);
-        if (orig && orig.patientName !== editForm.patientName) {
-          setFinances(function (fs) {
-            return fs.map(function (f) {
-              return f.sourceId === "wozek-" + selId ? _objectSpread(_objectSpread({}, f), {}, {
-                description: "Wózek – " + editForm.patientName
-              }) : f;
-            });
-          });
-        }
-        var pending = syncContactOnSave({
+        rentalEmailToPatient(setPatients, efSave.patientId, efSave.patientName, personEmail(editForm, plan));
+        var pending = plan && !(own && plan.mode === "rename") ? [] : syncContactOnSave({
           kind: "nfz",
           id: selId,
-          patientId: editForm.patientId || null,
-          patientName: editForm.patientName,
+          patientId: efSave.patientId,
+          patientName: efSave.patientName,
           original: {
-            phone: (orig === null || orig === void 0 ? void 0 : orig.phone) || "",
-            address: (orig === null || orig === void 0 ? void 0 : orig.address) || ""
+            phone: orig.phone || "",
+            address: orig.address || ""
           },
           updated: {
             phone: editForm.phone || "",
             address: editForm.address || ""
           }
-        }, {
-          patients: patients,
+        }, _objectSpread(_objectSpread({}, personAfter(pS, plan)), {}, {
           setPatients: setPatients,
-          rentals: rentals,
           setRentals: setRentals,
-          nfzCases: nfzCases,
           setNfzCases: setNfzCases
-        });
+        }));
         if (pending.length) setContactSyncPending(pending);
         setEditForm(null);
         setToast("Zapisano zmiany");
       }
-    }, "Zapisz zmiany")), contactSyncPending && /*#__PURE__*/React.createElement(ContactSyncModal, {
+    }, "Zapisz zmiany")), fill && /*#__PURE__*/React.createElement(FillNameModal, {
+      rec: cas,
+      kind: "nfz",
+      S: pS,
+      set: pSet,
+      allClients: people,
+      onClose: function onClose() {
+        return setFill(false);
+      },
+      onDone: function onDone() {
+        setFill(false);
+        setToast("Nazwisko uzupełnione");
+      }
+    }), contactSyncPending && /*#__PURE__*/React.createElement(ContactSyncModal, {
       items: contactSyncPending,
       onClose: function onClose() {
         return setContactSyncPending(null);
@@ -886,14 +893,15 @@ function NFZ(_ref) {
         display: "flex",
         alignItems: "center",
         gap: 6,
-        marginBottom: 3
+        marginBottom: 3,
+        flexWrap: "wrap"
       }
     }, /*#__PURE__*/React.createElement("div", {
       style: {
         fontWeight: 700,
         fontSize: 15
       }
-    }, demo ? "Pacjent" : cas.patientName), cas.hasDisabilityCert && /*#__PURE__*/React.createElement(Badge, {
+    }, demo ? "Pacjent" : cas.patientName), isNoName(cas) && /*#__PURE__*/React.createElement(NoNameBadge, null), cas.hasDisabilityCert && /*#__PURE__*/React.createElement(Badge, {
       color: "#7C6AF4"
     }, "\uD83E\uDEAA Orzeczenie")), /*#__PURE__*/React.createElement("div", {
       style: {
@@ -958,29 +966,21 @@ function NFZ(_ref) {
     onClose: function onClose() {
       return setShowAdd(false);
     }
-  }, /*#__PURE__*/React.createElement(PatientPicker, {
+  }, form.noName !== true && /*#__PURE__*/React.createElement(PersonField, {
     label: "Klient *",
-    value: form.patientName,
-    onChange: function onChange(v) {
-      return setForm(function (f) {
-        return _objectSpread(_objectSpread({}, f), {}, {
-          patientName: v
-        });
-      });
-    },
-    onSelect: function onSelect(p) {
-      return setForm(function (f) {
-        return _objectSpread(_objectSpread({}, f), {}, {
-          patientName: p.name,
-          phone: p.phone || f.phone,
-          address: p.address || f.address,
-          patientId: p.id,
-          email: patientFirstEmail(p),
-          source: f.source || sourceFromRentals(p)
-        });
-      });
-    },
-    patients: allClients || patients || []
+    f: form,
+    setF: setForm,
+    people: people,
+    allowNoName: true,
+    extra: function extra(p, x) {
+      return {
+        source: x.source || sourceFromRentals(p)
+      };
+    }
+  }), /*#__PURE__*/React.createElement(NoNameToggle, {
+    f: form,
+    setF: setForm,
+    S: pS
   }), /*#__PURE__*/React.createElement(Inp, {
     label: "Adres",
     value: form.address,
@@ -1012,7 +1012,7 @@ function NFZ(_ref) {
         });
       });
     },
-    patient: patOf(form)
+    patient: personCard(people, form)
   }), /*#__PURE__*/React.createElement("div", {
     style: {
       display: "flex",
@@ -1103,43 +1103,24 @@ function NFZ(_ref) {
     },
     rows: 2
   }), /*#__PURE__*/React.createElement(Btn, {
-    disabled: !form.patientName,
+    disabled: !form.patientName && !form.noName,
     style: {
       width: "100%",
       justifyContent: "center"
     },
     onClick: function onClick() {
-      if (!form.patientName) return;
-      var emailTyped = form.email,
-        formSave = _objectWithoutProperties(form, _excluded2);
+      if (personUnclear(people, form)) return;
+      var plan = personPlan(pS, null, personD(people, form), Date.now() + 1, "nfz"),
+        _personStrip2 = personStrip(form),
+        emailTyped = _personStrip2.email,
+        formSave = _objectWithoutProperties(_personStrip2, _excluded2_nfz);
+      applyPerson(pS, plan, pSet);
+      rentalEmailToPatient(setPatients, plan.cardId, plan.name, emailTyped);
       setNfzCases(function (cs) {
-        return [_objectSpread(_objectSpread({}, formSave), {}, {
+        return [_objectSpread(_objectSpread(_objectSpread({}, formSave), plan.rec), {}, {
           id: Date.now()
         })].concat(_toConsumableArray(cs || []));
       });
-      if (setPatients && !patOf(form)) {
-        var em = String(emailTyped || "").trim();
-        setPatients(function (ps) {
-          return [].concat(_toConsumableArray(ps || []), [_objectSpread(_objectSpread({
-            id: Date.now() + 1,
-            name: form.patientName,
-            phone: form.phone || "",
-            address: form.address || ""
-          }, em ? {
-            emails: [{
-              id: Date.now() + 3,
-              address: em,
-              label: ""
-            }],
-            email: em
-          } : {}), {}, {
-            diagnosis: "",
-            notes: "",
-            defaultPrice: "",
-            birthday: ""
-          })]);
-        });
-      } else emailToCard(form, emailTyped);
       setForm(emptyNFZ());
       setShowAdd(false);
       setToast("Dodano");

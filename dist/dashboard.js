@@ -1,6 +1,9 @@
 // Plik wygenerowany z js/dashboard.js przez build.py - nie edytowac recznie.
 "use strict";
 
+var _excluded_dashboard = ["phone", "address", "email"];
+function _objectWithoutProperties(e, t) { if (null == e) return {}; var o, r, i = _objectWithoutPropertiesLoose(e, t); if (Object.getOwnPropertySymbols) { var n = Object.getOwnPropertySymbols(e); for (r = 0; r < n.length; r++) o = n[r], -1 === t.indexOf(o) && {}.propertyIsEnumerable.call(e, o) && (i[o] = e[o]); } return i; }
+function _objectWithoutPropertiesLoose(r, e) { if (null == r) return {}; var t = {}; for (var n in r) if ({}.hasOwnProperty.call(r, n)) { if (-1 !== e.indexOf(n)) continue; t[n] = r[n]; } return t; }
 function _slicedToArray(r, e) { return _arrayWithHoles(r) || _iterableToArrayLimit(r, e) || _unsupportedIterableToArray(r, e) || _nonIterableRest(); }
 function _nonIterableRest() { throw new TypeError("Invalid attempt to destructure non-iterable instance.\nIn order to be iterable, non-array objects must have a [Symbol.iterator]() method."); }
 function _iterableToArrayLimit(r, l) { var t = null == r ? null : "undefined" != typeof Symbol && r[Symbol.iterator] || r["@@iterator"]; if (null != t) { var e, n, i, u, a = [], f = !0, o = !1; try { if (i = (t = t.call(r)).next, 0 === l) { if (Object(t) !== t) return; f = !1; } else for (; !(f = (e = i.call(t)).done) && (a.push(e.value), a.length !== l); f = !0); } catch (r) { o = !0, n = r; } finally { try { if (!f && null != t["return"] && (u = t["return"](), Object(u) !== u)) return; } finally { if (o) throw n; } } return a; } }
@@ -2128,10 +2131,12 @@ function Dashboard(_ref3) {
     finances = _ref3.finances,
     setFinances = _ref3.setFinances,
     patients = _ref3.patients,
+    setPatients = _ref3.setPatients,
     allClients = _ref3.allClients,
     goToRental = _ref3.goToRental,
     onAddRental = _ref3.onAddRental,
     nfzCases = _ref3.nfzCases,
+    setNfzCases = _ref3.setNfzCases,
     goToWozki = _ref3.goToWozki,
     goToPatient = _ref3.goToPatient,
     todos = _ref3.todos,
@@ -2365,13 +2370,33 @@ function Dashboard(_ref3) {
       return fs;
     });
   };
+  var people = allClients || patients || [];
   var saveNew = function saveNew() {
     if (!vf.patientName || negativeAmount(vf.price)) return;
-    var pat = pickPatient(patients, vf.patientId, vf.patientName);
-    var nv = _objectSpread(_objectSpread({}, vf), {}, {
-      id: Date.now(),
-      price: +vf.price,
-      patientId: (pat === null || pat === void 0 ? void 0 : pat.id) || null
+    if (personUnclear(people, vf)) return;
+    var vid = Date.now(),
+      S = {
+        patients: patients,
+        rentals: rentals,
+        visits: visits,
+        nfzCases: nfzCases,
+        finances: finances
+      },
+      plan = personPlan(S, null, personD(people, vf), vid + 1, "visit"); // nowa osoba: karta powstaje sama
+    var _personStrip = personStrip(vf),
+      phone = _personStrip.phone,
+      address = _personStrip.address,
+      email = _personStrip.email,
+      form = _objectWithoutProperties(_personStrip, _excluded_dashboard); // wizyta nie ma własnego telefonu ani adresu, bierze je z karty
+    var nv = _objectSpread(_objectSpread({}, form), {}, {
+      id: vid,
+      price: +vf.price
+    }, plan.rec);
+    applyPerson(S, plan, {
+      patients: setPatients,
+      rentals: setRentals,
+      visits: setVisits,
+      nfzCases: setNfzCases
     });
     setVisits(function (vs) {
       return [].concat(_toConsumableArray(vs), [nv]);
@@ -2445,31 +2470,35 @@ function Dashboard(_ref3) {
       goToPatient(c.id);
       return;
     }
-    var r = rentals.find(function (x) {
-      return x.patientName === c.name;
-    });
+    var K = personKeyer(patients),
+      his = function his(x) {
+        return x.patientName === c.name && K.cardOf(x) == null;
+      };
+    var r = rentals.find(his);
     if (r) {
       goToRental(r.id);
       return;
     }
-    var cas = (nfzCases || []).find(function (x) {
-      return x.patientName === c.name;
-    });
+    var cas = (nfzCases || []).find(his);
     if (cas) goToWozki(cas.id);
   };
   var searchResults = useMemo(function () {
     var q = (searchQ || "").trim().toLowerCase();
     if (q.length < 2) return null;
     var res = [];
-    var patByName = Object.fromEntries((allClients || patients || []).map(function (p) {
-      return [p.name, p];
-    }));
+    var K = personKeyer(patients),
+      cards = new Map((patients || []).map(function (p) {
+        return [p.id, p];
+      })),
+      patOfVisit = function patOfVisit(v) {
+        return cards.get(K.cardOf(v)) || {};
+      };
     // wizyty
     visits.filter(function (v) {
-      var pat = patByName[v.patientName] || {};
+      var pat = patOfVisit(v);
       return (v.patientName || "").toLowerCase().includes(q) || (v.notes || "").toLowerCase().includes(q) || (v.type || "").toLowerCase().includes(q) || (pat.phone || "").replace(/\s/g, "").includes(q.replace(/\s/g, ""));
     }).slice(0, 5).forEach(function (v) {
-      var pat = patByName[v.patientName] || {};
+      var pat = patOfVisit(v);
       res.push({
         kind: "visit",
         label: "Wizyta",
@@ -3347,26 +3376,17 @@ function Dashboard(_ref3) {
     onClose: function onClose() {
       return setShowAdd(false);
     }
-  }, /*#__PURE__*/React.createElement(PatientPicker, {
+  }, /*#__PURE__*/React.createElement(PersonField, {
     label: "Pacjent *",
-    value: vf.patientName,
-    onChange: function onChange(v) {
-      return setVf(function (f) {
-        return _objectSpread(_objectSpread({}, f), {}, {
-          patientName: v
-        });
-      });
-    },
-    onSelect: function onSelect(p) {
-      return setVf(function (f) {
-        return _objectSpread(_objectSpread({}, f), {}, {
-          patientName: p.name,
-          patientId: p.id,
-          price: p.defaultPrice ? String(p.defaultPrice) : f.price
-        });
-      });
-    },
-    patients: allClients || patients
+    f: vf,
+    setF: setVf,
+    people: people,
+    allowNoName: true,
+    extra: function extra(p, x) {
+      return {
+        price: p.defaultPrice ? String(p.defaultPrice) : x.price
+      };
+    }
   }), /*#__PURE__*/React.createElement(Inp, {
     label: "Data",
     value: vf.date,
@@ -3628,7 +3648,11 @@ function Dashboard(_ref3) {
       marginBottom: 8
     },
     onClick: function onClick() {
-      setVf(visitCopy(editV));
+      setVf(_objectSpread(_objectSpread({}, visitCopy(editV)), {}, {
+        pickedId: personInit(patients, _objectSpread(_objectSpread({}, editV), {}, {
+          noName: undefined
+        })).pickedId
+      }));
       setEditV(null);
       setShowAdd(true);
     }

@@ -89,178 +89,14 @@ function EmailInp(_ref) {
     }
   }, "W karcie pacjenta jest jeszcze ", more, " ", more === 1 ? "inny adres" : "innych adresów", "."));
 }
-// Przełącznik w nowym wypożyczeniu: nazwiska jeszcze nie ma, będzie uzupełnione później.
-function NoNameToggle(_ref2) {
-  var on = _ref2.on,
-    onChange = _ref2.onChange,
-    preview = _ref2.preview;
-  var dk = useContext(DarkCtx);
-  return /*#__PURE__*/React.createElement("div", {
-    style: {
-      marginBottom: 14
-    }
-  }, /*#__PURE__*/React.createElement("button", {
-    type: "button",
-    role: "checkbox",
-    "aria-checked": !!on,
-    onClick: function onClick() {
-      return onChange(!on);
-    },
-    style: {
-      width: "100%",
-      display: "flex",
-      alignItems: "center",
-      gap: 10,
-      padding: "12px 14px",
-      borderRadius: 12,
-      border: "2px solid ".concat(on ? "#E05C5C" : dk ? "#2A3A56" : "#D9E2F0"),
-      background: on ? dk ? "#3A1F26" : "#FDECEC" : dk ? "#111826" : "#fff",
-      cursor: "pointer",
-      fontFamily: "inherit",
-      textAlign: "left"
-    }
-  }, /*#__PURE__*/React.createElement("span", {
-    style: {
-      width: 22,
-      height: 22,
-      borderRadius: 6,
-      flexShrink: 0,
-      display: "flex",
-      alignItems: "center",
-      justifyContent: "center",
-      border: "2px solid ".concat(on ? "#E05C5C" : "#7A8FA6"),
-      background: on ? "#E05C5C" : "transparent"
-    }
-  }, on && /*#__PURE__*/React.createElement(Ico, {
-    d: I.chk,
-    s: 14,
-    c: "#fff"
-  })), /*#__PURE__*/React.createElement("span", {
-    style: {
-      fontSize: 14,
-      fontWeight: 600,
-      color: dk ? "#E8F5F5" : "#1C2B3A"
-    }
-  }, "Nie znam jeszcze nazwiska, uzupe\u0142ni\u0119 p\xF3\u017Aniej")), on && /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: 12,
-      color: "#7A8FA6",
-      marginTop: 6,
-      lineHeight: 1.5
-    }
-  }, "Na li\u015Bcie i w kalendarzu b\u0119dzie: ", /*#__PURE__*/React.createElement("b", null, preview)));
-}
-// Nazwisko dopisywane do wypożyczenia bez nazwiska. Gdy taka osoba jest już w Pacjentach, pyta, czy to ona (imiennicy się nie pomieszają).
-// f: {patientName,pickedId,samePerson,phone,address,email}
-var personTwin = function personTwin(patients, f) {
-  return f.pickedId != null ? null : (patients || []).find(function (p) {
-    return p && !isNoName(p) && p.name.trim().toLowerCase() === String(f.patientName || "").trim().toLowerCase();
-  }) || null;
-};
-var personPicked = function personPicked(patients, f) {
-  var _id;
-  return f.pickedId != null ? f.pickedId : f.samePerson === true ? (_id = (personTwin(patients, f) || {}).id) !== null && _id !== void 0 ? _id : null : null;
-};
-function PersonField(_ref3) {
-  var f = _ref3.f,
-    setF = _ref3.setF,
-    patients = _ref3.patients,
-    allClients = _ref3.allClients;
-  var dk = useContext(DarkCtx);
-  var twin = personTwin(patients, f);
-  return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(PatientPicker, {
-    label: "Imi\u0119 i nazwisko",
-    value: f.patientName,
-    onChange: function onChange(v) {
-      return setF(function (x) {
-        return _objectSpread(_objectSpread({}, x), {}, {
-          patientName: v,
-          pickedId: null,
-          samePerson: undefined
-        });
-      });
-    },
-    onSelect: function onSelect(p) {
-      return setF(function (x) {
-        return _objectSpread(_objectSpread({}, x), {}, {
-          patientName: p.name,
-          pickedId: (patients || []).some(function (q) {
-            return q.id === p.id;
-          }) ? p.id : null,
-          samePerson: undefined,
-          phone: x.phone || p.phone || "",
-          address: x.address || p.address || "",
-          email: x.email || patientFirstEmail(p)
-        });
-      });
-    },
-    patients: (allClients || patients || []).filter(function (p) {
-      return !isNoName(p);
-    })
-  }), twin && /*#__PURE__*/React.createElement("div", {
-    style: {
-      background: dk ? "#1A2840" : "#FFF7ED",
-      border: "1.5px solid #F4A261",
-      borderRadius: 12,
-      padding: "12px 14px",
-      marginBottom: 14
-    }
-  }, /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: 13,
-      marginBottom: 8,
-      color: dk ? "#E8F5F5" : "#1C2B3A"
-    }
-  }, "W Pacjentach jest ju\u017C ", /*#__PURE__*/React.createElement("b", null, twin.name), twin.phone || twin.address ? " (" + [twin.phone, twin.address].filter(Boolean).join(", ") + ")" : "", ". To ta sama osoba?"), /*#__PURE__*/React.createElement("div", {
-    style: {
-      display: "flex",
-      gap: 8
-    }
-  }, [{
-    v: true,
-    l: "Tak, ta sama"
-  }, {
-    v: false,
-    l: "Nie, ktoś inny"
-  }].map(function (o) {
-    return /*#__PURE__*/React.createElement("button", {
-      type: "button",
-      key: String(o.v),
-      onClick: function onClick() {
-        return setF(function (x) {
-          return _objectSpread(_objectSpread({}, x), {}, {
-            samePerson: o.v
-          });
-        });
-      },
-      style: {
-        flex: 1,
-        padding: "9px 8px",
-        borderRadius: 10,
-        border: "2px solid ".concat(f.samePerson === o.v ? "#3E6FB0" : "#D9E2F0"),
-        background: f.samePerson === o.v ? "#E1E9F5" : "#fff",
-        color: f.samePerson === o.v ? "#3E6FB0" : "#5A6F86",
-        fontWeight: 600,
-        fontSize: 13,
-        cursor: "pointer",
-        fontFamily: "inherit"
-      }
-    }, o.l);
-  }))));
-}
-var personUnclear = function personUnclear(patients, f) {
-  if (!personTwin(patients, f) || f.samePerson !== undefined) return false;
-  alert("Zaznacz pod nazwiskiem, czy to ta sama osoba, która jest już w Pacjentach.");
-  return true;
-};
-function PaymentForm(_ref4) {
-  var rentalId = _ref4.rentalId,
-    rentalAmount = _ref4.rentalAmount,
-    amountPaid = _ref4.amountPaid,
-    patientName = _ref4.patientName,
-    equipment = _ref4.equipment,
-    setRentals = _ref4.setRentals,
-    setFinances = _ref4.setFinances;
+function PaymentForm(_ref2) {
+  var rentalId = _ref2.rentalId,
+    rentalAmount = _ref2.rentalAmount,
+    amountPaid = _ref2.amountPaid,
+    patientName = _ref2.patientName,
+    equipment = _ref2.equipment,
+    setRentals = _ref2.setRentals,
+    setFinances = _ref2.setFinances;
   var _useState = useState(""),
     _useState2 = _slicedToArray(_useState, 2),
     amt = _useState2[0],
@@ -371,11 +207,11 @@ function PaymentForm(_ref4) {
 }
 
 // Ustawienia szyny CPM (udo / podudzie, cm) przy wypożyczeniu: szybki zapis na miejscu, wpis trafia do historii pacjenta
-function RentalCpmCard(_ref5) {
-  var r = _ref5.r,
-    rentals = _ref5.rentals,
-    patients = _ref5.patients,
-    setRentals = _ref5.setRentals;
+function RentalCpmCard(_ref3) {
+  var r = _ref3.r,
+    rentals = _ref3.rentals,
+    patients = _ref3.patients,
+    setRentals = _ref3.setRentals;
   var demo = useDemo();
   var _useState5 = useState(false),
     _useState6 = _slicedToArray(_useState5, 2),
@@ -387,14 +223,11 @@ function RentalCpmCard(_ref5) {
     setVal = _useState8[1];
   var saved = cpmHas(r.cpm) ? r.cpm : null;
   if (!saved && !cpmApplies(r.equipment)) return null;
-  var pt = (patients || []).find(function (p) {
-    return p.id === r.patientId;
-  }) || (patients || []).find(function (p) {
-    return p.name === r.patientName;
-  }) || {
-    id: r.patientId,
-    name: r.patientName
-  };
+  var pt = personCardOf(patients, r) || {
+      id: r.patientId,
+      name: r.patientName
+    },
+    cardIds = personKeyer(patients).ids;
   var start = function start() {
     setVal(saved ? {
       brand: saved.brand,
@@ -458,7 +291,7 @@ function RentalCpmCard(_ref5) {
     value: val,
     onChange: setVal,
     autoBrand: cpmBrandOf(r.equipment),
-    entries: cpmEntries(pt, rentals, r.id)
+    entries: cpmEntries(pt, rentals, r.id, cardIds)
   }), /*#__PURE__*/React.createElement("div", {
     style: {
       display: "flex",
@@ -481,10 +314,10 @@ function RentalCpmCard(_ref5) {
     }
   }, "Anuluj"))));
 }
-function HistoryFill(_ref6) {
-  var r = _ref6.r,
-    setRentals = _ref6.setRentals,
-    setFinances = _ref6.setFinances;
+function HistoryFill(_ref4) {
+  var r = _ref4.r,
+    setRentals = _ref4.setRentals,
+    setFinances = _ref4.setFinances;
   var cm = todayLocal().slice(0, 7);
   // Generate all months from startDate month to current month
   var months = [];
@@ -746,11 +579,11 @@ function HistoryFill(_ref6) {
     return checked[x.month];
   }).length, " mies.)"));
 }
-function CycleRow(_ref7) {
-  var r = _ref7.r,
-    cycle = _ref7.cycle,
-    setRentals = _ref7.setRentals,
-    setFinances = _ref7.setFinances;
+function CycleRow(_ref5) {
+  var r = _ref5.r,
+    cycle = _ref5.cycle,
+    setRentals = _ref5.setRentals,
+    setFinances = _ref5.setFinances;
   var demo = useDemo();
   var key = cycle.dueDate || cycle.month;
   var _useState13 = useState(String(cycle.amount || "")),
@@ -1459,9 +1292,9 @@ function CycleRow(_ref7) {
     }
   }, "Anuluj")), noteUi, dateEditUi, smallActions, confirmDelUi);
 }
-function RCard(_ref8) {
-  var r = _ref8.r,
-    onClick = _ref8.onClick;
+function RCard(_ref6) {
+  var r = _ref6.r,
+    onClick = _ref6.onClick;
   var demo = useDemo();
   var mctx = useContext(MachinesCtx);
   var card = r.machineId && mctx ? (mctx.machines || []).find(function (m) {
@@ -1630,29 +1463,29 @@ function RCard(_ref8) {
     }
   }, "\uD83D\uDCDD ", maskText(demo, r.notes))));
 }
-function Rentals(_ref9) {
-  var rentals = _ref9.rentals,
-    setRentals = _ref9.setRentals,
-    finances = _ref9.finances,
-    setFinances = _ref9.setFinances,
-    patients = _ref9.patients,
-    setPatients = _ref9.setPatients,
-    visits = _ref9.visits,
-    setVisits = _ref9.setVisits,
-    nfzCases = _ref9.nfzCases,
-    setNfzCases = _ref9.setNfzCases,
-    allClients = _ref9.allClients,
-    initialDetail = _ref9.initialDetail,
-    onDetailClosed = _ref9.onDetailClosed,
-    backLabel = _ref9.backLabel,
-    initialAddDate = _ref9.initialAddDate,
-    onAddDateHandled = _ref9.onAddDateHandled,
-    rentalsView = _ref9.rentalsView,
-    setRentalsView = _ref9.setRentalsView,
-    stock = _ref9.stock,
-    setStock = _ref9.setStock,
-    settings = _ref9.settings,
-    desk = _ref9.desk;
+function Rentals(_ref7) {
+  var rentals = _ref7.rentals,
+    setRentals = _ref7.setRentals,
+    finances = _ref7.finances,
+    setFinances = _ref7.setFinances,
+    patients = _ref7.patients,
+    setPatients = _ref7.setPatients,
+    visits = _ref7.visits,
+    setVisits = _ref7.setVisits,
+    nfzCases = _ref7.nfzCases,
+    setNfzCases = _ref7.setNfzCases,
+    allClients = _ref7.allClients,
+    initialDetail = _ref7.initialDetail,
+    onDetailClosed = _ref7.onDetailClosed,
+    backLabel = _ref7.backLabel,
+    initialAddDate = _ref7.initialAddDate,
+    onAddDateHandled = _ref7.onAddDateHandled,
+    rentalsView = _ref7.rentalsView,
+    setRentalsView = _ref7.setRentalsView,
+    stock = _ref7.stock,
+    setStock = _ref7.setStock,
+    settings = _ref7.settings,
+    desk = _ref7.desk;
   var dk = useContext(DarkCtx);
   var demo = useDemo();
   var mctx = useContext(MachinesCtx);
@@ -1667,20 +1500,25 @@ function Rentals(_ref9) {
     _useState32 = _slicedToArray(_useState31, 2),
     showEdit = _useState32[0],
     setShowEdit = _useState32[1];
-  var _useState33 = useState(null),
+  var _useState33 = useState(false),
     _useState34 = _slicedToArray(_useState33, 2),
     fill = _useState34[0],
     setFill = _useState34[1]; // okno „Uzupełnij nazwisko”
-  var runPlan = function runPlan(pl) {
-    setPatients(pl.patients);
-    setRentals(pl.rentals);
-    if (setVisits) setVisits(pl.visits);
-    if (setNfzCases) setNfzCases(pl.nfzCases);
-    setFinances(pl.finances);
-  };
-  var newTempName = function newTempName(f) {
-    return tempPersonName(f.address, f.phone, takenNames(patients, rentals, nfzCases));
-  };
+  var pS = {
+      patients: patients,
+      rentals: rentals,
+      visits: visits,
+      nfzCases: nfzCases,
+      finances: finances
+    },
+    pSet = {
+      patients: setPatients,
+      rentals: setRentals,
+      visits: setVisits,
+      nfzCases: setNfzCases,
+      finances: setFinances
+    }; // dla personPlan i applyPerson
+  var people = allClients || patients || [];
   var _useState35 = useState(null),
     _useState36 = _slicedToArray(_useState35, 2),
     detail = _useState36[0],
@@ -1898,17 +1736,9 @@ function Rentals(_ref9) {
       small: true,
       variant: "secondary",
       onClick: function onClick() {
-        setEf(_objectSpread(_objectSpread(_objectSpread({}, r), isNoName(r) ? {
-          patientName: "",
-          pickedId: null
-        } : {}), {}, {
+        setEf(_objectSpread(_objectSpread(_objectSpread({}, r), personInit(patients, r)), {}, {
           amount: String(r.amount),
-          amountPaid: String(+r.amountPaid || 0),
-          email: patientFirstEmail((patients || []).find(function (p) {
-            return p.id === r.patientId && !isXXX(p.name);
-          }) || (patients || []).find(function (p) {
-            return p.name === r.patientName && !isXXX(p.name);
-          }))
+          amountPaid: String(+r.amountPaid || 0)
         }));
         setShowEdit(true);
       }
@@ -1922,38 +1752,11 @@ function Rentals(_ref9) {
         fontSize: 16,
         marginBottom: 12
       }
-    }, demo ? "Pacjent" : r.patientName), isNoName(r) && /*#__PURE__*/React.createElement("div", {
-      style: {
-        display: "flex",
-        justifyContent: "space-between",
-        alignItems: "center",
-        gap: 10,
-        flexWrap: "wrap",
-        background: dk ? "#3A1F26" : "#FDECEC",
-        borderRadius: 12,
-        padding: "10px 12px",
-        marginBottom: 12
-      }
-    }, /*#__PURE__*/React.createElement("span", {
-      style: {
-        fontSize: 13,
-        fontWeight: 600,
-        color: "#E05C5C"
-      }
-    }, "\u26A0\uFE0F Brak nazwiska"), /*#__PURE__*/React.createElement(Btn, {
-      small: true,
+    }, demo ? "Pacjent" : r.patientName), isNoName(r) && /*#__PURE__*/React.createElement(NoNameStrip, {
       onClick: function onClick() {
-        return setFill({
-          patientName: "",
-          pickedId: null,
-          phone: r.phone || "",
-          address: r.address || "",
-          email: patientFirstEmail((patients || []).find(function (p) {
-            return p.id === r.patientId && !isXXX(p.name);
-          }))
-        });
+        return setFill(true);
       }
-    }, "Uzupe\u0142nij nazwisko")), /*#__PURE__*/React.createElement("div", {
+    }), /*#__PURE__*/React.createElement("div", {
       style: {
         display: "flex",
         justifyContent: "space-between",
@@ -3395,80 +3198,20 @@ function Rentals(_ref9) {
       onClick: function onClick() {
         return setConfirmDel(true);
       }
-    }, "\uD83D\uDDD1\uFE0F Usu\u0144 wypo\u017Cyczenie"))), fill && /*#__PURE__*/React.createElement(Modal, {
-      title: "Uzupe\u0142nij nazwisko",
+    }, "\uD83D\uDDD1\uFE0F Usu\u0144 wypo\u017Cyczenie"))), fill && /*#__PURE__*/React.createElement(FillNameModal, {
+      rec: r,
+      kind: "rental",
+      S: pS,
+      set: pSet,
+      allClients: people,
       onClose: function onClose() {
-        return setFill(null);
-      }
-    }, /*#__PURE__*/React.createElement(PersonField, {
-      f: fill,
-      setF: setFill,
-      patients: patients,
-      allClients: allClients
-    }), /*#__PURE__*/React.createElement(Inp, {
-      label: "Telefon",
-      value: fill.phone,
-      onChange: function onChange(v) {
-        return setFill(function (f) {
-          return _objectSpread(_objectSpread({}, f), {}, {
-            phone: v
-          });
-        });
+        return setFill(false);
       },
-      type: "tel"
-    }), /*#__PURE__*/React.createElement(EmailInp, {
-      value: fill.email,
-      onChange: function onChange(v) {
-        return setFill(function (f) {
-          return _objectSpread(_objectSpread({}, f), {}, {
-            email: v
-          });
-        });
-      },
-      patient: null
-    }), /*#__PURE__*/React.createElement(Inp, {
-      label: "Adres",
-      value: fill.address,
-      onChange: function onChange(v) {
-        return setFill(function (f) {
-          return _objectSpread(_objectSpread({}, f), {}, {
-            address: v
-          });
-        });
-      }
-    }), /*#__PURE__*/React.createElement("div", {
-      style: {
-        fontSize: 12,
-        color: "#7A8FA6",
-        marginBottom: 14,
-        lineHeight: 1.5
-      }
-    }, "Te dane zapisz\u0105 si\u0119 w tym wypo\u017Cyczeniu i same trafi\u0105 na kart\u0119 tej osoby w Pacjentach."), /*#__PURE__*/React.createElement(Btn, {
-      disabled: !String(fill.patientName || "").trim() || isXXX(fill.patientName),
-      style: {
-        width: "100%",
-        justifyContent: "center"
-      },
-      onClick: function onClick() {
-        if (personUnclear(patients, fill)) return;
-        var pl = personPlan({
-          patients: patients,
-          rentals: rentals,
-          visits: visits,
-          nfzCases: nfzCases
-        }, r.id, {
-          name: fill.patientName,
-          pickedId: personPicked(patients, fill),
-          phone: fill.phone,
-          address: fill.address
-        }, Date.now());
-        if (!pl) return;
-        runPlan(pl);
-        rentalEmailToPatient(setPatients, pl.cardId, pl.name, fill.email);
-        setFill(null);
+      onDone: function onDone() {
+        setFill(false);
         setToast("Nazwisko uzupełnione");
       }
-    }, "Zapisz")), showEdit && ef && /*#__PURE__*/React.createElement(Modal, {
+    }), showEdit && ef && /*#__PURE__*/React.createElement(Modal, {
       title: "Edytuj wypo\u017Cyczenie",
       onClose: function onClose() {
         return setShowEdit(false);
@@ -3514,40 +3257,20 @@ function Rentals(_ref9) {
       eq: ef.equipment,
       machineId: ef.machineId,
       stock: stock
-    }), isNoName(r) ? /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(PersonField, {
+    }), /*#__PURE__*/React.createElement(PersonField, {
+      label: "Pacjent",
       f: ef,
       setF: setEf,
-      patients: patients,
-      allClients: allClients
-    }), !String(ef.patientName || "").trim() && /*#__PURE__*/React.createElement("div", {
+      people: people,
+      own: personOwn(patients, r),
+      allowNoName: !isNoName(r)
+    }), isNoName(r) && !String(ef.patientName || "").trim() && /*#__PURE__*/React.createElement("div", {
       style: {
         fontSize: 12,
         color: "#E05C5C",
         margin: "-8px 0 14px"
       }
-    }, "\u26A0\uFE0F Brak nazwiska. Mo\u017Cesz zostawi\u0107 puste i wpisa\u0107 p\xF3\u017Aniej.")) : /*#__PURE__*/React.createElement(PatientPicker, {
-      label: "Pacjent",
-      value: ef.patientName,
-      onChange: function onChange(v) {
-        return setEf(function (f) {
-          return _objectSpread(_objectSpread({}, f), {}, {
-            patientName: v
-          });
-        });
-      },
-      onSelect: function onSelect(p) {
-        return setEf(function (f) {
-          return _objectSpread(_objectSpread({}, f), {}, {
-            patientName: p.name,
-            phone: p.phone,
-            address: p.address,
-            patientId: p.id,
-            email: patientFirstEmail(p)
-          });
-        });
-      },
-      patients: allClients || patients
-    }), /*#__PURE__*/React.createElement(Inp, {
+    }, "\u26A0\uFE0F Brak nazwiska. Mo\u017Cesz zostawi\u0107 puste i wpisa\u0107 p\xF3\u017Aniej."), /*#__PURE__*/React.createElement(Inp, {
       label: "Telefon",
       value: ef.phone || "",
       onChange: function onChange(v) {
@@ -3567,11 +3290,7 @@ function Rentals(_ref9) {
           });
         });
       },
-      patient: (patients || []).find(function (p) {
-        return p.id === ef.patientId;
-      }) || (patients || []).find(function (p) {
-        return p.name === ef.patientName;
-      })
+      patient: personCard(people, ef, personOwn(patients, r))
     }), /*#__PURE__*/React.createElement(Inp, {
       label: "Adres",
       value: ef.address || "",
@@ -3856,6 +3575,7 @@ function Rentals(_ref9) {
         justifyContent: "center"
       },
       onClick: function onClick() {
+        var _cur$patientId;
         if (ef.endDate && ef.startDate && ef.endDate < ef.startDate) {
           alert("Data zakończenia jest wcześniejsza niż data rozpoczęcia — popraw datę.");
           return;
@@ -3863,10 +3583,13 @@ function Rentals(_ref9) {
         var cur = rentals.find(function (x) {
           return x.id === effectiveDetail;
         });
-        var noNm = isNoName(cur);
-        if (noNm && personUnclear(patients, ef)) return;
-        var raw = +ef.amount,
-          pat = noNm ? null : pickPatient(patients, ef.patientId, ef.patientName);
+        var own = personOwn(patients, cur),
+          raw = +ef.amount;
+        if (!isNoName(cur) && !String(ef.patientName || "").trim()) {
+          alert("Wpisz nazwisko.");
+          return;
+        }
+        if (personUnclear(people, ef, own)) return;
         var hasPayments = cur && (cur.payments || []).length > 0;
         if (negativeAmount(ef.amount, ef.transport, ef.renewable || hasPayments ? 0 : ef.amountPaid)) return;
         var newPaid = ef.renewable ? (cur === null || cur === void 0 ? void 0 : cur.amountPaid) || 0 : hasPayments ? cur.payments.reduce(function (t, q) {
@@ -3874,33 +3597,18 @@ function Rentals(_ref9) {
         }, 0) : Math.min(+(ef.amountPaid || 0), raw);
         // wpłata (i wpis w Finansach) powstaje tylko wtedy, gdy w polu "Zapłacono" wpisano nową kwotę
         var paidTyped = +(ef.amountPaid || 0) !== +((cur === null || cur === void 0 ? void 0 : cur.amountPaid) || 0);
-        // bez nazwiska albo nazwisko zmienione na osobę bez karty: karta powstaje (lub zmienia nazwę) sama, z danymi z tego wypożyczenia
-        var plan = cur && (noNm || !pat && String(ef.patientName || "").trim() && ef.patientName !== cur.patientName) ? personPlan({
-          patients: patients,
-          rentals: rentals,
-          visits: visits,
-          nfzCases: nfzCases
-        }, cur.id, {
-          name: ef.patientName,
-          pickedId: noNm ? personPicked(patients, ef) : null,
-          phone: ef.phone,
-          address: ef.address
-        }, Date.now() + 5) : null;
-        var patientId = plan ? plan.cardId : (pat === null || pat === void 0 ? void 0 : pat.id) || (ef.patientName === (cur === null || cur === void 0 ? void 0 : cur.patientName) ? ef.patientId : null) || null;
-        var u = _objectSpread(_objectSpread({}, ef), {}, {
+        // inna osoba, poprawione nazwisko albo nadal bez nazwiska: karty, opisy i pozostałe wpisy tej osoby zmieniają się razem
+        var plan = cur ? personEditPlan(pS, cur, "rental", people, ef, Date.now() + 5) : null;
+        var u = _objectSpread(_objectSpread(_objectSpread({}, personStrip(ef)), {}, {
+          patientName: String(ef.patientName || "").trim(),
           amount: raw,
           amountPaid: newPaid,
-          patientId: patientId,
+          patientId: own ? own.id : (_cur$patientId = cur === null || cur === void 0 ? void 0 : cur.patientId) !== null && _cur$patientId !== void 0 ? _cur$patientId : null
+        }, plan ? plan.rec : {}), {}, {
           machineId: whValidMachineId(machines, ef.equipment, ef.machineId)
         });
-        delete u.pickedId;
-        delete u.samePerson;
-        if (plan) {
-          u.patientName = plan.name;
-          u.noName = plan.noName;
-          runPlan(plan);
-        }
-        var emailTyped = u.email;
+        if (plan) applyPerson(pS, plan, pSet);
+        var emailTyped = personEmail(ef, plan);
         delete u.email; // e-mail idzie do karty pacjenta, nie do wypożyczenia
         if (cur && cur.transportPaid && !(+u.transport > 0)) {
           u.transportPaid = false;
@@ -3972,7 +3680,7 @@ function Rentals(_ref9) {
             return !(f.sourceId === "transport-" + effectiveDetail && !(+f.amount > 0));
           });
         });
-        var pending = plan ? [] : syncContactOnSave({
+        var pending = plan && !(own && plan.mode === "rename") ? [] : syncContactOnSave({
           kind: "rental",
           id: effectiveDetail,
           patientId: u.patientId,
@@ -3985,14 +3693,11 @@ function Rentals(_ref9) {
             phone: u.phone || "",
             address: u.address || ""
           }
-        }, {
-          patients: patients,
+        }, _objectSpread(_objectSpread({}, personAfter(pS, plan)), {}, {
           setPatients: setPatients,
-          rentals: rentals,
           setRentals: setRentals,
-          nfzCases: nfzCases,
           setNfzCases: setNfzCases
-        });
+        }));
         if (pending.length) setContactSyncPending(pending);
         setShowEdit(false);
         setToast("Zmiany zapisane");
@@ -4633,42 +4338,16 @@ function Rentals(_ref9) {
     eq: form.equipment,
     machineId: form.machineId,
     stock: stock
-  }), !form.noName && /*#__PURE__*/React.createElement(PatientPicker, {
+  }), form.noName !== true && /*#__PURE__*/React.createElement(PersonField, {
     label: "Pacjent *",
-    value: form.patientName,
-    onChange: function onChange(v) {
-      return setForm(function (f) {
-        return _objectSpread(_objectSpread({}, f), {}, {
-          patientName: v
-        });
-      });
-    },
-    onSelect: function onSelect(p) {
-      return setForm(function (f) {
-        return _objectSpread(_objectSpread({}, f), {}, {
-          patientName: p.name,
-          phone: p.phone,
-          address: p.address,
-          patientId: p.id,
-          email: patientFirstEmail(p)
-        });
-      });
-    },
-    patients: (allClients || patients || []).filter(function (p) {
-      return !isXXX(p.name);
-    })
+    f: form,
+    setF: setForm,
+    people: people,
+    allowNoName: true
   }), /*#__PURE__*/React.createElement(NoNameToggle, {
-    on: form.noName || isXXX(form.patientName),
-    onChange: function onChange(on) {
-      return setForm(function (f) {
-        return _objectSpread(_objectSpread({}, f), {}, {
-          noName: on,
-          patientName: "",
-          patientId: null
-        });
-      });
-    },
-    preview: newTempName(form)
+    f: form,
+    setF: setForm,
+    S: pS
   }), /*#__PURE__*/React.createElement(Inp, {
     label: "Telefon",
     value: form.phone,
@@ -4689,11 +4368,7 @@ function Rentals(_ref9) {
         });
       });
     },
-    patient: (patients || []).find(function (p) {
-      return p.id === form.patientId;
-    }) || (patients || []).find(function (p) {
-      return p.name === form.patientName;
-    })
+    patient: personCard(people, form)
   }), /*#__PURE__*/React.createElement(Inp, {
     label: "Adres",
     value: form.address,
@@ -4705,11 +4380,7 @@ function Rentals(_ref9) {
       });
     }
   }), cpmApplies(form.equipment) && function () {
-    var pt = (patients || []).find(function (p) {
-      return p.id === form.patientId;
-    }) || (patients || []).find(function (p) {
-      return p.name === form.patientName;
-    });
+    var pt = personCard(people, form);
     return /*#__PURE__*/React.createElement(CpmFields, {
       value: form.cpm,
       onChange: function onChange(c) {
@@ -4720,7 +4391,7 @@ function Rentals(_ref9) {
         });
       },
       autoBrand: cpmBrandOf(form.equipment),
-      entries: cpmEntries(pt, rentals)
+      entries: cpmEntries(pt, rentals, null, personKeyer(patients).ids)
     });
   }(), /*#__PURE__*/React.createElement("div", {
     style: {
@@ -5030,10 +4701,9 @@ function Rentals(_ref9) {
       var pid = Date.now(),
         rid = Date.now() + 1,
         paid = form.renewable ? 0 : +(form.amountPaid || 0);
-      var noNm = form.noName || isXXX(form.patientName); // bez nazwiska: zawsze osobna karta, nigdy szukanie po nazwie
-      var pat = noNm ? null : pickPatient(patients, form.patientId, form.patientName);
-      var pname = noNm ? newTempName(form) : form.patientName,
-        cardId = Date.now() + 2;
+      if (personUnclear(people, form)) return;
+      var plan = personPlan(pS, null, personD(people, form), Date.now() + 2),
+        pname = plan.name; // nowa osoba albo brak nazwiska: karta powstaje sama
       var firstCycle = form.renewable ? [{
         dueDate: form.startDate,
         month: form.startDate.slice(0, 7),
@@ -5042,13 +4712,11 @@ function Rentals(_ref9) {
         paidDate: null
       }] : [];
       var emailTyped = form.email;
-      var nr = _objectSpread(_objectSpread({}, form), {}, {
-        email: undefined,
-        patientName: pname,
-        noName: noNm ? pname : pat && isNoName(pat) ? pat.noName : undefined,
+      var nr = _objectSpread(_objectSpread(_objectSpread({}, personStrip(form)), {}, {
+        email: undefined
+      }, plan.rec), {}, {
         machineId: whValidMachineId(machines, form.equipment, form.machineId),
         id: rid,
-        patientId: (pat === null || pat === void 0 ? void 0 : pat.id) || (setPatients ? cardId : null),
         amount: +form.amount,
         amountPaid: paid,
         payments: paid > 0 ? [{
@@ -5063,6 +4731,8 @@ function Rentals(_ref9) {
         allDay: undefined,
         cpm: cpmFinal
       });
+      applyPerson(pS, plan, pSet);
+      rentalEmailToPatient(setPatients, plan.cardId, pname, emailTyped);
       setRentals(function (r) {
         return [nr].concat(_toConsumableArray(r));
       });
@@ -5077,32 +4747,6 @@ function Rentals(_ref9) {
           description: "Wypożyczenie – " + pname + " (" + form.equipment + ")"
         }].concat(_toConsumableArray(fs));
       });
-      if (setPatients && !pat) {
-        var em = String(emailTyped || "").trim();
-        setPatients(function (ps) {
-          return [].concat(_toConsumableArray(ps || []), [_objectSpread(_objectSpread(_objectSpread({
-            id: cardId,
-            name: pname
-          }, noNm ? {
-            noName: pname
-          } : {}), {}, {
-            phone: form.phone || "",
-            address: form.address || ""
-          }, em ? {
-            emails: [{
-              id: Date.now() + 3,
-              address: em,
-              label: ""
-            }],
-            email: em
-          } : {}), {}, {
-            diagnosis: "",
-            notes: "",
-            defaultPrice: "",
-            birthday: ""
-          })]);
-        });
-      } else if (pat) rentalEmailToPatient(setPatients, pat.id, pat.name, emailTyped);
       setShowAdd(false);
       setToast("Wypożyczenie dodane");
     }

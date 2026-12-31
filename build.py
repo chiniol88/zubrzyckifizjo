@@ -9,7 +9,7 @@ Po każdej zmianie w js/ trzeba uruchomić ten skrypt i zacommitować razem js/ 
 Kompilator: vendor/babel.min.js uruchamiany w JavaScriptCore (jsc, wbudowany w macOS) z tymi samymi ustawieniami,
 które Babel w przeglądarce stosował dotąd dla <script type="text/babel"> (presety react+env, te same wtyczki).
 """
-import hashlib, json, os, subprocess, sys, tempfile
+import hashlib, json, os, re, subprocess, sys, tempfile
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 JSC = "/System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc"
@@ -60,7 +60,6 @@ def main():
         bad += [n for n in MODULES if not os.path.exists(os.path.join(ROOT, "dist", n + ".js"))]
         if bad:
             print("dist/ NIEAKTUALNY (zmienione: %s) - uruchom: python3 build.py" % ", ".join(sorted(set(bad)))); sys.exit(1)
-        import re
         html = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         listed = re.findall(r'<script src="dist/([a-z0-9]+)\.js"></script>', html)
         if listed != MODULES:
@@ -91,7 +90,8 @@ def main():
     if missing:
         sys.exit("Brak wyniku kompilacji dla: %s - dist/ NIE zostal zmieniony" % missing)
     for n in MODULES:
-        body = got[n]
+        # Babel daje w kazdym pliku liste "_excluded" (przy {a, ...reszta}), a pliki maja wspolny zakres globalny: ostatni nadpisywalby pozostale
+        body = re.sub(r"\b(_excluded\d*)\b", r"\1_" + n, got[n])
         out = "// Plik wygenerowany z js/%s.js przez build.py - nie edytowac recznie.\n%s" % (n, body)
         open(os.path.join(ROOT, "dist", n + ".js"), "w", encoding="utf-8").write(out)
     json.dump(cur, open(mpath, "w", encoding="utf-8"), indent=1, sort_keys=True)

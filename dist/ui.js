@@ -2,6 +2,7 @@
 "use strict";
 
 function _typeof(o) { "@babel/helpers - typeof"; return _typeof = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function (o) { return typeof o; } : function (o) { return o && "function" == typeof Symbol && o.constructor === Symbol && o !== Symbol.prototype ? "symbol" : typeof o; }, _typeof(o); }
+var _excluded_ui = ["pickedId", "samePerson", "rename", "auto", "base"];
 function _classCallCheck(a, n) { if (!(a instanceof n)) throw new TypeError("Cannot call a class as a function"); }
 function _defineProperties(e, r) { for (var t = 0; t < r.length; t++) { var o = r[t]; o.enumerable = o.enumerable || !1, o.configurable = !0, "value" in o && (o.writable = !0), Object.defineProperty(e, _toPropertyKey(o.key), o); } }
 function _createClass(e, r, t) { return r && _defineProperties(e.prototype, r), t && _defineProperties(e, t), Object.defineProperty(e, "prototype", { writable: !1 }), e; }
@@ -12,6 +13,12 @@ function _isNativeReflectConstruct() { try { var t = !Boolean.prototype.valueOf.
 function _getPrototypeOf(t) { return _getPrototypeOf = Object.setPrototypeOf ? Object.getPrototypeOf.bind() : function (t) { return t.__proto__ || Object.getPrototypeOf(t); }, _getPrototypeOf(t); }
 function _inherits(t, e) { if ("function" != typeof e && null !== e) throw new TypeError("Super expression must either be null or a function"); t.prototype = Object.create(e && e.prototype, { constructor: { value: t, writable: !0, configurable: !0 } }), Object.defineProperty(t, "prototype", { writable: !1 }), e && _setPrototypeOf(t, e); }
 function _setPrototypeOf(t, e) { return _setPrototypeOf = Object.setPrototypeOf ? Object.setPrototypeOf.bind() : function (t, e) { return t.__proto__ = e, t; }, _setPrototypeOf(t, e); }
+function _toConsumableArray(r) { return _arrayWithoutHoles(r) || _iterableToArray(r) || _unsupportedIterableToArray(r) || _nonIterableSpread(); }
+function _nonIterableSpread() { throw new TypeError("Invalid attempt to spread non-iterable instance.\nIn order to be iterable, non-array objects must have a [Symbol.iterator]() method."); }
+function _iterableToArray(r) { if ("undefined" != typeof Symbol && null != r[Symbol.iterator] || null != r["@@iterator"]) return Array.from(r); }
+function _arrayWithoutHoles(r) { if (Array.isArray(r)) return _arrayLikeToArray(r); }
+function _objectWithoutProperties(e, t) { if (null == e) return {}; var o, r, i = _objectWithoutPropertiesLoose(e, t); if (Object.getOwnPropertySymbols) { var n = Object.getOwnPropertySymbols(e); for (r = 0; r < n.length; r++) o = n[r], -1 === t.indexOf(o) && {}.propertyIsEnumerable.call(e, o) && (i[o] = e[o]); } return i; }
+function _objectWithoutPropertiesLoose(r, e) { if (null == r) return {}; var t = {}; for (var n in r) if ({}.hasOwnProperty.call(r, n)) { if (-1 !== e.indexOf(n)) continue; t[n] = r[n]; } return t; }
 function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbols) { var o = Object.getOwnPropertySymbols(e); r && (o = o.filter(function (r) { return Object.getOwnPropertyDescriptor(e, r).enumerable; })), t.push.apply(t, o); } return t; }
 function _objectSpread(e) { for (var r = 1; r < arguments.length; r++) { var t = null != arguments[r] ? arguments[r] : {}; r % 2 ? ownKeys(Object(t), !0).forEach(function (r) { _defineProperty(e, r, t[r]); }) : Object.getOwnPropertyDescriptors ? Object.defineProperties(e, Object.getOwnPropertyDescriptors(t)) : ownKeys(Object(t)).forEach(function (r) { Object.defineProperty(e, r, Object.getOwnPropertyDescriptor(t, r)); }); } return e; }
 function _defineProperty(e, r, t) { return (r = _toPropertyKey(r)) in e ? Object.defineProperty(e, r, { value: t, enumerable: !0, configurable: !0, writable: !0 }) : e[r] = t, e; }
@@ -454,17 +461,14 @@ function TimeSel(_ref9) {
     }, o);
   })));
 }
-var NoNameBadge = function NoNameBadge() {
-  return /*#__PURE__*/React.createElement(Badge, {
-    color: "#E05C5C"
-  }, "\u26A0\uFE0F brak nazwiska");
-};
+// quiet: pod polem jest już pytanie o tę osobę, więc lista podpowiedzi go nie zasłania
 function PatientPicker(_ref0) {
   var label = _ref0.label,
     value = _ref0.value,
     _onChange5 = _ref0.onChange,
     onSelect = _ref0.onSelect,
-    patients = _ref0.patients;
+    patients = _ref0.patients,
+    quiet = _ref0.quiet;
   var dk = useContext(DarkCtx);
   var _useState3 = useState(false),
     _useState4 = _slicedToArray(_useState3, 2),
@@ -513,7 +517,7 @@ function PatientPicker(_ref0) {
       color: dk ? "#E8F5F5" : "#1C2B3A",
       fontFamily: "inherit"
     }
-  }), open && matches.length > 0 && /*#__PURE__*/React.createElement("div", {
+  }), open && !quiet && matches.length > 0 && /*#__PURE__*/React.createElement("div", {
     style: {
       position: "absolute",
       top: "100%",
@@ -550,16 +554,458 @@ function PatientPicker(_ref0) {
     }, p.phone));
   })));
 }
-function EquipmentPicker(_ref1) {
-  var label = _ref1.label,
-    value = _ref1.value,
-    onChange = _ref1.onChange,
-    options = _ref1.options;
+// ── OSOBA WE WSZYSTKICH FORMULARZACH (wypożyczenia, wózki, wizyty) ──
+// Pola pomocnicze formularza f: pickedId (karta wybrana z listy; "ac-…" = klient, który nie ma jeszcze karty), samePerson (numer karty albo false = ktoś inny),
+// rename (poprawka nazwiska), auto (co wpisało się samo z karty, więc przy zmianie osoby ma się podmienić), base (dane sprzed edycji). Zdejmuje je personStrip.
+// people = lista z podpowiedzi (karty i klienci bez kart), own = karta osoby z edytowanego wpisu.
+var NoNameBadge = function NoNameBadge() {
+  return /*#__PURE__*/React.createElement(Badge, {
+    color: "#E05C5C"
+  }, "\u26A0\uFE0F brak nazwiska");
+};
+var personStrip = function personStrip(f) {
+  var pickedId = f.pickedId,
+    samePerson = f.samePerson,
+    rename = f.rename,
+    auto = f.auto,
+    base = f.base,
+    o = _objectWithoutProperties(f, _excluded_ui);
+  return o;
+};
+var isAc = function isAc(id) {
+  return String(id).startsWith("ac-");
+};
+var personCardOf = function personCardOf(patients, rec) {
+  var id = rec ? personKeyer(patients).cardOf(rec) : null;
+  return id == null ? null : (patients || []).find(function (p) {
+    return p.id === id;
+  }) || null;
+};
+var personOwn = function personOwn(patients, rec) {
+  return isNoName(rec) ? null : personCardOf(patients, rec);
+};
+// początek edycji istniejącego wpisu
+var personInit = function personInit(patients, rec) {
+  var card = personCardOf(patients, rec),
+    nn = isNoName(rec),
+    email = patientFirstEmail(card && !isXXX(card.name) ? card : null);
+  var v = {
+      phone: rec.phone || "",
+      address: rec.address || "",
+      email: email
+    },
+    auto = card && !nn ? v : {};
+  return {
+    patientName: nn ? "" : rec.patientName || "",
+    pickedId: nn ? null : card ? card.id : (patients || []).some(function (p) {
+      return p.name === rec.patientName;
+    }) ? null : "ac-" + rec.patientName,
+    samePerson: undefined,
+    rename: undefined,
+    auto: auto,
+    base: _objectSpread(_objectSpread({}, v), {}, {
+      auto: auto
+    }),
+    email: email
+  };
+};
+// osoba zmieniana ręcznie po wyborze z listy: dane tamtej osoby nie mogą zostać w formularzu
+var personReset = function personReset(x) {
+  var b = x.base || {},
+    a = x.auto || {},
+    o = _objectSpread(_objectSpread({}, x), {}, {
+      pickedId: null,
+      samePerson: undefined,
+      rename: undefined,
+      auto: b.auto || {}
+    });
+  if (x.pickedId != null || x.samePerson) ["phone", "address", "email"].forEach(function (k) {
+    if (a[k] && x[k] === a[k]) o[k] = b[k] || "";
+  });
+  return o;
+};
+// dane z karty wybranej osoby: wpisane ręcznie zostaje, wpisane samo z poprzedniej karty się podmienia
+var personFill = function personFill(x, p, extra) {
+  var v = {
+      phone: p.phone || "",
+      address: p.address || "",
+      email: patientFirstEmail(p)
+    },
+    a = x.auto || {},
+    o = _objectSpread(_objectSpread({}, x), {}, {
+      auto: v
+    });
+  Object.keys(v).forEach(function (k) {
+    o[k] = x[k] && x[k] !== a[k] ? x[k] : v[k];
+  });
+  return _objectSpread(_objectSpread({}, o), extra ? extra(p, x) : {});
+};
+// e-mail do zapisania na karcie: adres poprzedniej osoby nie przechodzi na kogoś innego
+var personEmail = function personEmail(f, plan) {
+  return plan && plan.mode !== "rename" && f.base && f.email === f.base.email ? "" : f.email;
+};
+function personAsk(people, f, own) {
+  var nm = String(f.patientName || "").trim();
+  if (f.pickedId != null || !nm || f.noName === true || isXXX(nm) || own && nm === own.name) return {
+    twins: [],
+    rename: false
+  };
+  var twins = (people || []).filter(function (p) {
+    return p && !isNoName(p) && !p.anonymized && sameName(p.name, nm) && !(own && p.id === own.id);
+  });
+  return {
+    twins: twins,
+    rename: !!own && (!twins.length || f.samePerson === false)
+  };
+}
+// odpowiedź dla personPlan
+var personD = function personD(people, f, own) {
+  var nm = f.noName === true ? "" : String(f.patientName || "").trim(),
+    a = personAsk(people, f, own);
+  var pickedId = f.pickedId != null ? f.pickedId : own && nm === own.name ? own.id : a.twins.some(function (t) {
+    return t.id === f.samePerson;
+  }) ? f.samePerson : null;
+  return {
+    name: nm,
+    pickedId: pickedId,
+    rename: !!own && pickedId == null && f.rename === true,
+    apart: f.samePerson === false && a.twins.some(function (t) {
+      return isAc(t.id);
+    }),
+    phone: f.phone,
+    address: f.address
+  };
+};
+var personCard = function personCard(people, f, own) {
+  var id = personD(people, f, own).pickedId;
+  return id == null || isAc(id) ? null : (people || []).find(function (p) {
+    return p.id === id;
+  }) || null;
+};
+// edycja wpisu: null = osoba się nie zmieniła
+var personEditPlan = function personEditPlan(S, rec, kind, people, f, newId) {
+  var own = personOwn(S.patients, rec),
+    d = personD(people, f, own);
+  if (!isNoName(rec) && (own ? d.pickedId === own.id : f.pickedId === "ac-" + rec.patientName && !String(f.email || "").trim())) return null; // klient bez karty: karta powstaje, gdy jest gdzie zapisać e-mail
+  return personPlan(S, rec.id, d, newId, kind);
+};
+// zbiory po zmianie osoby, żeby pytanie o telefon i adres w innych miejscach pokazywało już nowe nazwisko
+var personAfter = function personAfter(S, plan) {
+  return plan ? {
+    patients: plan.patients(S.patients || []),
+    rentals: plan.rentals(S.rentals || []),
+    nfzCases: plan.nfzCases(S.nfzCases || [])
+  } : {
+    patients: S.patients,
+    rentals: S.rentals,
+    nfzCases: S.nfzCases
+  };
+};
+var personUnclear = function personUnclear(people, f, own) {
+  var a = personAsk(people, f, own);
+  if (a.twins.length && f.samePerson === undefined) {
+    window.alert("Zaznacz pod nazwiskiem, czy to osoba, która jest już w apce.");
+    return true;
+  }
+  if (a.rename && f.rename === undefined) {
+    window.alert("Zaznacz pod nazwiskiem, czy poprawiasz nazwisko, czy to ktoś inny.");
+    return true;
+  }
+  return false;
+};
+function PersonField(_ref1) {
+  var _ref1$label = _ref1.label,
+    label = _ref1$label === void 0 ? "Imię i nazwisko" : _ref1$label,
+    f = _ref1.f,
+    setF = _ref1.setF,
+    people = _ref1.people,
+    own = _ref1.own,
+    allowNoName = _ref1.allowNoName,
+    extra = _ref1.extra;
   var dk = useContext(DarkCtx);
-  var _useState5 = useState(false),
+  var a = personAsk(people, f, own),
+    many = a.twins.length > 1;
+  var pick = function pick(p) {
+    return setF(function (x) {
+      return _objectSpread(_objectSpread({}, personFill(x, p, extra)), {}, {
+        patientName: p.name,
+        pickedId: p.id,
+        samePerson: undefined,
+        rename: undefined
+      });
+    });
+  };
+  var opt = function opt(on, l, go) {
+    return /*#__PURE__*/React.createElement("button", {
+      type: "button",
+      key: l,
+      onClick: go,
+      style: {
+        flex: many ? "1 1 100%" : 1,
+        padding: "9px 8px",
+        borderRadius: 10,
+        border: "2px solid ".concat(on ? "#3E6FB0" : dk ? "#2A3A56" : "#D9E2F0"),
+        background: on ? "#E1E9F5" : dk ? "#111826" : "#fff",
+        color: on ? "#3E6FB0" : dk ? "#C8D6E8" : "#5A6F86",
+        fontWeight: 600,
+        fontSize: 13,
+        cursor: "pointer",
+        fontFamily: "inherit"
+      }
+    }, l);
+  };
+  var box = function box(txt, btns) {
+    return /*#__PURE__*/React.createElement("div", {
+      style: {
+        background: dk ? "#1A2840" : "#FFF7ED",
+        border: "1.5px solid #F4A261",
+        borderRadius: 12,
+        padding: "12px 14px",
+        marginBottom: 14
+      }
+    }, /*#__PURE__*/React.createElement("div", {
+      style: {
+        fontSize: 13,
+        marginBottom: 8,
+        lineHeight: 1.45,
+        color: dk ? "#E8F5F5" : "#1C2B3A"
+      }
+    }, txt), /*#__PURE__*/React.createElement("div", {
+      style: {
+        display: "flex",
+        gap: 8,
+        flexWrap: "wrap"
+      }
+    }, btns));
+  };
+  var who = function who(t) {
+    return [t.phone, t.address].filter(Boolean).join(", ");
+  };
+  return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(PatientPicker, {
+    label: label,
+    value: f.patientName,
+    onChange: function onChange(v) {
+      return setF(function (x) {
+        return _objectSpread(_objectSpread({}, personReset(x)), {}, {
+          patientName: v
+        });
+      });
+    },
+    onSelect: pick,
+    patients: (people || []).filter(function (p) {
+      return allowNoName ? !isXXX(p.name) : !isNoName(p);
+    }),
+    quiet: a.twins.length > 0
+  }), a.twins.length > 0 && box(many ? /*#__PURE__*/React.createElement(React.Fragment, null, "W apce s\u0105 ju\u017C osoby o tym nazwisku. Kt\xF3ra to?") : /*#__PURE__*/React.createElement(React.Fragment, null, "W apce jest ju\u017C ", /*#__PURE__*/React.createElement("b", null, a.twins[0].name), who(a.twins[0]) ? " (" + who(a.twins[0]) + ")" : "", ". To ta sama osoba?"), [].concat(_toConsumableArray(a.twins.map(function (t, i) {
+    return opt(f.samePerson === t.id, many ? who(t) || "karta " + (i + 1) + " (bez telefonu i adresu)" : "Tak, ta sama", function () {
+      return setF(function (x) {
+        return _objectSpread(_objectSpread({}, personFill(personReset(x), t, extra)), {}, {
+          samePerson: t.id
+        });
+      });
+    });
+  })), [opt(f.samePerson === false, many ? "Ktoś inny" : "Nie, ktoś inny", function () {
+    return setF(function (x) {
+      return _objectSpread(_objectSpread({}, personReset(x)), {}, {
+        samePerson: false
+      });
+    });
+  })])), a.rename && box(/*#__PURE__*/React.createElement(React.Fragment, null, "By\u0142o: ", /*#__PURE__*/React.createElement("b", null, own.name), ". Poprawiasz nazwisko tej osoby czy to kto\u015B inny?"), [opt(f.rename === true, "Poprawiam nazwisko", function () {
+    return setF(function (x) {
+      return _objectSpread(_objectSpread({}, x), {}, {
+        rename: true
+      });
+    });
+  }), opt(f.rename === false, "To ktoś inny", function () {
+    return setF(function (x) {
+      return _objectSpread(_objectSpread({}, x), {}, {
+        rename: false
+      });
+    });
+  })]));
+}
+// Przełącznik w nowym wpisie: nazwiska jeszcze nie ma, będzie uzupełnione później.
+function NoNameToggle(_ref10) {
+  var f = _ref10.f,
+    setF = _ref10.setF,
+    S = _ref10.S;
+  var dk = useContext(DarkCtx);
+  var on = f.noName === true || isXXX(f.patientName);
+  return /*#__PURE__*/React.createElement("div", {
+    style: {
+      marginBottom: 14
+    }
+  }, /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    role: "checkbox",
+    "aria-checked": on,
+    onClick: function onClick() {
+      return setF(function (x) {
+        return _objectSpread(_objectSpread({}, personReset(x)), {}, {
+          noName: on ? undefined : true,
+          patientName: ""
+        });
+      });
+    },
+    style: {
+      width: "100%",
+      display: "flex",
+      alignItems: "center",
+      gap: 10,
+      padding: "12px 14px",
+      borderRadius: 12,
+      border: "2px solid ".concat(on ? "#E05C5C" : dk ? "#2A3A56" : "#D9E2F0"),
+      background: on ? dk ? "#3A1F26" : "#FDECEC" : dk ? "#111826" : "#fff",
+      cursor: "pointer",
+      fontFamily: "inherit",
+      textAlign: "left"
+    }
+  }, /*#__PURE__*/React.createElement("span", {
+    style: {
+      width: 22,
+      height: 22,
+      borderRadius: 6,
+      flexShrink: 0,
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "center",
+      border: "2px solid ".concat(on ? "#E05C5C" : "#7A8FA6"),
+      background: on ? "#E05C5C" : "transparent"
+    }
+  }, on && /*#__PURE__*/React.createElement(Ico, {
+    d: I.chk,
+    s: 14,
+    c: "#fff"
+  })), /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontSize: 14,
+      fontWeight: 600,
+      color: dk ? "#E8F5F5" : "#1C2B3A"
+    }
+  }, "Nie znam jeszcze nazwiska, uzupe\u0142ni\u0119 p\xF3\u017Aniej")), on && /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 12,
+      color: "#7A8FA6",
+      marginTop: 6,
+      lineHeight: 1.5
+    }
+  }, "W apce b\u0119dzie: ", /*#__PURE__*/React.createElement("b", null, tempPersonName(f.address, f.phone, takenNames(S.patients, S.rentals, S.nfzCases)))));
+}
+function NoNameStrip(_ref11) {
+  var onClick = _ref11.onClick;
+  var dk = useContext(DarkCtx);
+  return /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      justifyContent: "space-between",
+      alignItems: "center",
+      gap: 10,
+      flexWrap: "wrap",
+      background: dk ? "#3A1F26" : "#FDECEC",
+      borderRadius: 12,
+      padding: "10px 12px",
+      marginBottom: 12
+    }
+  }, /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontSize: 13,
+      fontWeight: 600,
+      color: "#E05C5C"
+    }
+  }, "\u26A0\uFE0F Brak nazwiska"), /*#__PURE__*/React.createElement(Btn, {
+    small: true,
+    onClick: onClick
+  }, "Uzupe\u0142nij nazwisko"));
+}
+// okno „Uzupełnij nazwisko” dla wypożyczenia (kind="rental") i wózka (kind="nfz")
+function FillNameModal(_ref12) {
+  var rec = _ref12.rec,
+    kind = _ref12.kind,
+    S = _ref12.S,
+    set = _ref12.set,
+    allClients = _ref12.allClients,
+    onClose = _ref12.onClose,
+    onDone = _ref12.onDone;
+  var _useState5 = useState(function () {
+      return _objectSpread({
+        phone: rec.phone || "",
+        address: rec.address || ""
+      }, personInit(S.patients, rec));
+    }),
     _useState6 = _slicedToArray(_useState5, 2),
-    open = _useState6[0],
-    setOpen = _useState6[1];
+    f = _useState6[0],
+    setF = _useState6[1];
+  return /*#__PURE__*/React.createElement(Modal, {
+    title: "Uzupe\u0142nij nazwisko",
+    onClose: onClose
+  }, /*#__PURE__*/React.createElement(PersonField, {
+    f: f,
+    setF: setF,
+    people: allClients
+  }), /*#__PURE__*/React.createElement(Inp, {
+    label: "Telefon",
+    value: f.phone,
+    onChange: function onChange(v) {
+      return setF(function (x) {
+        return _objectSpread(_objectSpread({}, x), {}, {
+          phone: v
+        });
+      });
+    },
+    type: "tel"
+  }), /*#__PURE__*/React.createElement(EmailInp, {
+    value: f.email,
+    onChange: function onChange(v) {
+      return setF(function (x) {
+        return _objectSpread(_objectSpread({}, x), {}, {
+          email: v
+        });
+      });
+    },
+    patient: null
+  }), /*#__PURE__*/React.createElement(Inp, {
+    label: "Adres",
+    value: f.address,
+    onChange: function onChange(v) {
+      return setF(function (x) {
+        return _objectSpread(_objectSpread({}, x), {}, {
+          address: v
+        });
+      });
+    }
+  }), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 12,
+      color: "#7A8FA6",
+      marginBottom: 14,
+      lineHeight: 1.5
+    }
+  }, "Te dane zapisz\u0105 si\u0119 tutaj i same trafi\u0105 na kart\u0119 tej osoby w Pacjentach."), /*#__PURE__*/React.createElement(Btn, {
+    disabled: !String(f.patientName || "").trim() || isXXX(f.patientName),
+    style: {
+      width: "100%",
+      justifyContent: "center"
+    },
+    onClick: function onClick() {
+      if (personUnclear(allClients, f)) return;
+      var pl = personPlan(S, rec.id, personD(allClients, f), Date.now(), kind);
+      if (!pl) return;
+      applyPerson(S, pl, set);
+      rentalEmailToPatient(set.patients, pl.cardId, pl.name, f.email);
+      onDone();
+    }
+  }, "Zapisz"));
+}
+function EquipmentPicker(_ref13) {
+  var label = _ref13.label,
+    value = _ref13.value,
+    onChange = _ref13.onChange,
+    options = _ref13.options;
+  var dk = useContext(DarkCtx);
+  var _useState7 = useState(false),
+    _useState8 = _slicedToArray(_useState7, 2),
+    open = _useState8[0],
+    setOpen = _useState8[1];
   var current = options.find(function (o) {
     return o.value === value;
   });
@@ -657,15 +1103,15 @@ function EquipmentPicker(_ref1) {
   }))));
 }
 function ClockDisplay() {
-  var _useState7 = useState(function () {
+  var _useState9 = useState(function () {
       return new Date().toLocaleTimeString("pl-PL", {
         hour: "2-digit",
         minute: "2-digit"
       });
     }),
-    _useState8 = _slicedToArray(_useState7, 2),
-    t = _useState8[0],
-    setT = _useState8[1];
+    _useState0 = _slicedToArray(_useState9, 2),
+    t = _useState0[0],
+    setT = _useState0[1];
   useEffect(function () {
     var i = setInterval(function () {
       return setT(new Date().toLocaleTimeString("pl-PL", {
@@ -798,11 +1244,11 @@ var TabBoundary = /*#__PURE__*/function (_React$Component) {
 }(React.Component); // ── Ustawienia szyny CPM: marka + udo + podudzie (pełne cm) + podpowiedź "ostatnio" ───────────────────
 // value = {brand,thigh,shank}; autoBrand = marka wynikająca z wybranego sprzętu (wtedy nie da się jej zmienić);
 // entries = historia ustawień pacjenta (cpmEntries). Podpowiedź niczego nie wpisuje sama: dopiero przycisk "Użyj".
-function CpmFields(_ref10) {
-  var value = _ref10.value,
-    onChange = _ref10.onChange,
-    autoBrand = _ref10.autoBrand,
-    entries = _ref10.entries;
+function CpmFields(_ref14) {
+  var value = _ref14.value,
+    onChange = _ref14.onChange,
+    autoBrand = _ref14.autoBrand,
+    entries = _ref14.entries;
   var dk = useContext(DarkCtx);
   var demo = useDemo();
   var v = value || {};
@@ -992,14 +1438,14 @@ function CpmFields(_ref10) {
 // ── Od godziny / Do godziny z domyślnym czasem trwania ────────────────────────────────────────────────
 // kind: visit | delivery | pickup | event. Godzina końca jest zawsze ustawiona (domyślnie początek + czas z Ustawień),
 // zmiana początku przesuwa koniec o tyle samo, a lista "Do godziny" zawiera tylko godziny późniejsze niż początek.
-function TimeRange(_ref11) {
-  var kind = _ref11.kind,
-    start = _ref11.start,
-    end = _ref11.end,
-    _onChange6 = _ref11.onChange,
-    labelStart = _ref11.labelStart,
-    labelEnd = _ref11.labelEnd,
-    autofill = _ref11.autofill;
+function TimeRange(_ref15) {
+  var kind = _ref15.kind,
+    start = _ref15.start,
+    end = _ref15.end,
+    _onChange6 = _ref15.onChange,
+    labelStart = _ref15.labelStart,
+    labelEnd = _ref15.labelEnd,
+    autofill = _ref15.autofill;
   var durs = useContext(DurCtx);
   var def = durs && durs[kind] || DUR_DEFAULTS[kind];
   var s = hmToMin(start),

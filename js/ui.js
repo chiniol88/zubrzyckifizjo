@@ -99,8 +99,8 @@ function TimeSel({label,value,onChange,allowEmpty,options}) {
     </select>
   </div>;
 }
-const NoNameBadge=()=><Badge color="#E05C5C">⚠️ brak nazwiska</Badge>;
-function PatientPicker({label,value,onChange,onSelect,patients}) {
+// quiet: pod polem jest już pytanie o tę osobę, więc lista podpowiedzi go nie zasłania
+function PatientPicker({label,value,onChange,onSelect,patients,quiet}) {
   const dk=useContext(DarkCtx);
   const [open,setOpen]=useState(false);
   const matches=(patients||[]).filter(p=>value&&p.name.toLowerCase().includes(value.toLowerCase())).slice(0,6);
@@ -108,12 +108,126 @@ function PatientPicker({label,value,onChange,onSelect,patients}) {
     {label&&<div style={{fontSize:13,fontWeight:600,color:dk?"#6B84AC":"#3E5578",marginBottom:5,textTransform:"uppercase",letterSpacing:.5}}>{label}</div>}
     <input value={value||""} placeholder="Wpisz imię pacjenta..." onChange={e=>{onChange(e.target.value);setOpen(true);}} onFocus={()=>setOpen(true)} onBlur={()=>setTimeout(()=>setOpen(false),150)}
       style={{width:"100%",padding:"13px 16px",border:`1.5px solid ${dk?"#2A3A56":"#D9E2F0"}`,borderRadius:12,fontSize:16,outline:"none",background:dk?"#111826":"#FAFCFD",color:dk?"#E8F5F5":"#1C2B3A",fontFamily:"inherit"}}/>
-    {open&&matches.length>0&&<div style={{position:"absolute",top:"100%",left:0,right:0,background:dk?"#18202F":"#fff",borderRadius:12,boxShadow:"0 4px 20px rgba(0,0,0,.18)",zIndex:200,overflow:"hidden"}}>
+    {open&&!quiet&&matches.length>0&&<div style={{position:"absolute",top:"100%",left:0,right:0,background:dk?"#18202F":"#fff",borderRadius:12,boxShadow:"0 4px 20px rgba(0,0,0,.18)",zIndex:200,overflow:"hidden"}}>
       {matches.map(p=><div key={p.id} onPointerDown={e=>{e.preventDefault();onChange(p.name);if(onSelect)onSelect(p);setOpen(false);}} style={{padding:"12px 16px",cursor:"pointer",borderBottom:`1px solid ${dk?"#2A3A56":"#EFF3FA"}`,fontSize:14,fontWeight:500,color:dk?"#E8F5F5":"#1C2B3A"}}>
         {p.name} <span style={{color:"#7A8FA6",fontSize:12}}>{p.phone}</span>
       </div>)}
     </div>}
   </div>;
+}
+// ── OSOBA WE WSZYSTKICH FORMULARZACH (wypożyczenia, wózki, wizyty) ──
+// Pola pomocnicze formularza f: pickedId (karta wybrana z listy; "ac-…" = klient, który nie ma jeszcze karty), samePerson (numer karty albo false = ktoś inny),
+// rename (poprawka nazwiska), auto (co wpisało się samo z karty, więc przy zmianie osoby ma się podmienić), base (dane sprzed edycji). Zdejmuje je personStrip.
+// people = lista z podpowiedzi (karty i klienci bez kart), own = karta osoby z edytowanego wpisu.
+const NoNameBadge=()=><Badge color="#E05C5C">⚠️ brak nazwiska</Badge>;
+const personStrip=f=>{const {pickedId,samePerson,rename,auto,base,...o}=f;return o;};
+const isAc=id=>String(id).startsWith("ac-");
+const personCardOf=(patients,rec)=>{const id=rec?personKeyer(patients).cardOf(rec):null;return id==null?null:(patients||[]).find(p=>p.id===id)||null;};
+const personOwn=(patients,rec)=>isNoName(rec)?null:personCardOf(patients,rec);
+// początek edycji istniejącego wpisu
+const personInit=(patients,rec)=>{
+  const card=personCardOf(patients,rec),nn=isNoName(rec),email=patientFirstEmail(card&&!isXXX(card.name)?card:null);
+  const v={phone:rec.phone||"",address:rec.address||"",email},auto=card&&!nn?v:{};
+  return {patientName:nn?"":rec.patientName||"",pickedId:nn?null:card?card.id:(patients||[]).some(p=>p.name===rec.patientName)?null:"ac-"+rec.patientName,samePerson:undefined,rename:undefined,auto,base:{...v,auto},email};
+};
+// osoba zmieniana ręcznie po wyborze z listy: dane tamtej osoby nie mogą zostać w formularzu
+const personReset=x=>{
+  const b=x.base||{},a=x.auto||{},o={...x,pickedId:null,samePerson:undefined,rename:undefined,auto:b.auto||{}};
+  if(x.pickedId!=null||x.samePerson)["phone","address","email"].forEach(k=>{if(a[k]&&x[k]===a[k])o[k]=b[k]||"";});
+  return o;
+};
+// dane z karty wybranej osoby: wpisane ręcznie zostaje, wpisane samo z poprzedniej karty się podmienia
+const personFill=(x,p,extra)=>{
+  const v={phone:p.phone||"",address:p.address||"",email:patientFirstEmail(p)},a=x.auto||{},o={...x,auto:v};
+  Object.keys(v).forEach(k=>{o[k]=x[k]&&x[k]!==a[k]?x[k]:v[k];});
+  return {...o,...(extra?extra(p,x):{})};
+};
+// e-mail do zapisania na karcie: adres poprzedniej osoby nie przechodzi na kogoś innego
+const personEmail=(f,plan)=>plan&&plan.mode!=="rename"&&f.base&&f.email===f.base.email?"":f.email;
+function personAsk(people,f,own) {
+  const nm=String(f.patientName||"").trim();
+  if(f.pickedId!=null||!nm||f.noName===true||isXXX(nm)||(own&&nm===own.name))return {twins:[],rename:false};
+  const twins=(people||[]).filter(p=>p&&!isNoName(p)&&!p.anonymized&&sameName(p.name,nm)&&!(own&&p.id===own.id));
+  return {twins,rename:!!own&&(!twins.length||f.samePerson===false)};
+}
+// odpowiedź dla personPlan
+const personD=(people,f,own)=>{
+  const nm=f.noName===true?"":String(f.patientName||"").trim(),a=personAsk(people,f,own);
+  const pickedId=f.pickedId!=null?f.pickedId:own&&nm===own.name?own.id:a.twins.some(t=>t.id===f.samePerson)?f.samePerson:null;
+  return {name:nm,pickedId,rename:!!own&&pickedId==null&&f.rename===true,apart:f.samePerson===false&&a.twins.some(t=>isAc(t.id)),phone:f.phone,address:f.address};
+};
+const personCard=(people,f,own)=>{const id=personD(people,f,own).pickedId;return id==null||isAc(id)?null:(people||[]).find(p=>p.id===id)||null;};
+// edycja wpisu: null = osoba się nie zmieniła
+const personEditPlan=(S,rec,kind,people,f,newId)=>{
+  const own=personOwn(S.patients,rec),d=personD(people,f,own);
+  if(!isNoName(rec)&&(own?d.pickedId===own.id:f.pickedId==="ac-"+rec.patientName&&!String(f.email||"").trim()))return null;   // klient bez karty: karta powstaje, gdy jest gdzie zapisać e-mail
+  return personPlan(S,rec.id,d,newId,kind);
+};
+// zbiory po zmianie osoby, żeby pytanie o telefon i adres w innych miejscach pokazywało już nowe nazwisko
+const personAfter=(S,plan)=>plan?{patients:plan.patients(S.patients||[]),rentals:plan.rentals(S.rentals||[]),nfzCases:plan.nfzCases(S.nfzCases||[])}:{patients:S.patients,rentals:S.rentals,nfzCases:S.nfzCases};
+const personUnclear=(people,f,own)=>{
+  const a=personAsk(people,f,own);
+  if(a.twins.length&&f.samePerson===undefined){window.alert("Zaznacz pod nazwiskiem, czy to osoba, która jest już w apce.");return true;}
+  if(a.rename&&f.rename===undefined){window.alert("Zaznacz pod nazwiskiem, czy poprawiasz nazwisko, czy to ktoś inny.");return true;}
+  return false;
+};
+function PersonField({label="Imię i nazwisko",f,setF,people,own,allowNoName,extra}) {
+  const dk=useContext(DarkCtx);
+  const a=personAsk(people,f,own),many=a.twins.length>1;
+  const pick=p=>setF(x=>({...personFill(x,p,extra),patientName:p.name,pickedId:p.id,samePerson:undefined,rename:undefined}));
+  const opt=(on,l,go)=><button type="button" key={l} onClick={go} style={{flex:many?"1 1 100%":1,padding:"9px 8px",borderRadius:10,border:`2px solid ${on?"#3E6FB0":dk?"#2A3A56":"#D9E2F0"}`,background:on?"#E1E9F5":dk?"#111826":"#fff",color:on?"#3E6FB0":dk?"#C8D6E8":"#5A6F86",fontWeight:600,fontSize:13,cursor:"pointer",fontFamily:"inherit"}}>{l}</button>;
+  const box=(txt,btns)=><div style={{background:dk?"#1A2840":"#FFF7ED",border:"1.5px solid #F4A261",borderRadius:12,padding:"12px 14px",marginBottom:14}}>
+    <div style={{fontSize:13,marginBottom:8,lineHeight:1.45,color:dk?"#E8F5F5":"#1C2B3A"}}>{txt}</div>
+    <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>{btns}</div>
+  </div>;
+  const who=t=>[t.phone,t.address].filter(Boolean).join(", ");
+  return <>
+    <PatientPicker label={label} value={f.patientName} onChange={v=>setF(x=>({...personReset(x),patientName:v}))} onSelect={pick}
+      patients={(people||[]).filter(p=>allowNoName?!isXXX(p.name):!isNoName(p))} quiet={a.twins.length>0}/>
+    {a.twins.length>0&&box(many?<>W apce są już osoby o tym nazwisku. Która to?</>:<>W apce jest już <b>{a.twins[0].name}</b>{who(a.twins[0])?" ("+who(a.twins[0])+")":""}. To ta sama osoba?</>,
+      [...a.twins.map((t,i)=>opt(f.samePerson===t.id,many?(who(t)||"karta "+(i+1)+" (bez telefonu i adresu)"):"Tak, ta sama",()=>setF(x=>({...personFill(personReset(x),t,extra),samePerson:t.id})))),
+       opt(f.samePerson===false,many?"Ktoś inny":"Nie, ktoś inny",()=>setF(x=>({...personReset(x),samePerson:false})))])}
+    {a.rename&&box(<>Było: <b>{own.name}</b>. Poprawiasz nazwisko tej osoby czy to ktoś inny?</>,
+      [opt(f.rename===true,"Poprawiam nazwisko",()=>setF(x=>({...x,rename:true}))),opt(f.rename===false,"To ktoś inny",()=>setF(x=>({...x,rename:false})))])}
+  </>;
+}
+// Przełącznik w nowym wpisie: nazwiska jeszcze nie ma, będzie uzupełnione później.
+function NoNameToggle({f,setF,S}) {
+  const dk=useContext(DarkCtx);
+  const on=f.noName===true||isXXX(f.patientName);
+  return <div style={{marginBottom:14}}>
+    <button type="button" role="checkbox" aria-checked={on} onClick={()=>setF(x=>({...personReset(x),noName:on?undefined:true,patientName:""}))} style={{width:"100%",display:"flex",alignItems:"center",gap:10,padding:"12px 14px",borderRadius:12,border:`2px solid ${on?"#E05C5C":dk?"#2A3A56":"#D9E2F0"}`,background:on?(dk?"#3A1F26":"#FDECEC"):dk?"#111826":"#fff",cursor:"pointer",fontFamily:"inherit",textAlign:"left"}}>
+      <span style={{width:22,height:22,borderRadius:6,flexShrink:0,display:"flex",alignItems:"center",justifyContent:"center",border:`2px solid ${on?"#E05C5C":"#7A8FA6"}`,background:on?"#E05C5C":"transparent"}}>{on&&<Ico d={I.chk} s={14} c="#fff"/>}</span>
+      <span style={{fontSize:14,fontWeight:600,color:dk?"#E8F5F5":"#1C2B3A"}}>Nie znam jeszcze nazwiska, uzupełnię później</span>
+    </button>
+    {on&&<div style={{fontSize:12,color:"#7A8FA6",marginTop:6,lineHeight:1.5}}>W apce będzie: <b>{tempPersonName(f.address,f.phone,takenNames(S.patients,S.rentals,S.nfzCases))}</b></div>}
+  </div>;
+}
+function NoNameStrip({onClick}) {
+  const dk=useContext(DarkCtx);
+  return <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:10,flexWrap:"wrap",background:dk?"#3A1F26":"#FDECEC",borderRadius:12,padding:"10px 12px",marginBottom:12}}>
+    <span style={{fontSize:13,fontWeight:600,color:"#E05C5C"}}>⚠️ Brak nazwiska</span>
+    <Btn small onClick={onClick}>Uzupełnij nazwisko</Btn>
+  </div>;
+}
+// okno „Uzupełnij nazwisko” dla wypożyczenia (kind="rental") i wózka (kind="nfz")
+function FillNameModal({rec,kind,S,set,allClients,onClose,onDone}) {
+  const [f,setF]=useState(()=>({phone:rec.phone||"",address:rec.address||"",...personInit(S.patients,rec)}));
+  return <Modal title="Uzupełnij nazwisko" onClose={onClose}>
+    <PersonField f={f} setF={setF} people={allClients}/>
+    <Inp label="Telefon" value={f.phone} onChange={v=>setF(x=>({...x,phone:v}))} type="tel"/>
+    <EmailInp value={f.email} onChange={v=>setF(x=>({...x,email:v}))} patient={null}/>
+    <Inp label="Adres" value={f.address} onChange={v=>setF(x=>({...x,address:v}))}/>
+    <div style={{fontSize:12,color:"#7A8FA6",marginBottom:14,lineHeight:1.5}}>Te dane zapiszą się tutaj i same trafią na kartę tej osoby w Pacjentach.</div>
+    <Btn disabled={!String(f.patientName||"").trim()||isXXX(f.patientName)} style={{width:"100%",justifyContent:"center"}} onClick={()=>{
+      if(personUnclear(allClients,f))return;
+      const pl=personPlan(S,rec.id,personD(allClients,f),Date.now(),kind);
+      if(!pl)return;
+      applyPerson(S,pl,set);
+      rentalEmailToPatient(set.patients,pl.cardId,pl.name,f.email);
+      onDone();
+    }}>Zapisz</Btn>
+  </Modal>;
 }
 function EquipmentPicker({label,value,onChange,options}) {
   const dk=useContext(DarkCtx);

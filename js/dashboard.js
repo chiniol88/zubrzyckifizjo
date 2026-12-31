@@ -480,7 +480,7 @@ function MiniCalendar({visits,rentals,today,onEditVisit,onAddVisit,onGoToRental,
 }
 
 // ── DASHBOARD ─────────────────────────────────────────────────────────────
-function Dashboard({visits,setVisits,rentals,setRentals,finances,setFinances,patients,allClients,goToRental,onAddRental,nfzCases,goToWozki,goToPatient,todos,setTodos,events,setEvents,stock,machines,goToMagazyn}) {
+function Dashboard({visits,setVisits,rentals,setRentals,finances,setFinances,patients,setPatients,allClients,goToRental,onAddRental,nfzCases,setNfzCases,goToWozki,goToPatient,todos,setTodos,events,setEvents,stock,machines,goToMagazyn}) {
   const demo=useDemo();
   const today = todayLocal();
   const dk=useContext(DarkCtx);
@@ -572,10 +572,14 @@ function Dashboard({visits,setVisits,rentals,setRentals,finances,setFinances,pat
     });
   };
 
+  const people=allClients||patients||[];
   const saveNew = () => {
     if(!vf.patientName||negativeAmount(vf.price)) return;
-    const pat=pickPatient(patients,vf.patientId,vf.patientName);
-    const nv={...vf,id:Date.now(),price:+vf.price,patientId:pat?.id||null};
+    if(personUnclear(people,vf)) return;
+    const vid=Date.now(),S={patients,rentals,visits,nfzCases,finances},plan=personPlan(S,null,personD(people,vf),vid+1,"visit");   // nowa osoba: karta powstaje sama
+    const {phone,address,email,...form}=personStrip(vf);   // wizyta nie ma własnego telefonu ani adresu, bierze je z karty
+    const nv={...form,id:vid,price:+vf.price,...plan.rec};
+    applyPerson(S,plan,{patients:setPatients,rentals:setRentals,visits:setVisits,nfzCases:setNfzCases});
     setVisits(vs=>[...vs,nv]);
     syncFinance(nv,true);
     setShowAdd(false); setVf(emptyVisit()); setToast("Wizyta zapisana");
@@ -608,22 +612,23 @@ function Dashboard({visits,setVisits,rentals,setRentals,finances,setFinances,pat
   // klient bez karty (tylko z wypożyczenia albo wózka) otwiera swój sprzęt
   const openClient=c=>{
     if((patients||[]).some(p=>p.id===c.id)){goToPatient(c.id);return;}
-    const r=rentals.find(x=>x.patientName===c.name);
+    const K=personKeyer(patients),his=x=>x.patientName===c.name&&K.cardOf(x)==null;
+    const r=rentals.find(his);
     if(r){goToRental(r.id);return;}
-    const cas=(nfzCases||[]).find(x=>x.patientName===c.name);
+    const cas=(nfzCases||[]).find(his);
     if(cas)goToWozki(cas.id);
   };
   const searchResults=useMemo(()=>{
     const q=(searchQ||"").trim().toLowerCase();
     if(q.length<2) return null;
     const res=[];
-    const patByName=Object.fromEntries((allClients||patients||[]).map(p=>[p.name,p]));
+    const K=personKeyer(patients),cards=new Map((patients||[]).map(p=>[p.id,p])),patOfVisit=v=>cards.get(K.cardOf(v))||{};
     // wizyty
     visits.filter(v=>{
-      const pat=patByName[v.patientName]||{};
+      const pat=patOfVisit(v);
       return (v.patientName||"").toLowerCase().includes(q)||(v.notes||"").toLowerCase().includes(q)||(v.type||"").toLowerCase().includes(q)||((pat.phone||"").replace(/\s/g,"").includes(q.replace(/\s/g,"")));
     }).slice(0,5).forEach(v=>{
-      const pat=patByName[v.patientName]||{};
+      const pat=patOfVisit(v);
       res.push({kind:"visit",label:"Wizyta",title:(v.allDay?"🗓 ":"⏰ ")+(v.time?v.time+" · ":"")+(demo?"Pacjent":v.patientName),sub:v.date+" · "+v.type+(v.price?" · "+maskAmt(demo,v.price)+" zł":"")+(pat.phone?" · 📞 "+maskPhone(demo,pat.phone):""),item:v});
     });
     // wypożyczenia
@@ -840,7 +845,7 @@ function Dashboard({visits,setVisits,rentals,setRentals,finances,setFinances,pat
     </div>
 
     {showAdd&&<Modal title="Nowa wizyta" onClose={()=>setShowAdd(false)}>
-      <PatientPicker label="Pacjent *" value={vf.patientName} onChange={v=>setVf(f=>({...f,patientName:v}))} onSelect={p=>setVf(f=>({...f,patientName:p.name,patientId:p.id,price:p.defaultPrice?String(p.defaultPrice):f.price}))} patients={allClients||patients}/>
+      <PersonField label="Pacjent *" f={vf} setF={setVf} people={people} allowNoName extra={(p,x)=>({price:p.defaultPrice?String(p.defaultPrice):x.price})}/>
       <Inp label="Data" value={vf.date} onChange={v=>setVf(f=>({...f,date:v}))} type="date"/>
       {!vf.allDay&&<TimeRange kind="visit" start={vf.time} end={vf.endTime} onChange={(t,e)=>setVf(f=>({...f,time:t,endTime:e}))}/>}
       <div style={{marginBottom:14}}>
@@ -863,7 +868,7 @@ function Dashboard({visits,setVisits,rentals,setRentals,finances,setFinances,pat
       <Inp label="Cena (zł)" value={editV.price} onChange={v=>setEditV(f=>({...f,price:v}))} type="number"/>
       <Sel label="Status" value={editV.status||"zaplanowana"} onChange={v=>setEditV(f=>({...f,status:v}))} options={[{value:"zaplanowana",label:"📅 Zaplanowana"},{value:"zakończona",label:"✅ Zakończona"}]}/>
       <Txa label="Notatka" value={editV.notes||""} onChange={v=>setEditV(f=>({...f,notes:v}))} rows={2} placeholder="Przebieg wizyty, zalecenia..."/>          <Btn onClick={saveEdit} style={{width:"100%",justifyContent:"center",marginBottom:8}}>Zapisz zmiany</Btn>
-      <Btn variant="secondary" style={{width:"100%",justifyContent:"center",marginBottom:8}} onClick={()=>{setVf(visitCopy(editV));setEditV(null);setShowAdd(true);}}>📋 Powiel wizytę</Btn>
+      <Btn variant="secondary" style={{width:"100%",justifyContent:"center",marginBottom:8}} onClick={()=>{setVf({...visitCopy(editV),pickedId:personInit(patients,{...editV,noName:undefined}).pickedId});setEditV(null);setShowAdd(true);}}>📋 Powiel wizytę</Btn>
       <Btn variant="danger" onClick={()=>setConfirmDel(editV.id||"__DEL__")} style={{width:"100%",justifyContent:"center"}}>🗑️ Usuń wizytę</Btn>
     </Modal>}
 

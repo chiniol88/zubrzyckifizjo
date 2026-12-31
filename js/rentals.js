@@ -29,38 +29,6 @@
         {more>0&&<div style={{fontSize:11,color:"#7A8FA6",margin:"-8px 0 10px"}}>W karcie pacjenta jest jeszcze {more} {more===1?"inny adres":"innych adresów"}.</div>}
       </div>;
     }
-    // Przełącznik w nowym wypożyczeniu: nazwiska jeszcze nie ma, będzie uzupełnione później.
-    function NoNameToggle({on,onChange,preview}) {
-      const dk=useContext(DarkCtx);
-      return <div style={{marginBottom:14}}>
-        <button type="button" role="checkbox" aria-checked={!!on} onClick={()=>onChange(!on)} style={{width:"100%",display:"flex",alignItems:"center",gap:10,padding:"12px 14px",borderRadius:12,border:`2px solid ${on?"#E05C5C":dk?"#2A3A56":"#D9E2F0"}`,background:on?(dk?"#3A1F26":"#FDECEC"):dk?"#111826":"#fff",cursor:"pointer",fontFamily:"inherit",textAlign:"left"}}>
-          <span style={{width:22,height:22,borderRadius:6,flexShrink:0,display:"flex",alignItems:"center",justifyContent:"center",border:`2px solid ${on?"#E05C5C":"#7A8FA6"}`,background:on?"#E05C5C":"transparent"}}>{on&&<Ico d={I.chk} s={14} c="#fff"/>}</span>
-          <span style={{fontSize:14,fontWeight:600,color:dk?"#E8F5F5":"#1C2B3A"}}>Nie znam jeszcze nazwiska, uzupełnię później</span>
-        </button>
-        {on&&<div style={{fontSize:12,color:"#7A8FA6",marginTop:6,lineHeight:1.5}}>Na liście i w kalendarzu będzie: <b>{preview}</b></div>}
-      </div>;
-    }
-    // Nazwisko dopisywane do wypożyczenia bez nazwiska. Gdy taka osoba jest już w Pacjentach, pyta, czy to ona (imiennicy się nie pomieszają).
-    // f: {patientName,pickedId,samePerson,phone,address,email}
-    const personTwin=(patients,f)=>f.pickedId!=null?null:(patients||[]).find(p=>p&&!isNoName(p)&&p.name.trim().toLowerCase()===String(f.patientName||"").trim().toLowerCase())||null;
-    const personPicked=(patients,f)=>f.pickedId!=null?f.pickedId:f.samePerson===true?((personTwin(patients,f)||{}).id??null):null;
-    function PersonField({f,setF,patients,allClients}) {
-      const dk=useContext(DarkCtx);
-      const twin=personTwin(patients,f);
-      return <>
-        <PatientPicker label="Imię i nazwisko" value={f.patientName} onChange={v=>setF(x=>({...x,patientName:v,pickedId:null,samePerson:undefined}))}
-          onSelect={p=>setF(x=>({...x,patientName:p.name,pickedId:(patients||[]).some(q=>q.id===p.id)?p.id:null,samePerson:undefined,phone:x.phone||p.phone||"",address:x.address||p.address||"",email:x.email||patientFirstEmail(p)}))}
-          patients={(allClients||patients||[]).filter(p=>!isNoName(p))}/>
-        {twin&&<div style={{background:dk?"#1A2840":"#FFF7ED",border:"1.5px solid #F4A261",borderRadius:12,padding:"12px 14px",marginBottom:14}}>
-          <div style={{fontSize:13,marginBottom:8,color:dk?"#E8F5F5":"#1C2B3A"}}>W Pacjentach jest już <b>{twin.name}</b>{twin.phone||twin.address?" ("+[twin.phone,twin.address].filter(Boolean).join(", ")+")":""}. To ta sama osoba?</div>
-          <div style={{display:"flex",gap:8}}>{[{v:true,l:"Tak, ta sama"},{v:false,l:"Nie, ktoś inny"}].map(o=><button type="button" key={String(o.v)} onClick={()=>setF(x=>({...x,samePerson:o.v}))} style={{flex:1,padding:"9px 8px",borderRadius:10,border:`2px solid ${f.samePerson===o.v?"#3E6FB0":"#D9E2F0"}`,background:f.samePerson===o.v?"#E1E9F5":"#fff",color:f.samePerson===o.v?"#3E6FB0":"#5A6F86",fontWeight:600,fontSize:13,cursor:"pointer",fontFamily:"inherit"}}>{o.l}</button>)}</div>
-        </div>}
-      </>;
-    }
-    const personUnclear=(patients,f)=>{
-      if(!personTwin(patients,f)||f.samePerson!==undefined)return false;
-      alert("Zaznacz pod nazwiskiem, czy to ta sama osoba, która jest już w Pacjentach.");return true;
-    };
     function PaymentForm({rentalId,rentalAmount,amountPaid,patientName,equipment,setRentals,setFinances}) {
       const [amt,setAmt]=useState("");
       const [date,setDate]=useState(todayLocal);
@@ -94,7 +62,7 @@
       const [val,setVal]=useState(null);
       const saved=cpmHas(r.cpm)?r.cpm:null;
       if(!saved&&!cpmApplies(r.equipment))return null;
-      const pt=(patients||[]).find(p=>p.id===r.patientId)||(patients||[]).find(p=>p.name===r.patientName)||{id:r.patientId,name:r.patientName};
+      const pt=personCardOf(patients,r)||{id:r.patientId,name:r.patientName},cardIds=personKeyer(patients).ids;
       const start=()=>{setVal(saved?{brand:saved.brand,thigh:String(cpmInt(saved.thigh)||""),shank:String(cpmInt(saved.shank)||"")}:{});setEdit(true);};
       const save=()=>{
         const packed=cpmPack(val,r.equipment);
@@ -112,7 +80,7 @@
                 </div>
               : <button onClick={start} style={{width:"100%",padding:"10px",borderRadius:10,border:"1.5px dashed #D9E2F0",background:"none",color:"#7C6AF4",fontWeight:600,fontSize:13,cursor:"pointer",fontFamily:"inherit"}}>+ Dodaj ustawienia (udo / podudzie)</button>)
           : <>
-              <CpmFields value={val} onChange={setVal} autoBrand={cpmBrandOf(r.equipment)} entries={cpmEntries(pt,rentals,r.id)}/>
+              <CpmFields value={val} onChange={setVal} autoBrand={cpmBrandOf(r.equipment)} entries={cpmEntries(pt,rentals,r.id,cardIds)}/>
               <div style={{display:"flex",gap:8}}>
                 <Btn style={{flex:1,justifyContent:"center"}} onClick={save}>Zapisz</Btn>
                 <Btn variant="secondary" style={{flex:1,justifyContent:"center"}} onClick={()=>setEdit(false)}>Anuluj</Btn>
@@ -384,9 +352,9 @@
       const view=rentalsView||"aktywne",setView=setRentalsView;
       const [showAdd,setShowAdd]=useState(false);
       const [showEdit,setShowEdit]=useState(false);
-      const [fill,setFill]=useState(null);   // okno „Uzupełnij nazwisko”
-      const runPlan=pl=>{setPatients(pl.patients);setRentals(pl.rentals);if(setVisits)setVisits(pl.visits);if(setNfzCases)setNfzCases(pl.nfzCases);setFinances(pl.finances);};
-      const newTempName=f=>tempPersonName(f.address,f.phone,takenNames(patients,rentals,nfzCases));
+      const [fill,setFill]=useState(false);   // okno „Uzupełnij nazwisko”
+      const pS={patients,rentals,visits,nfzCases,finances},pSet={patients:setPatients,rentals:setRentals,visits:setVisits,nfzCases:setNfzCases,finances:setFinances};   // dla personPlan i applyPerson
+      const people=allClients||patients||[];
       const [detail,setDetail]=useState(null);
       const [showExtend,setShowExtend]=useState(false);
       const [extForm,setExtForm]=useState({newEndDate:"",endTime:"10:00",amountDue:"",amountPaid:"",payDate:"",notes:"",editId:null});
@@ -445,17 +413,14 @@
                   {r.renewable?<Badge color="#7C6AF4">🔄 Odnawialne miesięcznie</Badge>:dl!==null&&<Badge color={ov?"#E05C5C":dl<7?"#F4A261":"#3DAA72"}>{ov?Math.abs(dl)+"d po terminie":dl===0?"Termin dziś!":dl+" dni"}</Badge>}
                 </div>
                 <div style={{display:"flex",gap:6}}>
-                  <Btn small variant="secondary" onClick={()=>{setEf({...r,...(isNoName(r)?{patientName:"",pickedId:null}:{}),amount:String(r.amount),amountPaid:String(+r.amountPaid||0),email:patientFirstEmail((patients||[]).find(p=>p.id===r.patientId&&!isXXX(p.name))||(patients||[]).find(p=>p.name===r.patientName&&!isXXX(p.name)))});setShowEdit(true);}}>✏️ Edytuj</Btn>
+                  <Btn small variant="secondary" onClick={()=>{setEf({...r,...personInit(patients,r),amount:String(r.amount),amountPaid:String(+r.amountPaid||0)});setShowEdit(true);}}>✏️ Edytuj</Btn>
                 </div>
               </div>
 
               <Card style={{marginBottom:10}}>
                 <SectionLabel>Pacjent</SectionLabel>
                 <div style={{fontWeight:700,fontSize:16,marginBottom:12}}>{demo?"Pacjent":r.patientName}</div>
-                {isNoName(r)&&<div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:10,flexWrap:"wrap",background:dk?"#3A1F26":"#FDECEC",borderRadius:12,padding:"10px 12px",marginBottom:12}}>
-                  <span style={{fontSize:13,fontWeight:600,color:"#E05C5C"}}>⚠️ Brak nazwiska</span>
-                  <Btn small onClick={()=>setFill({patientName:"",pickedId:null,phone:r.phone||"",address:r.address||"",email:patientFirstEmail((patients||[]).find(p=>p.id===r.patientId&&!isXXX(p.name)))})}>Uzupełnij nazwisko</Btn>
-                </div>}
+                {isNoName(r)&&<NoNameStrip onClick={()=>setFill(true)}/>}
                 <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:r.address?10:0}}>
                   <div style={{fontSize:14,color:"#7A8FA6"}}>{maskPhone(demo,r.phone)}</div>
                   {r.phone&&!demo&&<div style={{display:"flex",gap:6}}>
@@ -777,31 +742,16 @@
             </div>
           </div>
 
-          {fill&&<Modal title="Uzupełnij nazwisko" onClose={()=>setFill(null)}>
-            <PersonField f={fill} setF={setFill} patients={patients} allClients={allClients}/>
-            <Inp label="Telefon" value={fill.phone} onChange={v=>setFill(f=>({...f,phone:v}))} type="tel"/>
-            <EmailInp value={fill.email} onChange={v=>setFill(f=>({...f,email:v}))} patient={null}/>
-            <Inp label="Adres" value={fill.address} onChange={v=>setFill(f=>({...f,address:v}))}/>
-            <div style={{fontSize:12,color:"#7A8FA6",marginBottom:14,lineHeight:1.5}}>Te dane zapiszą się w tym wypożyczeniu i same trafią na kartę tej osoby w Pacjentach.</div>
-            <Btn disabled={!String(fill.patientName||"").trim()||isXXX(fill.patientName)} style={{width:"100%",justifyContent:"center"}} onClick={()=>{
-              if(personUnclear(patients,fill))return;
-              const pl=personPlan({patients,rentals,visits,nfzCases},r.id,{name:fill.patientName,pickedId:personPicked(patients,fill),phone:fill.phone,address:fill.address},Date.now());
-              if(!pl)return;
-              runPlan(pl);
-              rentalEmailToPatient(setPatients,pl.cardId,pl.name,fill.email);
-              setFill(null);setToast("Nazwisko uzupełnione");
-            }}>Zapisz</Btn>
-          </Modal>}
+          {fill&&<FillNameModal rec={r} kind="rental" S={pS} set={pSet} allClients={people} onClose={()=>setFill(false)} onDone={()=>{setFill(false);setToast("Nazwisko uzupełnione");}}/>}
 
           {showEdit&&ef&&<Modal title="Edytuj wypożyczenie" onClose={()=>setShowEdit(false)}>
             <EquipmentPicker label="Sprzęt" value={ef.equipment} onChange={v=>setEf(f=>({...f,equipment:v,machineId:v===f.equipment?f.machineId:whDefaultCardId(machines,rentals,stock,v,f.id)}))} options={[{value:"",label:"❓ Do ustalenia"},...activeEq.map(x=>({value:x,label:x,sub:eqSub(x)})),...(ef.equipment&&!activeEq.includes(ef.equipment)?[{value:ef.equipment,label:ef.equipment+" (zarchiwizowany)"}]:[])]}/>
             <CardPicker eq={ef.equipment} value={ef.machineId} onChange={v=>setEf(f=>({...f,machineId:v}))} stock={stock} rentals={rentals} excludeId={ef.id}/>
             <EqIssueHint eq={ef.equipment} machineId={ef.machineId} stock={stock}/>
-            {isNoName(r)
-              ?<><PersonField f={ef} setF={setEf} patients={patients} allClients={allClients}/>{!String(ef.patientName||"").trim()&&<div style={{fontSize:12,color:"#E05C5C",margin:"-8px 0 14px"}}>⚠️ Brak nazwiska. Możesz zostawić puste i wpisać później.</div>}</>
-              :<PatientPicker label="Pacjent" value={ef.patientName} onChange={v=>setEf(f=>({...f,patientName:v}))} onSelect={p=>setEf(f=>({...f,patientName:p.name,phone:p.phone,address:p.address,patientId:p.id,email:patientFirstEmail(p)}))} patients={allClients||patients}/>}
+            <PersonField label="Pacjent" f={ef} setF={setEf} people={people} own={personOwn(patients,r)} allowNoName={!isNoName(r)}/>
+            {isNoName(r)&&!String(ef.patientName||"").trim()&&<div style={{fontSize:12,color:"#E05C5C",margin:"-8px 0 14px"}}>⚠️ Brak nazwiska. Możesz zostawić puste i wpisać później.</div>}
             <Inp label="Telefon" value={ef.phone||""} onChange={v=>setEf(f=>({...f,phone:v}))} type="tel"/>
-            <EmailInp value={ef.email} onChange={v=>setEf(f=>({...f,email:v}))} patient={(patients||[]).find(p=>p.id===ef.patientId)||(patients||[]).find(p=>p.name===ef.patientName)}/>
+            <EmailInp value={ef.email} onChange={v=>setEf(f=>({...f,email:v}))} patient={personCard(people,ef,personOwn(patients,r))}/>
             <Inp label="Adres" value={ef.address||""} onChange={v=>setEf(f=>({...f,address:v}))}/>
             <div style={{marginBottom:14}}>
               <div style={{fontSize:12,fontWeight:600,color:"#7A8FA6",marginBottom:8,textTransform:"uppercase",letterSpacing:.5}}>Typ</div>
@@ -829,22 +779,19 @@
             <Btn style={{width:"100%",justifyContent:"center"}} onClick={()=>{
               if(ef.endDate&&ef.startDate&&ef.endDate<ef.startDate){alert("Data zakończenia jest wcześniejsza niż data rozpoczęcia — popraw datę.");return;}
               const cur=rentals.find(x=>x.id===effectiveDetail);
-              const noNm=isNoName(cur);
-              if(noNm&&personUnclear(patients,ef))return;
-              const raw=+ef.amount,pat=noNm?null:pickPatient(patients,ef.patientId,ef.patientName);
+              const own=personOwn(patients,cur),raw=+ef.amount;
+              if(!isNoName(cur)&&!String(ef.patientName||"").trim()){alert("Wpisz nazwisko.");return;}
+              if(personUnclear(people,ef,own))return;
               const hasPayments=cur&&(cur.payments||[]).length>0;
               if(negativeAmount(ef.amount,ef.transport,ef.renewable||hasPayments?0:ef.amountPaid))return;
               const newPaid=ef.renewable?(cur?.amountPaid||0):(hasPayments?cur.payments.reduce((t,q)=>t+(+q.amount||0),0):Math.min(+(ef.amountPaid||0),raw));
               // wpłata (i wpis w Finansach) powstaje tylko wtedy, gdy w polu "Zapłacono" wpisano nową kwotę
               const paidTyped=+(ef.amountPaid||0)!==+(cur?.amountPaid||0);
-              // bez nazwiska albo nazwisko zmienione na osobę bez karty: karta powstaje (lub zmienia nazwę) sama, z danymi z tego wypożyczenia
-              const plan=cur&&(noNm||(!pat&&String(ef.patientName||"").trim()&&ef.patientName!==cur.patientName))
-                ?personPlan({patients,rentals,visits,nfzCases},cur.id,{name:ef.patientName,pickedId:noNm?personPicked(patients,ef):null,phone:ef.phone,address:ef.address},Date.now()+5):null;
-              const patientId=plan?plan.cardId:pat?.id||(ef.patientName===cur?.patientName?ef.patientId:null)||null;
-              const u={...ef,amount:raw,amountPaid:newPaid,patientId,machineId:whValidMachineId(machines,ef.equipment,ef.machineId)};
-              delete u.pickedId;delete u.samePerson;
-              if(plan){u.patientName=plan.name;u.noName=plan.noName;runPlan(plan);}
-              const emailTyped=u.email;delete u.email;   // e-mail idzie do karty pacjenta, nie do wypożyczenia
+              // inna osoba, poprawione nazwisko albo nadal bez nazwiska: karty, opisy i pozostałe wpisy tej osoby zmieniają się razem
+              const plan=cur?personEditPlan(pS,cur,"rental",people,ef,Date.now()+5):null;
+              const u={...personStrip(ef),patientName:String(ef.patientName||"").trim(),amount:raw,amountPaid:newPaid,patientId:own?own.id:cur?.patientId??null,...(plan?plan.rec:{}),machineId:whValidMachineId(machines,ef.equipment,ef.machineId)};
+              if(plan)applyPerson(pS,plan,pSet);
+              const emailTyped=personEmail(ef,plan);delete u.email;   // e-mail idzie do karty pacjenta, nie do wypożyczenia
               if(cur&&cur.transportPaid&&!(+u.transport>0)){u.transportPaid=false;u.transportPaidDate=null;}   // transport wyzerowany po opłaceniu: wpis finansowy znika (niżej), opłacenie się cofa
               rentalEmailToPatient(setPatients,u.patientId,u.patientName,emailTyped);
               // Dla jednorazowych bez payments: jeśli wpisano zapłacono → utwórz wpłatę i wpis finansowy
@@ -873,9 +820,9 @@
                 if(isTransport) return{...f,amount:(cur.transportPaid?(+u.transport||0):f.amount),description:"Transport – "+u.patientName+" ("+(u.equipment||"Do ustalenia")+")"};   // kwota wpisu idzie za zmianą kwoty transportu
                 return f;
               }).filter(f=>!(f.sourceId==="transport-"+effectiveDetail&&!(+f.amount>0))));
-              const pending=plan?[]:syncContactOnSave(
+              const pending=plan&&!(own&&plan.mode==="rename")?[]:syncContactOnSave(
                 {kind:"rental",id:effectiveDetail,patientId:u.patientId,patientName:u.patientName,original:{phone:cur?.phone||"",address:cur?.address||""},updated:{phone:u.phone||"",address:u.address||""}},
-                {patients,setPatients,rentals,setRentals,nfzCases,setNfzCases}
+                {...personAfter(pS,plan),setPatients,setRentals,setNfzCases}
               );
               if(pending.length)setContactSyncPending(pending);
               setShowEdit(false);setToast("Zmiany zapisane");
@@ -994,12 +941,12 @@
           <CardPicker eq={form.equipment} value={form.machineId} onChange={v=>setForm(f=>({...f,machineId:v}))} stock={stock} rentals={rentals} excludeId={null}/>
           <EqIssueHint eq={form.equipment} machineId={form.machineId} stock={stock}/>
 
-          {!form.noName&&<PatientPicker label="Pacjent *" value={form.patientName} onChange={v=>setForm(f=>({...f,patientName:v}))} onSelect={p=>setForm(f=>({...f,patientName:p.name,phone:p.phone,address:p.address,patientId:p.id,email:patientFirstEmail(p)}))} patients={(allClients||patients||[]).filter(p=>!isXXX(p.name))}/>}
-          <NoNameToggle on={form.noName||isXXX(form.patientName)} onChange={on=>setForm(f=>({...f,noName:on,patientName:"",patientId:null}))} preview={newTempName(form)}/>
+          {form.noName!==true&&<PersonField label="Pacjent *" f={form} setF={setForm} people={people} allowNoName/>}
+          <NoNameToggle f={form} setF={setForm} S={pS}/>
           <Inp label="Telefon" value={form.phone} onChange={v=>setForm(f=>({...f,phone:v}))} type="tel"/>
-          <EmailInp value={form.email} onChange={v=>setForm(f=>({...f,email:v}))} patient={(patients||[]).find(p=>p.id===form.patientId)||(patients||[]).find(p=>p.name===form.patientName)}/>
+          <EmailInp value={form.email} onChange={v=>setForm(f=>({...f,email:v}))} patient={personCard(people,form)}/>
           <Inp label="Adres" value={form.address} onChange={v=>setForm(f=>({...f,address:v}))}/>
-          {cpmApplies(form.equipment)&&(()=>{const pt=(patients||[]).find(p=>p.id===form.patientId)||(patients||[]).find(p=>p.name===form.patientName);return <CpmFields value={form.cpm} onChange={c=>setForm(f=>({...f,cpm:c}))} autoBrand={cpmBrandOf(form.equipment)} entries={cpmEntries(pt,rentals)}/>;})()}
+          {cpmApplies(form.equipment)&&(()=>{const pt=personCard(people,form);return <CpmFields value={form.cpm} onChange={c=>setForm(f=>({...f,cpm:c}))} autoBrand={cpmBrandOf(form.equipment)} entries={cpmEntries(pt,rentals,null,personKeyer(patients).ids)}/>;})()}
           <div style={{marginBottom:14}}>
             <div style={{fontSize:12,fontWeight:600,color:"#7A8FA6",marginBottom:8,textTransform:"uppercase",letterSpacing:.5}}>Typ</div>
             <div style={{display:"flex",gap:8}}>{[{v:false,l:"Jednorazowe"},{v:true,l:"🔄 Odnawialne miesięcznie"}].map(o=><button key={String(o.v)} onClick={()=>setForm(f=>({...f,renewable:o.v,endDate:o.v?"":f.endDate}))} style={{flex:1,padding:"10px 8px",borderRadius:12,border:`2px solid ${form.renewable===o.v?"#3E6FB0":"#D9E2F0"}`,background:form.renewable===o.v?"#E1E9F5":"#fff",color:form.renewable===o.v?"#3E6FB0":"#7A8FA6",fontWeight:600,fontSize:13,cursor:"pointer",fontFamily:"inherit"}}>{o.l}</button>)}</div>
@@ -1027,16 +974,15 @@
             if(cpmOn&&!cpmFinal.brand){alert("Wybierz markę szyny (Artromot lub Kinetec) w ustawieniach szyny albo wyczyść pola udo i podudzie.");return;}
             if(negativeAmount(form.amount,form.transport,form.renewable?0:form.amountPaid))return;
             const pid=Date.now(),rid=Date.now()+1,paid=form.renewable?0:+(form.amountPaid||0);
-            const noNm=form.noName||isXXX(form.patientName);   // bez nazwiska: zawsze osobna karta, nigdy szukanie po nazwie
-            const pat=noNm?null:pickPatient(patients,form.patientId,form.patientName);
-            const pname=noNm?newTempName(form):form.patientName,cardId=Date.now()+2;
+            if(personUnclear(people,form))return;
+            const plan=personPlan(pS,null,personD(people,form),Date.now()+2),pname=plan.name;   // nowa osoba albo brak nazwiska: karta powstaje sama
             const firstCycle=form.renewable?[{dueDate:form.startDate,month:form.startDate.slice(0,7),amount:+form.amount||0,paid:false,paidDate:null}]:[];
             const emailTyped=form.email;
-            const nr={...form,email:undefined,patientName:pname,noName:noNm?pname:pat&&isNoName(pat)?pat.noName:undefined,machineId:whValidMachineId(machines,form.equipment,form.machineId),id:rid,patientId:pat?.id||(setPatients?cardId:null),amount:+form.amount,amountPaid:paid,payments:paid>0?[{id:pid,amount:paid,date:form.startDate}]:[],cycles:firstCycle,status:"aktywne",startAllDay:form.startAllDay||false,endAllDay:form.endAllDay||false,allDay:undefined,cpm:cpmFinal};
+            const nr={...personStrip(form),email:undefined,...plan.rec,machineId:whValidMachineId(machines,form.equipment,form.machineId),id:rid,amount:+form.amount,amountPaid:paid,payments:paid>0?[{id:pid,amount:paid,date:form.startDate}]:[],cycles:firstCycle,status:"aktywne",startAllDay:form.startAllDay||false,endAllDay:form.endAllDay||false,allDay:undefined,cpm:cpmFinal};
+            applyPerson(pS,plan,pSet);
+            rentalEmailToPatient(setPatients,plan.cardId,pname,emailTyped);
             setRentals(r=>[nr,...r]);
             if(paid>0)setFinances(fs=>[{id:Date.now()+Math.random(),sourceId:"payment-"+pid,date:form.startDate,type:"przychód",category:"Wypożyczalnia",amount:paid,description:"Wypożyczenie – "+pname+" ("+form.equipment+")"},...fs]);
-            if(setPatients&&!pat){const em=String(emailTyped||"").trim();setPatients(ps=>[...(ps||[]),{id:cardId,name:pname,...(noNm?{noName:pname}:{}),phone:form.phone||"",address:form.address||"",...(em?{emails:[{id:Date.now()+3,address:em,label:""}],email:em}:{}),diagnosis:"",notes:"",defaultPrice:"",birthday:""}]);}
-            else if(pat)rentalEmailToPatient(setPatients,pat.id,pat.name,emailTyped);
             setShowAdd(false);setToast("Wypożyczenie dodane");
           }}>Zapisz wypożyczenie</Btn>
         </Modal>}

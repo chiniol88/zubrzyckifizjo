@@ -984,14 +984,6 @@ var uniqueVisitIds = function uniqueVisitIds(visits, finances) {
     });
   });
 };
-// karta pacjenta dla formularza: wybrana z listy (po numerze), a przy nazwisku wpisanym ręcznie po nazwisku
-var pickPatient = function pickPatient(patients, pid, name) {
-  return (patients || []).find(function (p) {
-    return p.id === pid && p.name === name;
-  }) || (patients || []).find(function (p) {
-    return p.name === name;
-  });
-};
 // ── OSOBA BEZ NAZWISKA ────────────────────────────────────────────────────
 // Dostawa z SMS-a bez nazwiska: w miejscu nazwiska stoi nazwa tymczasowa (adres, potem telefon), a pole noName pamięta tę nazwę.
 // Znacznik działa tylko, dopóki nazwa się nie zmieni, więc nazwisko wpisane gdziekolwiek (także w /nowa/) samo go gasi.
@@ -1051,48 +1043,87 @@ var joinCards = function joinCards(p, t) {
   if (Array.isArray(t.cpmLog) && t.cpmLog.length) o.cpmLog = [].concat(_toConsumableArray(Array.isArray(p.cpmLog) ? p.cpmLog : []), _toConsumableArray(t.cpmLog));
   return o;
 };
-// Czyje jest to wypożyczenie: przygotowuje zmiany we wszystkich zbiorach naraz (każda jako funkcja na liście, do setX).
-// d: name (puste = nazwiska nadal nie ma), pickedId (istniejąca karta tej osoby), phone, address. newId = numer ewentualnej nowej karty.
-// Karta „XXX” z wpisami kilku osób nie jest przemianowywana: to wypożyczenie dostaje własną.
-function personPlan(S, rentalId, d, newId) {
-  var P = S.patients || [],
-    R = S.rentals || [],
-    N = S.nfzCases || [],
-    V = S.visits || [];
-  var r = R.find(function (x) {
-    return x.id === rentalId;
+// Do kogo należy wpis (wypożyczenie, wizyta, wózek): po numerze karty, a wpis bez numeru tylko wtedy, gdy kartę o tej nazwie ma jedna osoba.
+var personKeyer = function personKeyer(patients) {
+  var ids = new Set(),
+    byN = new Map();
+  (patients || []).forEach(function (p) {
+    if (!p) return;
+    ids.add(p.id);
+    byN.set(p.name, byN.has(p.name) ? null : p.id);
   });
-  if (!r) return null;
-  var ids = new Set(P.map(function (p) {
-    return p.id;
-  }));
-  var T = r.patientId != null && P.find(function (p) {
-    return p.id === r.patientId;
-  }) || P.find(function (p) {
-    return p.name === r.patientName;
-  }) || null;
-  var ofT = function ofT(x) {
-    return !!T && !!x && (x.patientId === T.id || !ids.has(x.patientId) && x.patientName === T.name);
+  var cardOf = function cardOf(x) {
+    if (!x) return null;
+    if (x.patientId != null && ids.has(x.patientId)) return x.patientId;
+    var c = byN.get(x.patientName);
+    return c == null ? null : c;
   };
-  var others = R.filter(function (x) {
-    return x.id !== rentalId && ofT(x);
-  }).length + V.filter(ofT).length + N.filter(ofT).length;
-  var whole = !!T && isNoName(T) && !(isXXX(T.name) && others > 0); // karta tylko tej jednej osoby, więc zmiana dotyczy całej karty
-  var isMineR = function isMineR(x) {
-      return x.id === rentalId || whole && ofT(x);
+  return {
+    ids: ids,
+    cardOf: cardOf,
+    key: function key(x) {
+      var c = cardOf(x);
+      return c != null ? "c" + c : "n" + (x && x.patientName || "");
+    }
+  };
+};
+var sameName = function sameName(a, b) {
+  return String(a || "").trim().toLowerCase() === String(b || "").trim().toLowerCase();
+};
+var mapSame = function mapSame(l, fn) {
+  var ch = false;
+  var o = l.map(function (x) {
+    var y = fn(x);
+    if (y !== x) ch = true;
+    return y;
+  });
+  return ch ? o : l;
+};
+// JEDYNE miejsce, w którym wpis dostaje osobę (nowe i edytowane wypożyczenia, wózki, wizyty). Nigdy nie zgaduje po samej nazwie.
+// Przygotowuje zmiany we wszystkich zbiorach naraz (każda jako funkcja na liście, do setX); recId=null: wpis dopiero powstaje, jego pola są w rec.
+// d: name (puste = nazwiska nadal nie ma), pickedId (istniejąca karta tej osoby), rename (poprawka nazwiska tej samej osoby), phone, address,
+//    apart (to ktoś inny niż klient bez karty o tym samym nazwisku: tamten dostaje wtedy swoją kartę).
+// newId = numer ewentualnej nowej karty. Karta „XXX” z wpisami kilku osób nie jest przemianowywana: ten wpis dostaje własną.
+function personPlan(S, recId, d, newId) {
+  var kind = arguments.length > 4 && arguments[4] !== undefined ? arguments[4] : "rental";
+  var P = S.patients || [],
+    L = {
+      rental: S.rentals || [],
+      nfz: S.nfzCases || [],
+      visit: S.visits || []
     },
-    isMine = function isMine(x) {
-      return whole && ofT(x);
-    };
+    KINDS = ["rental", "visit", "nfz"];
+  var r = recId == null ? null : L[kind].find(function (x) {
+    return x.id === recId;
+  });
+  if (recId != null && !r) return null;
+  var K = personKeyer(P),
+    tid = r ? K.cardOf(r) : null,
+    T = tid == null ? null : P.find(function (p) {
+      return p.id === tid;
+    });
+  var ofT = function ofT(x) {
+    return !!T && K.cardOf(x) === T.id;
+  };
+  var others = KINDS.reduce(function (n, k) {
+    return n + L[k].filter(function (x) {
+      return !(k === kind && x.id === recId) && ofT(x);
+    }).length;
+  }, 0);
+  var tmpT = !!T && isNoName(T) && !(isXXX(T.name) && others > 0); // karta tymczasowa tylko tej jednej osoby
+  var E = d.pickedId != null ? P.find(function (p) {
+    return p.id === d.pickedId && !(tmpT && p.id === T.id);
+  }) : null;
+  var whole = !!T && (tmpT || !E && !!d.rename); // zmiana dotyczy całej karty, nie tylko tego wpisu
+  var mine = function mine(k, x) {
+    return r && k === kind && x.id === recId || whole && ofT(x);
+  };
   var phone = String(d.phone || "").trim(),
     address = String(d.address || "").trim(),
     typed = String(d.name || "").trim();
-  var E = d.pickedId != null ? P.find(function (p) {
-    return p.id === d.pickedId && !(whole && T && p.id === T.id);
-  }) : null;
   var temp = !E && (!typed || isXXX(typed));
-  var name = E ? E.name : temp ? tempPersonName(address, phone, takenNames(P, R, N, function (x, k) {
-    return k === "p" ? whole && x.id === T.id : k === "r" ? isMineR(x) : isMine(x);
+  var name = E ? E.name : temp ? tempPersonName(address, phone, takenNames(P, L.rental, L.nfz, function (x, k) {
+    return k === "p" ? whole && x.id === T.id : mine(k === "r" ? "rental" : "nfz", x);
   })) : typed;
   var noName = E ? isNoName(E) ? E.name : undefined : temp ? name : undefined;
   var cardId = E ? E.id : whole ? T.id : newId;
@@ -1103,21 +1134,69 @@ function personPlan(S, rentalId, d, newId) {
       noName: noName
     });
   };
+  // imiennik: starsze wpisy bez numeru przypinamy do dotychczasowej karty o tej nazwie, zanim pojawi się druga taka sama
+  var twins = E || temp ? [] : P.filter(function (p) {
+      return p.name === name && !(whole && p.id === T.id);
+    }),
+    loose = function loose(k, x) {
+      return !!x && x.patientName === name && !K.ids.has(x.patientId) && !mine(k, x);
+    };
+  var alone = d.apart && !E && !temp && !P.some(function (p) {
+    return p.name === name;
+  }) ? ["rental", "nfz", "visit"].flatMap(function (k) {
+    return L[k].filter(function (x) {
+      return loose(k, x);
+    });
+  }) : [];
+  var first = function first(k) {
+    return (alone.find(function (x) {
+      return x[k];
+    }) || {})[k] || "";
+  };
+  var bindTo = twins.length === 1 ? twins[0].id : alone.length ? newId + 9 : null;
+  var addAlone = function addAlone(l) {
+    return alone.length ? [].concat(_toConsumableArray(l), [{
+      id: bindTo,
+      name: name,
+      phone: first("phone"),
+      address: first("address"),
+      diagnosis: "",
+      notes: "",
+      defaultPrice: "",
+      birthday: ""
+    }]) : l;
+  };
+  var move = function move(k) {
+    return function (x) {
+      return mine(k, x) ? k !== "visit" && r && k === kind && x.id === recId ? _objectSpread(_objectSpread({}, link(x)), {}, {
+        phone: phone,
+        address: address
+      }) : link(x) : bindTo != null && loose(k, x) ? _objectSpread(_objectSpread({}, x), {}, {
+        patientId: bindTo
+      }) : x;
+    };
+  };
   // opisy w Finansach: wiersze tych wypożyczeń, wizyt i wózków
   var rows = [];
-  R.filter(isMineR).forEach(function (x) {
+  L.rental.filter(function (x) {
+    return mine("rental", x);
+  }).forEach(function (x) {
     return rows.push([x.patientName, function (s) {
       return (x.payments || []).some(function (q) {
         return s === "payment-" + q.id;
       }) || s === "transport-" + x.id || s.startsWith("cycle-" + x.id + "-") || s.startsWith("extend-" + x.id + "-");
     }]);
   });
-  V.filter(isMine).forEach(function (x) {
+  L.visit.filter(function (x) {
+    return mine("visit", x);
+  }).forEach(function (x) {
     return rows.push([x.patientName, function (s) {
       return s === "visit-" + x.id;
     }]);
   });
-  N.filter(isMine).forEach(function (x) {
+  L.nfz.filter(function (x) {
+    return mine("nfz", x);
+  }).forEach(function (x) {
     return rows.push([x.patientName, function (s) {
       return s === "wozek-" + x.id;
     }]);
@@ -1147,79 +1226,89 @@ function personPlan(S, rentalId, d, newId) {
       }) : l
     });
   };
+  // na istniejącej karcie dopisujemy tylko to, czego brakuje
+  var fill = function fill(p) {
+    var o = !p.phone && phone ? withPhone(p) : p;
+    if (!p.address && address) o = _objectSpread(_objectSpread({}, o), {}, {
+      address: address
+    });
+    return o;
+  };
   return {
     cardId: cardId,
     name: name,
     noName: noName,
+    mode: E ? "pick" : whole ? "rename" : "new",
+    rec: {
+      patientId: cardId,
+      patientName: name,
+      noName: noName
+    },
     patients: function patients(ps) {
       var o = ps || [];
       if (E) {
-        var t = whole ? o.find(function (p) {
+        var t = tmpT ? o.find(function (p) {
           return p.id === T.id;
-        }) : null;
-        o = o.map(function (p) {
-          return p.id === E.id ? joinCards(_objectSpread(_objectSpread({}, p.phone ? p : withPhone(p)), {}, {
-            address: p.address || address
-          }), t) : p;
-        });
-        if (whole) o = o.filter(function (p) {
+        }) : null; // karta tymczasowa znika, bo wszystko z niej przeszło na kartę tej osoby
+        return mapSame(tmpT ? o.filter(function (p) {
           return p.id !== T.id;
-        }); // karta tymczasowa znika, bo wszystko z niej przeszło na kartę tej osoby
-        return o;
+        }) : o, function (p) {
+          return p.id === E.id ? joinCards(fill(p), t) : p;
+        });
       }
-      if (whole) return o.map(function (p) {
-        return p.id === T.id ? _objectSpread(_objectSpread({}, withPhone(p)), {}, {
+      if (whole) return addAlone(o).map(function (p) {
+        return p.id === T.id ? tmpT ? _objectSpread(_objectSpread({}, withPhone(p)), {}, {
           name: name,
           noName: noName,
           address: address || p.address || ""
+        }) : _objectSpread(_objectSpread({}, fill(p)), {}, {
+          name: name,
+          noName: noName
         }) : p;
       });
-      return [].concat(_toConsumableArray(o), [{
+      return [].concat(_toConsumableArray(addAlone(o)), [_objectSpread(_objectSpread({
         id: cardId,
-        name: name,
-        noName: noName,
+        name: name
+      }, noName ? {
+        noName: noName
+      } : {}), {}, {
         phone: phone,
         address: address,
         diagnosis: "",
         notes: "",
         defaultPrice: "",
         birthday: ""
-      }]);
+      })]);
     },
-    rentals: function rentals(rs) {
-      return (rs || []).map(function (x) {
-        return x.id === rentalId ? _objectSpread(_objectSpread({}, link(x)), {}, {
-          phone: phone,
-          address: address
-        }) : isMineR(x) ? link(x) : x;
-      });
+    rentals: function rentals(l) {
+      return mapSame(l || [], move("rental"));
     },
-    visits: function visits(vs) {
-      return (vs || []).map(function (x) {
-        return isMine(x) ? link(x) : x;
-      });
+    visits: function visits(l) {
+      return mapSame(l || [], move("visit"));
     },
-    nfzCases: function nfzCases(cs) {
-      return (cs || []).map(function (x) {
-        return isMine(x) ? link(x) : x;
-      });
+    nfzCases: function nfzCases(l) {
+      return mapSame(l || [], move("nfz"));
     },
-    finances: function finances(fs) {
-      return (fs || []).map(reDesc);
+    finances: function finances(l) {
+      return mapSame(l || [], reDesc);
     }
   };
 }
+// zapisuje przygotowane zmiany; zbiorów, w których nic się nie zmienia, nie rusza. set: {patients:setPatients,...}
+var applyPerson = function applyPerson(S, pl, set) {
+  return ["patients", "rentals", "visits", "nfzCases", "finances"].forEach(function (k) {
+    if (set[k] && (!S[k] || pl[k](S[k]) !== S[k])) set[k](pl[k]);
+  });
+};
 // Karta „XXX”, na której leżą wypożyczenia różnych osób: każde dostaje własną kartę (ten sam telefon i adres = ta sama osoba).
 var xxxRentals = function xxxRentals(S, cardId) {
   var T = (S.patients || []).find(function (p) {
     return p.id === cardId;
   });
   if (!T || !isXXX(T.name)) return [];
-  var ids = new Set((S.patients || []).map(function (p) {
-    return p.id;
-  }));
+  var K = personKeyer(S.patients);
   return (S.rentals || []).filter(function (x) {
-    return x.patientId === T.id || !ids.has(x.patientId) && x.patientName === T.name;
+    return K.cardOf(x) === T.id;
   });
 };
 function splitXXX(S, cardId, baseId) {
@@ -1556,7 +1645,8 @@ var cpmText = function cpmText(e, demo) {
   return demo ? "udo •• · podudzie ••" : [e.thigh ? "udo " + e.thigh + " cm" : null, e.shank ? "podudzie " + e.shank + " cm" : null].filter(Boolean).join(" · ");
 };
 // wszystkie wpisy pacjenta (z wypożyczeń i z karty), najnowsze pierwsze; excludeRentalId pomija wpis z danego wypożyczenia
-function cpmEntries(pat, rentals, excludeRentalId) {
+// cardIds: numery wszystkich kart; wypożyczenie z numerem innej karty to imiennik, nie ta osoba
+function cpmEntries(pat, rentals, excludeRentalId, cardIds) {
   if (!pat) return [];
   var out = [];
   (Array.isArray(pat.cpmLog) ? pat.cpmLog : []).forEach(function (e) {
@@ -1573,7 +1663,7 @@ function cpmEntries(pat, rentals, excludeRentalId) {
   });
   (rentals || []).forEach(function (r) {
     if (!r || r.id === excludeRentalId || !cpmHas(r.cpm) || !/^\d{4}-\d{2}-\d{2}$/.test(r.startDate || "")) return;
-    if (!(r.patientId != null && r.patientId === pat.id) && !(pat.name && r.patientName === pat.name)) return;
+    if (!(r.patientId != null && r.patientId === pat.id) && !(pat.name && r.patientName === pat.name && !(cardIds && cardIds.has(r.patientId)))) return;
     out.push({
       key: "r" + r.id,
       order: +r.id || 0,
@@ -1906,6 +1996,10 @@ var RENTAL_SOURCES = [{
   value: "slawek",
   label: FZ_DEMO ? "🤝 Polecenie" : "🤝 Sławek",
   color: "#3DAA72"
+}, {
+  value: "krystian",
+  label: FZ_DEMO ? "🤝 Polecenie 2" : "🤝 Krystian",
+  color: "#D4699B"
 }, {
   value: "szpital",
   label: "🏥 Szpital",

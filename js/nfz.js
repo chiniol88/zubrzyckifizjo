@@ -5,18 +5,13 @@
       return new Date(y+years,m-1,d).getFullYear()+"-"+String(new Date(y+years,m-1,d).getMonth()+1).padStart(2,"0")+"-"+String(new Date(y+years,m-1,d).getDate()).padStart(2,"0");
     };
 
-    function NFZ({nfzCases,setNfzCases,initialSel,onSelCleared,setFinances,patients,setPatients,rentals,setRentals,allClients}) {
+    function NFZ({nfzCases,setNfzCases,initialSel,onSelCleared,visits,setVisits,finances,setFinances,patients,setPatients,rentals,setRentals,allClients}) {
       const dk = useContext(DarkCtx);
       const demo = useDemo();
       // e-mail z formularza idzie do KARTY PACJENTA (jak w wypożyczeniach), nie do samej sprawy NFZ
-      const patOf = f => (patients||[]).find(p=>p.id===f.patientId)||(patients||[]).find(p=>p.name===f.patientName);
-      const emailToCard = (f,emailTyped) => {
-        const em=String(emailTyped==null?"":emailTyped).trim();
-        if(!em||!setPatients)return;
-        const pat=patOf(f);
-        if(pat)rentalEmailToPatient(setPatients,pat.id,pat.name,em);
-        else setPatients(ps=>[...(ps||[]),{id:Date.now()+2,name:f.patientName,phone:f.phone||"",address:f.address||"",emails:[{id:Date.now()+3,address:em,label:""}],email:em,diagnosis:"",notes:"",defaultPrice:"",birthday:""}]);
-      };
+      const pS={patients,rentals,visits,nfzCases,finances},pSet={patients:setPatients,rentals:setRentals,visits:setVisits,nfzCases:setNfzCases,finances:setFinances};   // dla personPlan i applyPerson
+      const people=allClients||patients||[];
+      const [fill,setFill] = useState(false);   // okno „Uzupełnij nazwisko”
       const [showAdd,setShowAdd] = useState(false);
       const [form,setForm] = useState(emptyNFZ);
       const [selId,setSelId] = useState(null);
@@ -55,7 +50,7 @@
       const today = todayLocal();
 
       const sourceFromRentals = p => {
-        const mine=(rentals||[]).filter(r=>r.source&&(r.patientId?r.patientId===p.id:r.patientName===p.name));
+        const K=personKeyer(patients),mine=(rentals||[]).filter(r=>{const c=K.cardOf(r);return r.source&&(c!=null?c===p.id:r.patientName===p.name&&!K.ids.has(p.id));});
         if(!mine.length) return "";
         return mine.reduce((a,b)=>(b.startDate||"")>(a.startDate||"")?b:a).source;
       };
@@ -87,10 +82,11 @@
             <div style={{padding:"16px 20px 0"}}>
               <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:16}}>
                 <div style={{fontFamily:"'Syne',sans-serif",fontSize:22,fontWeight:800}}>{demo?"Pacjent":cas.patientName}</div>
-                <Btn small variant="secondary" onClick={()=>setEditForm({...cas,email:patientFirstEmail(patOf(cas))})}>✏️ Edytuj</Btn>
+                <Btn small variant="secondary" onClick={()=>setEditForm({...cas,...personInit(patients,cas)})}>✏️ Edytuj</Btn>
               </div>
               <Card style={{marginBottom:10}}>
                 <SectionLabel>Dane pacjenta</SectionLabel>
+                {isNoName(cas)&&<NoNameStrip onClick={()=>setFill(true)}/>}
                 <div style={{display:"grid",gap:10}}>
                   {cas.phone&&<div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}>
                     <span style={{fontSize:14,color:dk?"#C8E8E8":"#1C2B3A"}}>{maskPhone(demo,cas.phone)}</span>
@@ -140,10 +136,11 @@
             </div>
           </div>
           {editForm&&<Modal title="Edytuj" onClose={()=>setEditForm(null)}>
-            <PatientPicker label="Klient" value={editForm.patientName} onChange={v=>setEditForm(f=>({...f,patientName:v}))} onSelect={p=>setEditForm(f=>({...f,patientName:p.name,phone:p.phone||f.phone,address:p.address||f.address,patientId:p.id,email:patientFirstEmail(p),source:f.source||sourceFromRentals(p)}))} patients={allClients||patients||[]}/>
+            <PersonField label="Klient" f={editForm} setF={setEditForm} people={people} own={personOwn(patients,cas)} allowNoName={!isNoName(cas)} extra={(p,x)=>({source:x.source||sourceFromRentals(p)})}/>
+            {isNoName(cas)&&!String(editForm.patientName||"").trim()&&<div style={{fontSize:12,color:"#E05C5C",margin:"-8px 0 14px"}}>⚠️ Brak nazwiska. Możesz zostawić puste i wpisać później.</div>}
             <Inp label="Adres" value={editForm.address||""} onChange={v=>setEditForm(f=>({...f,address:v}))} placeholder="ul. Przykładowa 1, Gliwice"/>
             <Inp label="Telefon" value={editForm.phone||""} onChange={v=>setEditForm(f=>({...f,phone:v}))} type="tel"/>
-            <EmailInp value={editForm.email} onChange={v=>setEditForm(f=>({...f,email:v}))} patient={patOf(editForm)}/>
+            <EmailInp value={editForm.email} onChange={v=>setEditForm(f=>({...f,email:v}))} patient={personCard(people,editForm,personOwn(patients,cas))}/>
             <div style={{display:"flex",alignItems:"center",gap:10,marginBottom:14,cursor:"pointer"}} onClick={()=>setEditForm(f=>({...f,hasDisabilityCert:!f.hasDisabilityCert}))}>
               <div style={{width:22,height:22,borderRadius:6,border:`2px solid ${editForm.hasDisabilityCert?"#3DAA72":"#D9E2F0"}`,background:editForm.hasDisabilityCert?"#3DAA72":"#fff",display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}>
                 {editForm.hasDisabilityCert&&<span style={{color:"#fff",fontSize:13}}>✓</span>}
@@ -156,20 +153,24 @@
             <Txa label="Notatki" value={editForm.notes||""} onChange={v=>setEditForm(f=>({...f,notes:v}))} rows={2}/>
             <Btn style={{width:"100%",justifyContent:"center"}} onClick={()=>{
               const orig=cases.find(x=>x.id===selId);
-              const {email:emailTyped,...efSave}=editForm;
+              if(!orig)return;
+              const own=personOwn(patients,orig),{email:_e,...efRest}=personStrip(editForm);
+              if(!isNoName(orig)&&!String(editForm.patientName||"").trim()){alert("Wpisz nazwisko.");return;}
+              if(personUnclear(people,editForm,own))return;
+              const plan=personEditPlan(pS,orig,"nfz",people,editForm,Date.now()+5);
+              const efSave={...efRest,patientName:String(editForm.patientName||"").trim(),patientId:own?own.id:orig.patientId??null,...(plan?plan.rec:{})};
+              if(plan)applyPerson(pS,plan,pSet);
               setNfzCases(cs=>cs.map(x=>x.id===selId?{...x,...efSave}:x));
-              emailToCard(editForm,emailTyped);
-              if(orig&&orig.patientName!==editForm.patientName){
-                setFinances(fs=>fs.map(f=>f.sourceId==="wozek-"+selId?{...f,description:"Wózek – "+editForm.patientName}:f));
-              }
-              const pending=syncContactOnSave(
-                {kind:"nfz",id:selId,patientId:editForm.patientId||null,patientName:editForm.patientName,original:{phone:orig?.phone||"",address:orig?.address||""},updated:{phone:editForm.phone||"",address:editForm.address||""}},
-                {patients,setPatients,rentals,setRentals,nfzCases,setNfzCases}
+              rentalEmailToPatient(setPatients,efSave.patientId,efSave.patientName,personEmail(editForm,plan));
+              const pending=plan&&!(own&&plan.mode==="rename")?[]:syncContactOnSave(
+                {kind:"nfz",id:selId,patientId:efSave.patientId,patientName:efSave.patientName,original:{phone:orig.phone||"",address:orig.address||""},updated:{phone:editForm.phone||"",address:editForm.address||""}},
+                {...personAfter(pS,plan),setPatients,setRentals,setNfzCases}
               );
               if(pending.length)setContactSyncPending(pending);
               setEditForm(null);setToast("Zapisano zmiany");
             }}>Zapisz zmiany</Btn>
           </Modal>}
+          {fill&&<FillNameModal rec={cas} kind="nfz" S={pS} set={pSet} allClients={people} onClose={()=>setFill(false)} onDone={()=>{setFill(false);setToast("Nazwisko uzupełnione");}}/>}
           {contactSyncPending&&<ContactSyncModal items={contactSyncPending} onClose={()=>setContactSyncPending(null)} onConfirm={items=>{applyContactUpdates(items,{setPatients,setRentals,setNfzCases});setContactSyncPending(null);}}/>}
           {confirmDel&&<Modal title="Usuń" onClose={()=>setConfirmDel(false)}>
             <div style={{fontSize:15,marginBottom:20}}>Na pewno usunąć tę pozycję?</div>
@@ -207,8 +208,9 @@
             return <Card key={cas.id} onClick={()=>setSelId(cas.id)}>
               <div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}>
                 <div style={{flex:1}}>
-                  <div style={{display:"flex",alignItems:"center",gap:6,marginBottom:3}}>
+                  <div style={{display:"flex",alignItems:"center",gap:6,marginBottom:3,flexWrap:"wrap"}}>
                     <div style={{fontWeight:700,fontSize:15}}>{demo?"Pacjent":cas.patientName}</div>
+                    {isNoName(cas)&&<NoNameBadge/>}
                     {cas.hasDisabilityCert&&<Badge color="#7C6AF4">🪪 Orzeczenie</Badge>}
                   </div>
                   <div style={{fontSize:13,color:"#7A8FA6",display:"flex",gap:10,flexWrap:"wrap",alignItems:"center"}}>
@@ -232,10 +234,11 @@
           })}
         </div>
         {showAdd&&<Modal title="Nowy wózek" onClose={()=>setShowAdd(false)}>
-          <PatientPicker label="Klient *" value={form.patientName} onChange={v=>setForm(f=>({...f,patientName:v}))} onSelect={p=>setForm(f=>({...f,patientName:p.name,phone:p.phone||f.phone,address:p.address||f.address,patientId:p.id,email:patientFirstEmail(p),source:f.source||sourceFromRentals(p)}))} patients={allClients||patients||[]}/>
+          {form.noName!==true&&<PersonField label="Klient *" f={form} setF={setForm} people={people} allowNoName extra={(p,x)=>({source:x.source||sourceFromRentals(p)})}/>}
+          <NoNameToggle f={form} setF={setForm} S={pS}/>
           <Inp label="Adres" value={form.address} onChange={v=>setForm(f=>({...f,address:v}))} placeholder="ul. Przykładowa 1, Gliwice"/>
           <Inp label="Telefon" value={form.phone} onChange={v=>setForm(f=>({...f,phone:v}))} type="tel"/>
-          <EmailInp value={form.email} onChange={v=>setForm(f=>({...f,email:v}))} patient={patOf(form)}/>
+          <EmailInp value={form.email} onChange={v=>setForm(f=>({...f,email:v}))} patient={personCard(people,form)}/>
           <div style={{display:"flex",alignItems:"center",gap:10,marginBottom:14,cursor:"pointer"}} onClick={()=>setForm(f=>({...f,hasDisabilityCert:!f.hasDisabilityCert}))}>
             <div style={{width:22,height:22,borderRadius:6,border:`2px solid ${form.hasDisabilityCert?"#3DAA72":"#D9E2F0"}`,background:form.hasDisabilityCert?"#3DAA72":"#fff",display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}>
               {form.hasDisabilityCert&&<span style={{color:"#fff",fontSize:13}}>✓</span>}
@@ -246,7 +249,14 @@
           <Inp label="Data zamówienia" value={form.orderDate} onChange={v=>setForm(f=>({...f,orderDate:v}))} type="date"/>
           <Sel label="Skąd dowiedział się o wózku?" value={form.source||""} onChange={v=>setForm(f=>({...f,source:v}))} options={[{value:"",label:"— nie wiem / nie podał"},...RENTAL_SOURCES.map(s=>({value:s.value,label:s.label}))]}/>
           <Txa label="Notatki" value={form.notes} onChange={v=>setForm(f=>({...f,notes:v}))} rows={2}/>
-          <Btn disabled={!form.patientName} style={{width:"100%",justifyContent:"center"}} onClick={()=>{if(!form.patientName)return;const {email:emailTyped,...formSave}=form;setNfzCases(cs=>[{...formSave,id:Date.now()},...(cs||[])]);if(setPatients&&!patOf(form)){const em=String(emailTyped||"").trim();setPatients(ps=>[...(ps||[]),{id:Date.now()+1,name:form.patientName,phone:form.phone||"",address:form.address||"",...(em?{emails:[{id:Date.now()+3,address:em,label:""}],email:em}:{}),diagnosis:"",notes:"",defaultPrice:"",birthday:""}]);}else emailToCard(form,emailTyped);setForm(emptyNFZ());setShowAdd(false);setToast("Dodano");}}>Dodaj</Btn>
+          <Btn disabled={!form.patientName&&!form.noName} style={{width:"100%",justifyContent:"center"}} onClick={()=>{
+            if(personUnclear(people,form))return;
+            const plan=personPlan(pS,null,personD(people,form),Date.now()+1,"nfz"),{email:emailTyped,...formSave}=personStrip(form);
+            applyPerson(pS,plan,pSet);
+            rentalEmailToPatient(setPatients,plan.cardId,plan.name,emailTyped);
+            setNfzCases(cs=>[{...formSave,...plan.rec,id:Date.now()},...(cs||[])]);
+            setForm(emptyNFZ());setShowAdd(false);setToast("Dodano");
+          }}>Dodaj</Btn>
         </Modal>}
         {payWindow}
         {toast&&<Toast msg={toast} onDone={()=>setToast(null)}/>}
