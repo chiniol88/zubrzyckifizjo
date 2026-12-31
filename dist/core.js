@@ -992,6 +992,282 @@ var pickPatient = function pickPatient(patients, pid, name) {
     return p.name === name;
   });
 };
+// ── OSOBA BEZ NAZWISKA ────────────────────────────────────────────────────
+// Dostawa z SMS-a bez nazwiska: w miejscu nazwiska stoi nazwa tymczasowa (adres, potem telefon), a pole noName pamięta tę nazwę.
+// Znacznik działa tylko, dopóki nazwa się nie zmieni, więc nazwisko wpisane gdziekolwiek (także w /nowa/) samo go gasi.
+var isXXX = function isXXX(n) {
+  return /^x{2,}\d*$/i.test(String(n == null ? "" : n).replace(/[\s.,?_()-]/g, ""));
+};
+var isNoName = function isNoName(o) {
+  if (!o) return false;
+  var n = String((o.patientName !== undefined ? o.patientName : o.name) || "").trim();
+  return !!n && (o.noName === n || isXXX(n) || n === String(o.address || "").trim());
+};
+var takenNames = function takenNames(patients, rentals, nfzCases, skip) {
+  return new Set([].concat(_toConsumableArray((patients || []).filter(function (p) {
+    return p && !(skip && skip(p, "p"));
+  }).map(function (p) {
+    return p.name;
+  })), _toConsumableArray((rentals || []).filter(function (r) {
+    return r && !(skip && skip(r, "r"));
+  }).map(function (r) {
+    return r.patientName;
+  })), _toConsumableArray((nfzCases || []).filter(function (c) {
+    return c && !(skip && skip(c, "n"));
+  }).map(function (c) {
+    return c.patientName;
+  }))).filter(Boolean));
+};
+// powtórzona nazwa dostaje numer, żeby nic, co szuka osoby po nazwie, nie trafiło na kogoś innego
+var tempPersonName = function tempPersonName(address, phone, taken) {
+  var base = String(address || "").trim() || String(phone || "").trim() || "Bez nazwiska";
+  var n = base,
+    i = 2;
+  while (taken.has(n)) n = base + " (" + i++ + ")";
+  return n;
+};
+// karta tymczasowa t znika na rzecz karty p: to, co ktoś na niej zapisał (e-mail, notatki, ustawienia szyny), przechodzi dalej
+var joinCards = function joinCards(p, t) {
+  if (!t) return p;
+  var have = getEmails(p),
+    add = getEmails(t).filter(function (e) {
+      return !have.some(function (x) {
+        return x.address.trim().toLowerCase() === e.address.trim().toLowerCase();
+      });
+    });
+  var o = _objectSpread({}, p);
+  if (add.length) {
+    o.emails = [].concat(_toConsumableArray(have), _toConsumableArray(add)).map(function (x, i) {
+      return x.id === "legacy" ? _objectSpread(_objectSpread({}, x), {}, {
+        id: Date.now() + i
+      }) : x;
+    });
+    o.email = o.emails[0].address;
+  }
+  if (String(t.notes || "").trim()) o.notes = [p.notes, t.notes].filter(function (x) {
+    return String(x || "").trim();
+  }).join("\n");
+  if (!p.diagnosis && t.diagnosis) o.diagnosis = t.diagnosis;
+  if (Array.isArray(t.cpmLog) && t.cpmLog.length) o.cpmLog = [].concat(_toConsumableArray(Array.isArray(p.cpmLog) ? p.cpmLog : []), _toConsumableArray(t.cpmLog));
+  return o;
+};
+// Czyje jest to wypożyczenie: przygotowuje zmiany we wszystkich zbiorach naraz (każda jako funkcja na liście, do setX).
+// d: name (puste = nazwiska nadal nie ma), pickedId (istniejąca karta tej osoby), phone, address. newId = numer ewentualnej nowej karty.
+// Karta „XXX” z wpisami kilku osób nie jest przemianowywana: to wypożyczenie dostaje własną.
+function personPlan(S, rentalId, d, newId) {
+  var P = S.patients || [],
+    R = S.rentals || [],
+    N = S.nfzCases || [],
+    V = S.visits || [];
+  var r = R.find(function (x) {
+    return x.id === rentalId;
+  });
+  if (!r) return null;
+  var ids = new Set(P.map(function (p) {
+    return p.id;
+  }));
+  var T = r.patientId != null && P.find(function (p) {
+    return p.id === r.patientId;
+  }) || P.find(function (p) {
+    return p.name === r.patientName;
+  }) || null;
+  var ofT = function ofT(x) {
+    return !!T && !!x && (x.patientId === T.id || !ids.has(x.patientId) && x.patientName === T.name);
+  };
+  var others = R.filter(function (x) {
+    return x.id !== rentalId && ofT(x);
+  }).length + V.filter(ofT).length + N.filter(ofT).length;
+  var whole = !!T && isNoName(T) && !(isXXX(T.name) && others > 0); // karta tylko tej jednej osoby, więc zmiana dotyczy całej karty
+  var isMineR = function isMineR(x) {
+      return x.id === rentalId || whole && ofT(x);
+    },
+    isMine = function isMine(x) {
+      return whole && ofT(x);
+    };
+  var phone = String(d.phone || "").trim(),
+    address = String(d.address || "").trim(),
+    typed = String(d.name || "").trim();
+  var E = d.pickedId != null ? P.find(function (p) {
+    return p.id === d.pickedId && !(whole && T && p.id === T.id);
+  }) : null;
+  var temp = !E && (!typed || isXXX(typed));
+  var name = E ? E.name : temp ? tempPersonName(address, phone, takenNames(P, R, N, function (x, k) {
+    return k === "p" ? whole && x.id === T.id : k === "r" ? isMineR(x) : isMine(x);
+  })) : typed;
+  var noName = E ? isNoName(E) ? E.name : undefined : temp ? name : undefined;
+  var cardId = E ? E.id : whole ? T.id : newId;
+  var link = function link(x) {
+    return _objectSpread(_objectSpread({}, x), {}, {
+      patientId: cardId,
+      patientName: name,
+      noName: noName
+    });
+  };
+  // opisy w Finansach: wiersze tych wypożyczeń, wizyt i wózków
+  var rows = [];
+  R.filter(isMineR).forEach(function (x) {
+    return rows.push([x.patientName, function (s) {
+      return (x.payments || []).some(function (q) {
+        return s === "payment-" + q.id;
+      }) || s === "transport-" + x.id || s.startsWith("cycle-" + x.id + "-") || s.startsWith("extend-" + x.id + "-");
+    }]);
+  });
+  V.filter(isMine).forEach(function (x) {
+    return rows.push([x.patientName, function (s) {
+      return s === "visit-" + x.id;
+    }]);
+  });
+  N.filter(isMine).forEach(function (x) {
+    return rows.push([x.patientName, function (s) {
+      return s === "wozek-" + x.id;
+    }]);
+  });
+  var reDesc = function reDesc(f) {
+    var sid = String(f && f.sourceId || ""),
+      ds = f && f.description;
+    if (!sid || !ds) return f;
+    var row = rows.find(function (q) {
+        return q[1](sid);
+      }),
+      old = row && row[0];
+    if (!old || old === name || !ds.includes(old) || name.includes(old) && ds.includes(name)) return f;
+    return _objectSpread(_objectSpread({}, f), {}, {
+      description: ds.split(old).join(name)
+    });
+  };
+  var withPhone = function withPhone(p) {
+    if (!phone || p.phone === phone) return p;
+    var l = Array.isArray(p.phones) ? p.phones : [];
+    return _objectSpread(_objectSpread({}, p), {}, {
+      phone: phone,
+      phones: l.length ? l.map(function (q, i) {
+        return i === 0 ? _objectSpread(_objectSpread({}, q), {}, {
+          number: phone
+        }) : q;
+      }) : l
+    });
+  };
+  return {
+    cardId: cardId,
+    name: name,
+    noName: noName,
+    patients: function patients(ps) {
+      var o = ps || [];
+      if (E) {
+        var t = whole ? o.find(function (p) {
+          return p.id === T.id;
+        }) : null;
+        o = o.map(function (p) {
+          return p.id === E.id ? joinCards(_objectSpread(_objectSpread({}, p.phone ? p : withPhone(p)), {}, {
+            address: p.address || address
+          }), t) : p;
+        });
+        if (whole) o = o.filter(function (p) {
+          return p.id !== T.id;
+        }); // karta tymczasowa znika, bo wszystko z niej przeszło na kartę tej osoby
+        return o;
+      }
+      if (whole) return o.map(function (p) {
+        return p.id === T.id ? _objectSpread(_objectSpread({}, withPhone(p)), {}, {
+          name: name,
+          noName: noName,
+          address: address || p.address || ""
+        }) : p;
+      });
+      return [].concat(_toConsumableArray(o), [{
+        id: cardId,
+        name: name,
+        noName: noName,
+        phone: phone,
+        address: address,
+        diagnosis: "",
+        notes: "",
+        defaultPrice: "",
+        birthday: ""
+      }]);
+    },
+    rentals: function rentals(rs) {
+      return (rs || []).map(function (x) {
+        return x.id === rentalId ? _objectSpread(_objectSpread({}, link(x)), {}, {
+          phone: phone,
+          address: address
+        }) : isMineR(x) ? link(x) : x;
+      });
+    },
+    visits: function visits(vs) {
+      return (vs || []).map(function (x) {
+        return isMine(x) ? link(x) : x;
+      });
+    },
+    nfzCases: function nfzCases(cs) {
+      return (cs || []).map(function (x) {
+        return isMine(x) ? link(x) : x;
+      });
+    },
+    finances: function finances(fs) {
+      return (fs || []).map(reDesc);
+    }
+  };
+}
+// Karta „XXX”, na której leżą wypożyczenia różnych osób: każde dostaje własną kartę (ten sam telefon i adres = ta sama osoba).
+var xxxRentals = function xxxRentals(S, cardId) {
+  var T = (S.patients || []).find(function (p) {
+    return p.id === cardId;
+  });
+  if (!T || !isXXX(T.name)) return [];
+  var ids = new Set((S.patients || []).map(function (p) {
+    return p.id;
+  }));
+  return (S.rentals || []).filter(function (x) {
+    return x.patientId === T.id || !ids.has(x.patientId) && x.patientName === T.name;
+  });
+};
+function splitXXX(S, cardId, baseId) {
+  // najstarsze na końcu: to od niego powstała ta karta, więc ono ją zachowuje (razem z notatkami i e-mailem)
+  var list = xxxRentals(S, cardId).slice().sort(function (a, b) {
+    return (+b.id || 0) - (+a.id || 0);
+  });
+  var st = {
+    patients: S.patients || [],
+    rentals: S.rentals || [],
+    visits: S.visits || [],
+    nfzCases: S.nfzCases || [],
+    finances: S.finances || []
+  };
+  var seen = new Map(),
+    out = [];
+  list.forEach(function (r, i) {
+    var ph = String(r.phone || "").replace(/\D/g, ""),
+      ad = String(r.address || "").trim().toLowerCase(),
+      key = ph || ad ? ph + "|" + ad : "";
+    var pl = personPlan(st, r.id, {
+      name: "",
+      pickedId: key && seen.has(key) ? seen.get(key) : null,
+      phone: r.phone,
+      address: r.address
+    }, baseId + i);
+    if (!pl) return;
+    st = {
+      patients: pl.patients(st.patients),
+      rentals: pl.rentals(st.rentals),
+      visits: pl.visits(st.visits),
+      nfzCases: pl.nfzCases(st.nfzCases),
+      finances: pl.finances(st.finances)
+    };
+    if (key) seen.set(key, pl.cardId);
+    out.push({
+      rentalId: r.id,
+      equipment: r.equipment,
+      startDate: r.startDate,
+      name: pl.name,
+      cardId: pl.cardId
+    });
+  });
+  return {
+    next: st,
+    list: out.reverse()
+  };
+}
 // kwoty wpisywane ręcznie nie mogą być ujemne
 var negativeAmount = function negativeAmount() {
   for (var _len = arguments.length, vals = new Array(_len), _key = 0; _key < _len; _key++) {

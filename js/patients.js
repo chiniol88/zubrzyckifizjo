@@ -189,6 +189,7 @@
         const nids=new Set((nfzCases||[]).filter(mineR).map(c=>"wozek-"+c.id));
         return sid=>!!sid&&(vids.has(sid)||pids.has(sid)||cids.has(sid)||tids.has(sid)||nids.has(sid)||xp.some(pf=>sid.startsWith(pf)));
       };
+      const [splitAsk,setSplitAsk]=useState(null);   // rozdzielanie karty „XXX” z wypożyczeniami różnych osób
       const [showQuickV,setShowQuickV]=useState(false);
       const [quickV,setQuickV]=useState(null);
       const [contactSyncPending,setContactSyncPending]=useState(null);
@@ -253,6 +254,7 @@
         const maps=pat.address?`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(pat.address)}`:null;
         const patPhones=getPhones(pat);
         const patEmails=getEmails(pat);
+        const xxxMany=isXXX(pat.name)&&patRentals.length>1;
         return <>
           <div>
             <button onClick={()=>{setSelId(null);if(onSelCleared)onSelCleared();}} style={{background:"none",border:"none",display:"flex",alignItems:"center",gap:6,color:"#3E6FB0",fontWeight:600,cursor:"pointer",padding:"20px 20px 0",fontFamily:"inherit",fontSize:14}}>
@@ -262,10 +264,16 @@
               <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:16}}>
                 <div style={{display:"flex",alignItems:"center",gap:12}}>
                   <Av name={demo?"Pacjent":pat.name}/>
-                  <div><div style={{fontFamily:"'Syne',sans-serif",fontSize:20,fontWeight:800}}>{demo?"Pacjent":pat.name}</div><div style={{fontSize:13,color:"#7A8FA6"}}>{maskPhone(demo,pat.phone)}</div></div>
+                  <div><div style={{fontFamily:"'Syne',sans-serif",fontSize:20,fontWeight:800}}>{demo?"Pacjent":pat.name}</div>{isNoName(pat)&&<div style={{margin:"3px 0"}}><NoNameBadge/></div>}<div style={{fontSize:13,color:"#7A8FA6"}}>{maskPhone(demo,pat.phone)}</div></div>
                 </div>
-                <Btn small variant="secondary" onClick={()=>{setEditForm({...pat,phones:getPhones(pat),emails:getEmails(pat)});setConfirmDelPat(false);setShowEdit(true);}}>✏️ Edytuj</Btn>
+                <Btn small variant="secondary" onClick={()=>{setEditForm({...pat,...(isNoName(pat)?{name:""}:{}),phones:getPhones(pat),emails:getEmails(pat)});setConfirmDelPat(false);setShowEdit(true);}}>✏️ Edytuj</Btn>
               </div>
+
+              {xxxMany&&<Card style={{marginBottom:10,background:"#FDECEC",border:"1.5px solid #E05C5C"}}>
+                <div style={{fontWeight:700,fontSize:15,color:"#B93838",marginBottom:4}}>Wypożyczenia bez nazwisk na tej karcie: {patRentals.length}</div>
+                <div style={{fontSize:13,color:"#5A3A3A",lineHeight:1.5,marginBottom:10}}>Każde może dostać własną kartę ze swoim adresem i telefonem. Wpłaty i daty się nie zmienią.</div>
+                <Btn small onClick={()=>setSplitAsk(splitXXX({patients,rentals,visits,nfzCases,finances},pat.id,Date.now()))}>Rozdziel na osobne karty</Btn>
+              </Card>}
 
               <Card style={{marginBottom:10}}>
                 {patPhones.length===0&&<div style={{fontSize:14,color:"#7A8FA6",marginBottom:(pat.address||patEmails.length)?10:0}}>Brak telefonu</div>}
@@ -377,9 +385,25 @@
             </div>
           </div>
 
+          {splitAsk&&<Modal title="Rozdziel na osobne karty" onClose={()=>setSplitAsk(null)}>
+            <div style={{fontSize:14,color:"#7A8FA6",marginBottom:12}}>Zamiast jednej karty „{pat.name}” będzie tak:</div>
+            {splitAsk.list.map(x=><div key={x.rentalId} style={{background:"#EFF3FA",borderRadius:12,padding:"10px 14px",marginBottom:8,color:"#1C2B3A"}}>
+              <div style={{fontWeight:700,fontSize:14}}>{x.name}</div>
+              <div style={{fontSize:13,color:"#5A6F86"}}>{x.equipment||"❓ Do ustalenia"} · od {x.startDate||"?"}</div>
+            </div>)}
+            <div style={{fontSize:12,color:"#7A8FA6",margin:"10px 0 14px",lineHeight:1.5}}>Nazwisko wpiszesz potem w każdym wypożyczeniu przyciskiem „Uzupełnij nazwisko”.{(getEmails(pat).length>0||pat.notes)?" E-mail i notatki z tej karty zostaną przy najstarszym wypożyczeniu.":""}</div>
+            <Btn style={{width:"100%",justifyContent:"center"}} onClick={()=>{
+              const n=splitAsk.next;
+              setPatients(n.patients);setRentals(n.rentals);setVisits(n.visits);if(setNfzCases)setNfzCases(n.nfzCases);setFinances(n.finances);
+              setSplitAsk(null);setToast("Rozdzielono na osobne karty");
+            }}>Rozdziel</Btn>
+          </Modal>}
+
           {/* Modal: edytuj pacjenta */}
           {showEdit&&editForm&&<Modal title="Edytuj pacjenta" onClose={()=>{setShowEdit(false);setEditForm(null);setConfirmDelPat(false);}}>
-            <Inp label="Imię i nazwisko" value={editForm.name||""} onChange={v=>setEditForm(f=>({...f,name:v}))} placeholder="Jan Kowalski"/>
+            {xxxMany
+              ?<div style={{background:"#FDECEC",borderRadius:12,padding:"12px 14px",marginBottom:14,fontSize:13,color:"#B93838",lineHeight:1.5}}>Nazwiska tu nie wpiszesz, bo na tej karcie są wypożyczenia różnych osób. Zamknij okno i kliknij „Rozdziel na osobne karty”.</div>
+              :<Inp label="Imię i nazwisko" value={editForm.name||""} onChange={v=>setEditForm(f=>({...f,name:v}))} placeholder={isNoName(pat)?"brak nazwiska, wpisz gdy poznasz":"Jan Kowalski"}/>}
             <PhonesEditor phones={editForm.phones||[]} onChange={phones=>setEditForm(f=>({...f,phones}))}/>
             <EmailsEditor emails={editForm.emails||[]} onChange={emails=>setEditForm(f=>({...f,emails}))}/>
             <Inp label="Adres" value={editForm.address||""} onChange={v=>setEditForm(f=>({...f,address:v}))} placeholder="ul. Przykładowa 1, Gliwice"/>
@@ -393,15 +417,18 @@
                     const _pid=editForm.id;
                     const orig=patients.find(p=>p.id===_pid);
                     const _old=orig?.name||editForm.name;
-                    const _new=editForm.name||_old;
                     const _phones=(editForm.phones||[]).filter(ph=>ph.number.trim());
                     const _phone=_phones[0]?.number||"";
+                    // nadal bez nazwiska: nazwa tymczasowa idzie za poprawionym adresem albo telefonem
+                    const _tmp=!editForm.name&&isNoName(orig)&&!isXXX(_old);
+                    const _own=ownerOf(_pid,_old);
+                    const _new=editForm.name||(_tmp?tempPersonName(editForm.address,_phone,takenNames(patients,rentals,nfzCases,(x,k)=>k==="p"?x.id===_pid:_own(x))):_old);
                     const _emails=(editForm.emails||[]).map(e=>({...e,address:String(e.address||"").trim(),label:String(e.label||"").trim()})).filter(e=>e.address);
-                    setPatients(ps=>ps.map(p=>p.id===_pid?{...p,...editForm,phones:_phones,phone:_phone,emails:_emails,email:_emails[0]?.address||""}:p));
+                    setPatients(ps=>ps.map(p=>p.id===_pid?{...p,...editForm,name:_new,noName:_tmp?_new:undefined,phones:_phones,phone:_phone,emails:_emails,email:_emails[0]?.address||""}:p));
                     // rekordy tej karty: po numerze, a bez numeru po starej nazwie, o ile nie nosi jej też druga karta (imiennik)
                     const twin=patients.some(p=>p.id!==_pid&&p.name===_old);
                     const mine=twin?x=>x.patientId===_pid:ownerOf(_pid,_old);
-                    const relink=x=>mine(x)?{...x,patientName:_new,patientId:_pid}:x;
+                    const relink=x=>mine(x)?{...x,patientName:_new,patientId:_pid,...(_tmp||x.noName?{noName:_tmp?_new:undefined}:{})}:x;
                     if(_new!==_old){
                       setVisits(vs=>vs.map(relink));
                       const _mineSid=ownSidMatcher(mine);
@@ -535,6 +562,7 @@
                   <Av name={maskName(demo,p.name,pi)}/>
                   <div>
                     <div style={{fontWeight:600}}>{maskName(demo,p.name,pi)}</div>
+                    {isNoName(p)&&<div style={{margin:"2px 0"}}><NoNameBadge/></div>}
                     <div style={{fontSize:13,color:"#7A8FA6"}}>{maskPhone(demo,p.phone)}</div>
                     {sort==="recent"&&lv&&<div style={{fontSize:11,color:"#3E6FB0",marginTop:2}}>ostatnia wizyta: {lv}</div>}
                   </div>

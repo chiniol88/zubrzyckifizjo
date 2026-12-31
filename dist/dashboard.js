@@ -1353,7 +1353,7 @@ function MiniCalendar(_ref) {
           fontSize: 14,
           color: dk ? "#E8F5F5" : "#1C2B3A"
         }
-      }, "\uD83D\uDDD3 ", label, " \xB7 ", demo ? "Pacjent" : ev.r.patientName), ev.r.address && /*#__PURE__*/React.createElement("div", {
+      }, "\uD83D\uDDD3 ", label, " \xB7 ", demo ? "Pacjent" : ev.r.patientName, isNoName(ev.r) && /*#__PURE__*/React.createElement(React.Fragment, null, " ", /*#__PURE__*/React.createElement(NoNameBadge, null))), ev.r.address && /*#__PURE__*/React.createElement("div", {
         style: {
           fontSize: 12,
           color: "#7A8FA6"
@@ -1496,7 +1496,7 @@ function MiniCalendar(_ref) {
           fontSize: 14,
           color: dk ? "#E8F5F5" : "#1C2B3A"
         }
-      }, timeLabel ? timeLabel + " · " : "", label, " \xB7 ", demo ? "Pacjent" : ev.r.patientName), /*#__PURE__*/React.createElement("div", {
+      }, timeLabel ? timeLabel + " · " : "", label, " \xB7 ", demo ? "Pacjent" : ev.r.patientName, isNoName(ev.r) && /*#__PURE__*/React.createElement(React.Fragment, null, " ", /*#__PURE__*/React.createElement(NoNameBadge, null))), /*#__PURE__*/React.createElement("div", {
         style: {
           fontSize: 12,
           color: "#7A8FA6"
@@ -1605,7 +1605,11 @@ function MiniCalendar(_ref) {
         fontWeight: 700,
         color: dk ? "#E8F5F5" : "#1C2B3A"
       }
-    }, demo ? "Pacjent" : r.patientName), /*#__PURE__*/React.createElement(Badge, {
+    }, demo ? "Pacjent" : r.patientName, isNoName(r) && /*#__PURE__*/React.createElement("div", {
+      style: {
+        marginTop: 4
+      }
+    }, /*#__PURE__*/React.createElement(NoNameBadge, null))), /*#__PURE__*/React.createElement(Badge, {
       color: statusColor
     }, r.status)), /*#__PURE__*/React.createElement("div", {
       style: {

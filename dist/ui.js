@@ -454,6 +454,11 @@ function TimeSel(_ref9) {
     }, o);
   })));
 }
+var NoNameBadge = function NoNameBadge() {
+  return /*#__PURE__*/React.createElement(Badge, {
+    color: "#E05C5C"
+  }, "\u26A0\uFE0F brak nazwiska");
+};
 function PatientPicker(_ref0) {
   var label = _ref0.label,
     value = _ref0.value,

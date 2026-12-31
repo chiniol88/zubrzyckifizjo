@@ -99,6 +99,7 @@ function TimeSel({label,value,onChange,allowEmpty,options}) {
     </select>
   </div>;
 }
+const NoNameBadge=()=><Badge color="#E05C5C">⚠️ brak nazwiska</Badge>;
 function PatientPicker({label,value,onChange,onSelect,patients}) {
   const dk=useContext(DarkCtx);
   const [open,setOpen]=useState(false);

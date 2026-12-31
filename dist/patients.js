@@ -833,18 +833,22 @@ function Patients(_ref6) {
       }));
     };
   };
-  var _useState39 = useState(false),
+  var _useState39 = useState(null),
     _useState40 = _slicedToArray(_useState39, 2),
-    showQuickV = _useState40[0],
-    setShowQuickV = _useState40[1];
-  var _useState41 = useState(null),
+    splitAsk = _useState40[0],
+    setSplitAsk = _useState40[1]; // rozdzielanie karty „XXX” z wypożyczeniami różnych osób
+  var _useState41 = useState(false),
     _useState42 = _slicedToArray(_useState41, 2),
-    quickV = _useState42[0],
-    setQuickV = _useState42[1];
+    showQuickV = _useState42[0],
+    setShowQuickV = _useState42[1];
   var _useState43 = useState(null),
     _useState44 = _slicedToArray(_useState43, 2),
-    contactSyncPending = _useState44[0],
-    setContactSyncPending = _useState44[1];
+    quickV = _useState44[0],
+    setQuickV = _useState44[1];
+  var _useState45 = useState(null),
+    _useState46 = _slicedToArray(_useState45, 2),
+    contactSyncPending = _useState46[0],
+    setContactSyncPending = _useState46[1];
   var equipClients = useMemo(function () {
     var byName = {};
     (rentals || []).forEach(function (r) {
@@ -986,6 +990,7 @@ function Patients(_ref6) {
     var maps = pat.address ? "https://www.google.com/maps/dir/?api=1&destination=".concat(encodeURIComponent(pat.address)) : null;
     var patPhones = getPhones(pat);
     var patEmails = getEmails(pat);
+    var xxxMany = isXXX(pat.name) && patRentals.length > 1;
     return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("button", {
       onClick: function onClick() {
         setSelId(null);
@@ -1033,7 +1038,11 @@ function Patients(_ref6) {
         fontSize: 20,
         fontWeight: 800
       }
-    }, demo ? "Pacjent" : pat.name), /*#__PURE__*/React.createElement("div", {
+    }, demo ? "Pacjent" : pat.name), isNoName(pat) && /*#__PURE__*/React.createElement("div", {
+      style: {
+        margin: "3px 0"
+      }
+    }, /*#__PURE__*/React.createElement(NoNameBadge, null)), /*#__PURE__*/React.createElement("div", {
       style: {
         fontSize: 13,
         color: "#7A8FA6"
@@ -1042,14 +1051,47 @@ function Patients(_ref6) {
       small: true,
       variant: "secondary",
       onClick: function onClick() {
-        setEditForm(_objectSpread(_objectSpread({}, pat), {}, {
+        setEditForm(_objectSpread(_objectSpread(_objectSpread({}, pat), isNoName(pat) ? {
+          name: ""
+        } : {}), {}, {
           phones: getPhones(pat),
           emails: getEmails(pat)
         }));
         setConfirmDelPat(false);
         setShowEdit(true);
       }
-    }, "\u270F\uFE0F Edytuj")), /*#__PURE__*/React.createElement(Card, {
+    }, "\u270F\uFE0F Edytuj")), xxxMany && /*#__PURE__*/React.createElement(Card, {
+      style: {
+        marginBottom: 10,
+        background: "#FDECEC",
+        border: "1.5px solid #E05C5C"
+      }
+    }, /*#__PURE__*/React.createElement("div", {
+      style: {
+        fontWeight: 700,
+        fontSize: 15,
+        color: "#B93838",
+        marginBottom: 4
+      }
+    }, "Wypo\u017Cyczenia bez nazwisk na tej karcie: ", patRentals.length), /*#__PURE__*/React.createElement("div", {
+      style: {
+        fontSize: 13,
+        color: "#5A3A3A",
+        lineHeight: 1.5,
+        marginBottom: 10
+      }
+    }, "Ka\u017Cde mo\u017Ce dosta\u0107 w\u0142asn\u0105 kart\u0119 ze swoim adresem i telefonem. Wp\u0142aty i daty si\u0119 nie zmieni\u0105."), /*#__PURE__*/React.createElement(Btn, {
+      small: true,
+      onClick: function onClick() {
+        return setSplitAsk(splitXXX({
+          patients: patients,
+          rentals: rentals,
+          visits: visits,
+          nfzCases: nfzCases,
+          finances: finances
+        }, pat.id, Date.now()));
+      }
+    }, "Rozdziel na osobne karty")), /*#__PURE__*/React.createElement(Card, {
       style: {
         marginBottom: 10
       }
@@ -1636,14 +1678,78 @@ function Patients(_ref6) {
           whiteSpace: "pre-wrap"
         }
       }, "\uD83D\uDCDD ", maskText(demo, item.notes)));
-    }))), showEdit && editForm && /*#__PURE__*/React.createElement(Modal, {
+    }))), splitAsk && /*#__PURE__*/React.createElement(Modal, {
+      title: "Rozdziel na osobne karty",
+      onClose: function onClose() {
+        return setSplitAsk(null);
+      }
+    }, /*#__PURE__*/React.createElement("div", {
+      style: {
+        fontSize: 14,
+        color: "#7A8FA6",
+        marginBottom: 12
+      }
+    }, "Zamiast jednej karty \u201E", pat.name, "\u201D b\u0119dzie tak:"), splitAsk.list.map(function (x) {
+      return /*#__PURE__*/React.createElement("div", {
+        key: x.rentalId,
+        style: {
+          background: "#EFF3FA",
+          borderRadius: 12,
+          padding: "10px 14px",
+          marginBottom: 8,
+          color: "#1C2B3A"
+        }
+      }, /*#__PURE__*/React.createElement("div", {
+        style: {
+          fontWeight: 700,
+          fontSize: 14
+        }
+      }, x.name), /*#__PURE__*/React.createElement("div", {
+        style: {
+          fontSize: 13,
+          color: "#5A6F86"
+        }
+      }, x.equipment || "❓ Do ustalenia", " \xB7 od ", x.startDate || "?"));
+    }), /*#__PURE__*/React.createElement("div", {
+      style: {
+        fontSize: 12,
+        color: "#7A8FA6",
+        margin: "10px 0 14px",
+        lineHeight: 1.5
+      }
+    }, "Nazwisko wpiszesz potem w ka\u017Cdym wypo\u017Cyczeniu przyciskiem \u201EUzupe\u0142nij nazwisko\u201D.", getEmails(pat).length > 0 || pat.notes ? " E-mail i notatki z tej karty zostaną przy najstarszym wypożyczeniu." : ""), /*#__PURE__*/React.createElement(Btn, {
+      style: {
+        width: "100%",
+        justifyContent: "center"
+      },
+      onClick: function onClick() {
+        var n = splitAsk.next;
+        setPatients(n.patients);
+        setRentals(n.rentals);
+        setVisits(n.visits);
+        if (setNfzCases) setNfzCases(n.nfzCases);
+        setFinances(n.finances);
+        setSplitAsk(null);
+        setToast("Rozdzielono na osobne karty");
+      }
+    }, "Rozdziel")), showEdit && editForm && /*#__PURE__*/React.createElement(Modal, {
       title: "Edytuj pacjenta",
       onClose: function onClose() {
         setShowEdit(false);
         setEditForm(null);
         setConfirmDelPat(false);
       }
-    }, /*#__PURE__*/React.createElement(Inp, {
+    }, xxxMany ? /*#__PURE__*/React.createElement("div", {
+      style: {
+        background: "#FDECEC",
+        borderRadius: 12,
+        padding: "12px 14px",
+        marginBottom: 14,
+        fontSize: 13,
+        color: "#B93838",
+        lineHeight: 1.5
+      }
+    }, "Nazwiska tu nie wpiszesz, bo na tej karcie s\u0105 wypo\u017Cyczenia r\xF3\u017Cnych os\xF3b. Zamknij okno i kliknij \u201ERozdziel na osobne karty\u201D.") : /*#__PURE__*/React.createElement(Inp, {
       label: "Imi\u0119 i nazwisko",
       value: editForm.name || "",
       onChange: function onChange(v) {
@@ -1653,7 +1759,7 @@ function Patients(_ref6) {
           });
         });
       },
-      placeholder: "Jan Kowalski"
+      placeholder: isNoName(pat) ? "brak nazwiska, wpisz gdy poznasz" : "Jan Kowalski"
     }), /*#__PURE__*/React.createElement(PhonesEditor, {
       phones: editForm.phones || [],
       onChange: function onChange(phones) {
@@ -1739,11 +1845,16 @@ function Patients(_ref6) {
           return p.id === _pid;
         });
         var _old = (orig === null || orig === void 0 ? void 0 : orig.name) || editForm.name;
-        var _new = editForm.name || _old;
         var _phones = (editForm.phones || []).filter(function (ph) {
           return ph.number.trim();
         });
         var _phone = ((_phones$ = _phones[0]) === null || _phones$ === void 0 ? void 0 : _phones$.number) || "";
+        // nadal bez nazwiska: nazwa tymczasowa idzie za poprawionym adresem albo telefonem
+        var _tmp = !editForm.name && isNoName(orig) && !isXXX(_old);
+        var _own = ownerOf(_pid, _old);
+        var _new = editForm.name || (_tmp ? tempPersonName(editForm.address, _phone, takenNames(patients, rentals, nfzCases, function (x, k) {
+          return k === "p" ? x.id === _pid : _own(x);
+        })) : _old);
         var _emails = (editForm.emails || []).map(function (e) {
           return _objectSpread(_objectSpread({}, e), {}, {
             address: String(e.address || "").trim(),
@@ -1756,6 +1867,8 @@ function Patients(_ref6) {
           return ps.map(function (p) {
             var _emails$;
             return p.id === _pid ? _objectSpread(_objectSpread(_objectSpread({}, p), editForm), {}, {
+              name: _new,
+              noName: _tmp ? _new : undefined,
               phones: _phones,
               phone: _phone,
               emails: _emails,
@@ -1774,7 +1887,9 @@ function Patients(_ref6) {
           return mine(x) ? _objectSpread(_objectSpread({}, x), {}, {
             patientName: _new,
             patientId: _pid
-          }) : x;
+          }, _tmp || x.noName ? {
+            noName: _tmp ? _new : undefined
+          } : {}) : x;
         };
         if (_new !== _old) {
           setVisits(function (vs) {
@@ -2390,7 +2505,11 @@ function Patients(_ref6) {
       style: {
         fontWeight: 600
       }
-    }, maskName(demo, p.name, pi)), /*#__PURE__*/React.createElement("div", {
+    }, maskName(demo, p.name, pi)), isNoName(p) && /*#__PURE__*/React.createElement("div", {
+      style: {
+        margin: "2px 0"
+      }
+    }, /*#__PURE__*/React.createElement(NoNameBadge, null)), /*#__PURE__*/React.createElement("div", {
       style: {
         fontSize: 13,
         color: "#7A8FA6"

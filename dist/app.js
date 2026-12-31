@@ -274,6 +274,8 @@ function App(_ref) {
     }
   }), tab === "rentals" && /*#__PURE__*/React.createElement(Rentals, {
     key: dlRental !== null && dlRental !== void 0 ? dlRental : 0,
+    visits: visits,
+    setVisits: setVisits,
     rentals: rentals,
     setRentals: setRentals,
     finances: finances,
