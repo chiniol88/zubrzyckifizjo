@@ -41,7 +41,8 @@ function evtByDay(events,from,to){
   return m;
 }
 
-function MiniCalendar({visits,rentals,today,onEditVisit,onAddVisit,onGoToRental,onAddRental,events,setEvents,patients,openEvent,onEventOpened}) {
+const BDAY_COLOR="#E0A100";
+function MiniCalendar({visits,rentals,today,onEditVisit,onAddVisit,onGoToRental,onGoToPatient,onAddRental,events,setEvents,patients,openEvent,onEventOpened}) {
   const dk=useContext(DarkCtx);
   const demo=useDemo();
   const durs=useContext(DurCtx);
@@ -153,8 +154,9 @@ function MiniCalendar({visits,rentals,today,onEditVisit,onAddVisit,onGoToRental,
   };
 
   // Wpisy dnia w jednolitej postaci dla widoków Tydzień i Agenda (godziny w minutach; null = bez godziny / cały dzień)
+  const bdays=useMemo(()=>birthdayMap(patients),[patients]);
   const itemsFor=React.useCallback(ds=>{
-    const out=[];
+    const out=birthdaysOn(bdays,ds).map(({p,age})=>({key:"bd"+p.id,kind:"birthday",allDay:true,start:null,end:null,title:"🎂 "+(demo?"Pacjent":p.name),sub:"Urodziny"+(age&&!demo?" · kończy "+yearsPl(age):""),color:BDAY_COLOR,done:false,open:()=>onGoToPatient(p.id)}));
     (visitsByDay[ds]||[]).forEach(v=>{
       const s=v.allDay?null:hmToMin(v.time);
       out.push({key:"v"+v.id,kind:"visit",allDay:s===null,start:s,end:s===null?null:hmToMin(calEnd(durs,"visit",v.time,v.endTime)),title:demo?"Pacjent":(v.patientName||"Wizyta"),sub:"",color:"#3DAA72",done:visitStatus(v)==="zakończona",open:()=>onEditVisit(v)});
@@ -177,7 +179,7 @@ function MiniCalendar({visits,rentals,today,onEditVisit,onAddVisit,onGoToRental,
       out.push({key:"e"+ev.id+"-"+ds+"-"+i,kind:"event",allDay:s===null,start:s,end:s===null?null:hmToMin(calEnd(durs,"event",ev.time,ev.endTime)),title:(kid?"👧 ":"")+(demo?"Wydarzenie":ev.title),sub:ev.notes&&!demo?ev.notes:"",color:kid?EVT_KID_COLOR:"#F4A261",done:false,open:()=>{setEvtForm(evtFromRecord(base));setShowEvtModal(true);}});
     });
     return out;
-  },[visitsByDay,rentalEventsByDay,eventsByDay,showKids,demo,durs,events,onEditVisit]);
+  },[visitsByDay,rentalEventsByDay,eventsByDay,bdays,showKids,demo,durs,events,onEditVisit]);
 
   // jeden wiersz wydarzenia (zwykłego albo wystąpienia serii) w liście dnia
   const renderEvt=(ev,timed)=>{
@@ -217,6 +219,7 @@ function MiniCalendar({visits,rentals,today,onEditVisit,onAddVisit,onGoToRental,
   const openDateStr=openDay||null;
   const dayVisits=openDay?(visitsByDay[openDay]||[]).sort((a,b)=>(a.time||"").localeCompare(b.time||"")):[];
   const dayRentals=openDay?(rentalEventsByDay[openDay]||[]):[];
+  const dayBdays=openDay?birthdaysOn(bdays,openDay):[];
   const dayEvAll=openDay?(eventsByDay[openDay]||[]):[];
   const dayEvents=dayEvAll.filter(e=>e.cat!=="dzieci");
   const dayKids=showKids?dayEvAll.filter(e=>e.cat==="dzieci").slice().sort((a,b)=>(a.allDay?"":a.time||"").localeCompare(b.allDay?"":b.time||"")):[];
@@ -288,11 +291,13 @@ function MiniCalendar({visits,rentals,today,onEditVisit,onAddVisit,onGoToRental,
           const colIndex=i%7;
           const isWeekend=colIndex>=5;
           const isHoliday=holidays.has(dateStr);
+          const bd=birthdaysOn(bdays,dateStr).length>0;
           const overflowColor=dk?"#8FA3B8":"#7A8FA6";
           const normalBg=isHoliday?(dk?"#5A0A0A":"#FCCFCF"):isWeekend?(dk?"rgba(244,162,97,0.22)":"rgba(244,162,97,0.28)"):"transparent";
           const normalColor=isHoliday?"#B71C1C":isWeekend?(dk?"#F4A261":"#C0622A"):(dk?"#C8E8E8":"#1C2B3A");
-          return <div key={dateStr} onClick={()=>setOpenDay(isOpen?null:dateStr)} style={{display:"flex",flexDirection:"column",alignItems:"center",padding:"5px 2px",borderRadius:10,cursor:"pointer",opacity:isOverflow?0.7:1,background:isOpen?"#3E6FB0":isToday?(dk?"#0A3030":"#E1E9F5"):normalBg}}>
+          return <div key={dateStr} onClick={()=>setOpenDay(isOpen?null:dateStr)} style={{position:"relative",display:"flex",flexDirection:"column",alignItems:"center",padding:"5px 2px",borderRadius:10,cursor:"pointer",opacity:isOverflow?0.7:1,background:isOpen?"#3E6FB0":isToday?(dk?"#0A3030":"#E1E9F5"):normalBg}}>
             <span style={{fontSize:13,fontWeight:isToday||isOpen?700:400,color:isOpen?"#fff":isToday?"#3E6FB0":isOverflow?overflowColor:normalColor}}>{isOverflow&&d===1?d+"."+ms.slice(5):d}</span>
+            {bd&&<span aria-label="Urodziny" style={{position:"absolute",top:1,right:2,fontSize:10,lineHeight:1.2}}>🎂</span>}
             <div style={{display:"flex",gap:2,marginTop:2,minHeight:6}}>
               {vc>0&&[...Array(Math.min(vc,2))].map((_,j)=><div key={"v"+j} style={{width:4,height:4,borderRadius:"50%",background:isOpen?"rgba(255,255,255,.8)":"#3DAA72"}}/>)}
               {rc>0&&[...Array(Math.min(rc,2))].map((_,j)=><div key={"r"+j} style={{width:4,height:4,borderRadius:"50%",background:isOpen?"rgba(255,255,255,.6)":"#7C6AF4"}}/>)}
@@ -302,10 +307,11 @@ function MiniCalendar({visits,rentals,today,onEditVisit,onAddVisit,onGoToRental,
           </div>;
         })}
       </div>
-      <div style={{display:"flex",gap:12,marginTop:10,paddingTop:8,borderTop:`1px solid ${dk?"#2A3A56":"#EFF3FA"}`,justifyContent:"center"}}>
+      <div style={{display:"flex",gap:12,marginTop:10,paddingTop:8,borderTop:`1px solid ${dk?"#2A3A56":"#EFF3FA"}`,justifyContent:"center",flexWrap:"wrap"}}>
         <span style={{fontSize:11,color:"#7A8FA6",display:"flex",alignItems:"center",gap:4}}><span style={{width:8,height:8,borderRadius:"50%",background:"#3DAA72",display:"inline-block"}}/>Wizyty</span>
         <span style={{fontSize:11,color:"#7A8FA6",display:"flex",alignItems:"center",gap:4}}><span style={{width:8,height:8,borderRadius:"50%",background:"#7C6AF4",display:"inline-block"}}/>Wypożyczenia</span>
         <span style={{fontSize:11,color:"#7A8FA6",display:"flex",alignItems:"center",gap:4}}><span style={{width:8,height:8,borderRadius:"50%",background:"#F4A261",display:"inline-block"}}/>Wydarzenia</span>
+        {bdays.size>0&&<span style={{fontSize:11,color:"#7A8FA6"}}>🎂 Urodziny</span>}
       </div>
     </div>}
 
@@ -324,7 +330,13 @@ function MiniCalendar({visits,rentals,today,onEditVisit,onAddVisit,onGoToRental,
         <span style={{fontWeight:700,fontSize:14,color:"#B71C1C"}}>{holidays.get(openDateStr)}</span>
       </div>}
 
-      {dayAllDay.length===0&&dayTimedAll.length===0&&dayKids.length===0&&
+      {dayBdays.map(({p,age})=><div key={"bd"+p.id} onClick={()=>onGoToPatient(p.id)} style={{display:"flex",alignItems:"center",gap:8,padding:"8px 0",borderBottom:`1px solid ${dk?"#2A3A56":"#EFF3FA"}`,marginBottom:2,cursor:"pointer"}}>
+        <span style={{fontSize:16}}>🎂</span>
+        <span style={{fontWeight:700,fontSize:14,color:dk?"#E8F5F5":"#1C2B3A"}}>{demo?"Pacjent":p.name}</span>
+        {age&&!demo&&<span style={{fontSize:12,color:"#7A8FA6"}}>kończy {yearsPl(age)}</span>}
+      </div>)}
+
+      {dayAllDay.length===0&&dayTimedAll.length===0&&dayKids.length===0&&dayBdays.length===0&&
         <div style={{fontSize:13,color:"#7A8FA6",textAlign:"center",padding:"10px 0"}}>Brak zdarzeń tego dnia</div>}
 
       {dayAllDay.map((item,idx)=>{
@@ -780,6 +792,7 @@ function Dashboard({visits,setVisits,rentals,setRentals,finances,setFinances,pat
           onEditVisit={v=>setEditV({...v,price:String(v.price)})}
           onAddVisit={date=>{ setVf({...emptyVisit(),date}); setShowAdd(true); }}
           onGoToRental={goToRental}
+          onGoToPatient={goToPatient}
           onAddRental={onAddRental}
         />
         {(upcoming.length>0||wózkiReminders.length>0||birthdayReminders.length>0||reservedRentals.length>0)&&<>

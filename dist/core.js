@@ -984,6 +984,43 @@ var uniqueVisitIds = function uniqueVisitIds(visits, finances) {
     });
   });
 };
+// ── URODZINY W KALENDARZU ─────────────────────────────────────────────────
+// Liczone na bieżąco z kart pacjentów (birthday: "RRRR-MM-DD" albo "MM-DD"), nigdzie niezapisywane. Archiwum pomijamy, 29 lutego w zwykłym roku wypada 28 lutego.
+var birthdayMap = function birthdayMap(patients) {
+  var m = new Map();
+  (patients || []).forEach(function (p) {
+    var x = p && !p.archived && /^(?:(\d{4})-)?(\d\d-\d\d)$/.exec(p.birthday || "");
+    if (!x) return;
+    if (!m.has(x[2])) m.set(x[2], []);
+    m.get(x[2]).push({
+      p: p,
+      year: +x[1] || 0
+    });
+  });
+  m.forEach(function (l) {
+    return l.sort(function (a, b) {
+      return (a.p.name || "").localeCompare(b.p.name || "", "pl");
+    });
+  });
+  return m;
+};
+var birthdaysOn = function birthdaysOn(map, ds) {
+  var y = +ds.slice(0, 4),
+    md = ds.slice(5),
+    leap = y % 4 === 0 && (y % 100 !== 0 || y % 400 === 0);
+  return [].concat(_toConsumableArray(map.get(md) || []), _toConsumableArray(md === "02-28" && !leap ? map.get("02-29") || [] : [])).filter(function (x) {
+    return x.year <= y;
+  }).map(function (x) {
+    return {
+      p: x.p,
+      age: x.year && x.year < y ? y - x.year : null
+    };
+  });
+};
+var yearsPl = function yearsPl(n) {
+  return n === 1 ? "1 rok" : n % 10 >= 2 && n % 10 <= 4 && !(n % 100 >= 12 && n % 100 <= 14) ? n + " lata" : n + " lat";
+};
+
 // ── OSOBA BEZ NAZWISKA ────────────────────────────────────────────────────
 // Dostawa z SMS-a bez nazwiska: w miejscu nazwiska stoi nazwa tymczasowa (adres, potem telefon), a pole noName pamięta tę nazwę.
 // Znacznik działa tylko, dopóki nazwa się nie zmieni, więc nazwisko wpisane gdziekolwiek (także w /nowa/) samo go gasi.

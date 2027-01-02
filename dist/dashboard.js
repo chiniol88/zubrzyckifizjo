@@ -154,6 +154,7 @@ function evtByDay(events, from, to) {
   });
   return m;
 }
+var BDAY_COLOR = "#E0A100";
 function MiniCalendar(_ref) {
   var visits = _ref.visits,
     rentals = _ref.rentals,
@@ -161,6 +162,7 @@ function MiniCalendar(_ref) {
     onEditVisit = _ref.onEditVisit,
     onAddVisit = _ref.onAddVisit,
     onGoToRental = _ref.onGoToRental,
+    onGoToPatient = _ref.onGoToPatient,
     onAddRental = _ref.onAddRental,
     events = _ref.events,
     setEvents = _ref.setEvents,
@@ -463,8 +465,28 @@ function MiniCalendar(_ref) {
   };
 
   // Wpisy dnia w jednolitej postaci dla widoków Tydzień i Agenda (godziny w minutach; null = bez godziny / cały dzień)
+  var bdays = useMemo(function () {
+    return birthdayMap(patients);
+  }, [patients]);
   var itemsFor = React.useCallback(function (ds) {
-    var out = [];
+    var out = birthdaysOn(bdays, ds).map(function (_ref2) {
+      var p = _ref2.p,
+        age = _ref2.age;
+      return {
+        key: "bd" + p.id,
+        kind: "birthday",
+        allDay: true,
+        start: null,
+        end: null,
+        title: "🎂 " + (demo ? "Pacjent" : p.name),
+        sub: "Urodziny" + (age && !demo ? " · kończy " + yearsPl(age) : ""),
+        color: BDAY_COLOR,
+        done: false,
+        open: function open() {
+          return onGoToPatient(p.id);
+        }
+      };
+    });
     (visitsByDay[ds] || []).forEach(function (v) {
       var s = v.allDay ? null : hmToMin(v.time);
       out.push({
@@ -531,7 +553,7 @@ function MiniCalendar(_ref) {
       });
     });
     return out;
-  }, [visitsByDay, rentalEventsByDay, eventsByDay, showKids, demo, durs, events, onEditVisit]);
+  }, [visitsByDay, rentalEventsByDay, eventsByDay, bdays, showKids, demo, durs, events, onEditVisit]);
 
   // jeden wiersz wydarzenia (zwykłego albo wystąpienia serii) w liście dnia
   var renderEvt = function renderEvt(ev, timed) {
@@ -678,6 +700,7 @@ function MiniCalendar(_ref) {
     return (a.time || "").localeCompare(b.time || "");
   }) : [];
   var dayRentals = openDay ? rentalEventsByDay[openDay] || [] : [];
+  var dayBdays = openDay ? birthdaysOn(bdays, openDay) : [];
   var dayEvAll = openDay ? eventsByDay[openDay] || [] : [];
   var dayEvents = dayEvAll.filter(function (e) {
     return e.cat !== "dzieci";
@@ -1003,10 +1026,10 @@ function MiniCalendar(_ref) {
       gridTemplateColumns: "repeat(7,1fr)",
       gap: 2
     }
-  }, cells.map(function (_ref2, i) {
-    var d = _ref2.d,
-      overflow = _ref2.overflow,
-      ms = _ref2.ms;
+  }, cells.map(function (_ref3, i) {
+    var d = _ref3.d,
+      overflow = _ref3.overflow,
+      ms = _ref3.ms;
     var isOverflow = overflow !== null;
     var dateStr = ms + "-" + String(d).padStart(2, "0");
     var vc = (visitsByDay[dateStr] || []).length;
@@ -1023,6 +1046,7 @@ function MiniCalendar(_ref) {
     var colIndex = i % 7;
     var isWeekend = colIndex >= 5;
     var isHoliday = holidays.has(dateStr);
+    var bd = birthdaysOn(bdays, dateStr).length > 0;
     var overflowColor = dk ? "#8FA3B8" : "#7A8FA6";
     var normalBg = isHoliday ? dk ? "#5A0A0A" : "#FCCFCF" : isWeekend ? dk ? "rgba(244,162,97,0.22)" : "rgba(244,162,97,0.28)" : "transparent";
     var normalColor = isHoliday ? "#B71C1C" : isWeekend ? dk ? "#F4A261" : "#C0622A" : dk ? "#C8E8E8" : "#1C2B3A";
@@ -1032,6 +1056,7 @@ function MiniCalendar(_ref) {
         return setOpenDay(isOpen ? null : dateStr);
       },
       style: {
+        position: "relative",
         display: "flex",
         flexDirection: "column",
         alignItems: "center",
@@ -1047,7 +1072,16 @@ function MiniCalendar(_ref) {
         fontWeight: isToday || isOpen ? 700 : 400,
         color: isOpen ? "#fff" : isToday ? "#3E6FB0" : isOverflow ? overflowColor : normalColor
       }
-    }, isOverflow && d === 1 ? d + "." + ms.slice(5) : d), /*#__PURE__*/React.createElement("div", {
+    }, isOverflow && d === 1 ? d + "." + ms.slice(5) : d), bd && /*#__PURE__*/React.createElement("span", {
+      "aria-label": "Urodziny",
+      style: {
+        position: "absolute",
+        top: 1,
+        right: 2,
+        fontSize: 10,
+        lineHeight: 1.2
+      }
+    }, "\uD83C\uDF82"), /*#__PURE__*/React.createElement("div", {
       style: {
         display: "flex",
         gap: 2,
@@ -1103,7 +1137,8 @@ function MiniCalendar(_ref) {
       marginTop: 10,
       paddingTop: 8,
       borderTop: "1px solid ".concat(dk ? "#2A3A56" : "#EFF3FA"),
-      justifyContent: "center"
+      justifyContent: "center",
+      flexWrap: "wrap"
     }
   }, /*#__PURE__*/React.createElement("span", {
     style: {
@@ -1153,7 +1188,12 @@ function MiniCalendar(_ref) {
       background: "#F4A261",
       display: "inline-block"
     }
-  }), "Wydarzenia"))), openDay && view !== "agenda" && /*#__PURE__*/React.createElement("div", {
+  }), "Wydarzenia"), bdays.size > 0 && /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontSize: 11,
+      color: "#7A8FA6"
+    }
+  }, "\uD83C\uDF82 Urodziny"))), openDay && view !== "agenda" && /*#__PURE__*/React.createElement("div", {
     style: {
       marginTop: 8,
       background: dk ? "#18202F" : "#fff",
@@ -1248,7 +1288,40 @@ function MiniCalendar(_ref) {
       fontSize: 14,
       color: "#B71C1C"
     }
-  }, holidays.get(openDateStr))), dayAllDay.length === 0 && dayTimedAll.length === 0 && dayKids.length === 0 && /*#__PURE__*/React.createElement("div", {
+  }, holidays.get(openDateStr))), dayBdays.map(function (_ref4) {
+    var p = _ref4.p,
+      age = _ref4.age;
+    return /*#__PURE__*/React.createElement("div", {
+      key: "bd" + p.id,
+      onClick: function onClick() {
+        return onGoToPatient(p.id);
+      },
+      style: {
+        display: "flex",
+        alignItems: "center",
+        gap: 8,
+        padding: "8px 0",
+        borderBottom: "1px solid ".concat(dk ? "#2A3A56" : "#EFF3FA"),
+        marginBottom: 2,
+        cursor: "pointer"
+      }
+    }, /*#__PURE__*/React.createElement("span", {
+      style: {
+        fontSize: 16
+      }
+    }, "\uD83C\uDF82"), /*#__PURE__*/React.createElement("span", {
+      style: {
+        fontWeight: 700,
+        fontSize: 14,
+        color: dk ? "#E8F5F5" : "#1C2B3A"
+      }
+    }, demo ? "Pacjent" : p.name), age && !demo && /*#__PURE__*/React.createElement("span", {
+      style: {
+        fontSize: 12,
+        color: "#7A8FA6"
+      }
+    }, "ko\u0144czy ", yearsPl(age)));
+  }), dayAllDay.length === 0 && dayTimedAll.length === 0 && dayKids.length === 0 && dayBdays.length === 0 && /*#__PURE__*/React.createElement("div", {
     style: {
       fontSize: 13,
       color: "#7A8FA6",
@@ -2123,29 +2196,29 @@ function MiniCalendar(_ref) {
 }
 
 // ── DASHBOARD ─────────────────────────────────────────────────────────────
-function Dashboard(_ref3) {
-  var visits = _ref3.visits,
-    setVisits = _ref3.setVisits,
-    rentals = _ref3.rentals,
-    setRentals = _ref3.setRentals,
-    finances = _ref3.finances,
-    setFinances = _ref3.setFinances,
-    patients = _ref3.patients,
-    setPatients = _ref3.setPatients,
-    allClients = _ref3.allClients,
-    goToRental = _ref3.goToRental,
-    onAddRental = _ref3.onAddRental,
-    nfzCases = _ref3.nfzCases,
-    setNfzCases = _ref3.setNfzCases,
-    goToWozki = _ref3.goToWozki,
-    goToPatient = _ref3.goToPatient,
-    todos = _ref3.todos,
-    setTodos = _ref3.setTodos,
-    events = _ref3.events,
-    setEvents = _ref3.setEvents,
-    stock = _ref3.stock,
-    machines = _ref3.machines,
-    goToMagazyn = _ref3.goToMagazyn;
+function Dashboard(_ref5) {
+  var visits = _ref5.visits,
+    setVisits = _ref5.setVisits,
+    rentals = _ref5.rentals,
+    setRentals = _ref5.setRentals,
+    finances = _ref5.finances,
+    setFinances = _ref5.setFinances,
+    patients = _ref5.patients,
+    setPatients = _ref5.setPatients,
+    allClients = _ref5.allClients,
+    goToRental = _ref5.goToRental,
+    onAddRental = _ref5.onAddRental,
+    nfzCases = _ref5.nfzCases,
+    setNfzCases = _ref5.setNfzCases,
+    goToWozki = _ref5.goToWozki,
+    goToPatient = _ref5.goToPatient,
+    todos = _ref5.todos,
+    setTodos = _ref5.setTodos,
+    events = _ref5.events,
+    setEvents = _ref5.setEvents,
+    stock = _ref5.stock,
+    machines = _ref5.machines,
+    goToMagazyn = _ref5.goToMagazyn;
   var demo = useDemo();
   var today = todayLocal();
   var dk = useContext(DarkCtx);
@@ -3189,6 +3262,7 @@ function Dashboard(_ref3) {
       setShowAdd(true);
     },
     onGoToRental: goToRental,
+    onGoToPatient: goToPatient,
     onAddRental: onAddRental
   }), (upcoming.length > 0 || wózkiReminders.length > 0 || birthdayReminders.length > 0 || reservedRentals.length > 0) && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
     style: {
@@ -3270,10 +3344,10 @@ function Dashboard(_ref3) {
     }, " \xB7 ", demo ? "••••••" : (p._age === null ? "" : p._age + " lat · ") + p._mmdd.split("-").reverse().join("."))), /*#__PURE__*/React.createElement(Badge, {
       color: p._days === 0 ? "#F4A261" : p._days <= 3 ? "#F4A261" : "#3DAA72"
     }, p._days === 0 ? "Dziś!" : p._days === 1 ? "Jutro" : "Za " + p._days + " dni")));
-  }), upcoming.map(function (_ref4) {
-    var kind = _ref4.kind,
-      r = _ref4.r,
-      date = _ref4.date;
+  }), upcoming.map(function (_ref6) {
+    var kind = _ref6.kind,
+      r = _ref6.r,
+      date = _ref6.date;
     var d = dateDiff(today, date);
     var totalAmt = (+r.amount || 0) + calcExtDue(r);
     var totalPaid = calcRentalPaid(r);

@@ -426,6 +426,24 @@ const uniqueVisitIds = (visits,finances) => {
     return {...v,id};
   });
 };
+// ── URODZINY W KALENDARZU ─────────────────────────────────────────────────
+// Liczone na bieżąco z kart pacjentów (birthday: "RRRR-MM-DD" albo "MM-DD"), nigdzie niezapisywane. Archiwum pomijamy, 29 lutego w zwykłym roku wypada 28 lutego.
+const birthdayMap = patients => {
+  const m=new Map();
+  (patients||[]).forEach(p=>{
+    const x=p&&!p.archived&&/^(?:(\d{4})-)?(\d\d-\d\d)$/.exec(p.birthday||"");if(!x)return;
+    if(!m.has(x[2]))m.set(x[2],[]);
+    m.get(x[2]).push({p,year:+x[1]||0});
+  });
+  m.forEach(l=>l.sort((a,b)=>(a.p.name||"").localeCompare(b.p.name||"","pl")));
+  return m;
+};
+const birthdaysOn = (map,ds) => {
+  const y=+ds.slice(0,4),md=ds.slice(5),leap=y%4===0&&(y%100!==0||y%400===0);
+  return [...(map.get(md)||[]),...(md==="02-28"&&!leap?map.get("02-29")||[]:[])].filter(x=>x.year<=y).map(x=>({p:x.p,age:x.year&&x.year<y?y-x.year:null}));
+};
+const yearsPl = n => n===1?"1 rok":n%10>=2&&n%10<=4&&!(n%100>=12&&n%100<=14)?n+" lata":n+" lat";
+
 // ── OSOBA BEZ NAZWISKA ────────────────────────────────────────────────────
 // Dostawa z SMS-a bez nazwiska: w miejscu nazwiska stoi nazwa tymczasowa (adres, potem telefon), a pole noName pamięta tę nazwę.
 // Znacznik działa tylko, dopóki nazwa się nie zmieni, więc nazwisko wpisane gdziekolwiek (także w /nowa/) samo go gasi.
